@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All assets — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* Class tree left, query + grid right. The tree is the filter; the FIND box
+     is the same filter written out, so changing one has to change the other. */
+  .assetsplit{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start;padding:16px 20px 64px}
+  .treepanel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;position:sticky;top:72px}
+  .treepanel .cap{display:block;margin-bottom:12px}
+  .findbox{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px}
+  .rightcol{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .tscroll{max-height:560px}
+  @media (max-width:1100px){.assetsplit{grid-template-columns:1fr}.treepanel{position:static}}
+</style>
+</head>
+<body data-page="assets" data-title="All assets">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="assetsplit">
+
+      <!-- ---- class tree ---- -->
+      <aside class="treepanel" aria-labelledby="ct">
+        <span class="cap" id="ct">Classes and types</span>
+        <label class="search" style="width:100%;margin-bottom:10px">
+          <span id="si"></span>
+          <input type="search" placeholder="Search" aria-label="Search classes">
+        </label>
+        <div class="tree" id="tree"></div>
+      </aside>
+
+      <!-- ---- query + grid ---- -->
+      <div class="rightcol">
+        <div>
+          <button class="btn btn-ghost" id="addfilter">Add filter</button>
+        </div>
+
+        <div class="findbox">
+          <span class="qcode"><span class="k">FIND</span> <span class="lit">*</span></span>
+          <button class="iconbtn" id="copy" aria-label="Copy query"></button>
+        </div>
+
+        <section class="tablewrap">
+          <div class="tbar">
+            <button class="sel" id="viewsel">Table</button>
+            <button class="iconbtn" id="kebab" style="margin-left:auto" aria-label="Grid options"></button>
+          </div>
+          <div class="tscroll">
+            <table>
+              <thead><tr id="head"></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="tfoot">
+            <span>1–100 of 300,000</span>
+            <span class="r">
+              <span style="margin-right:8px">Page 1 of 3000</span>
+              <button class="pgbtn" id="p1" aria-label="First page"></button>
+              <button class="pgbtn" id="p2" aria-label="Previous page"></button>
+              <button class="pgbtn" id="p3" aria-label="Next page"></button>
+              <button class="pgbtn" id="p4" aria-label="Last page"></button>
+            </span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+/* Every class the graph normalises into, whatever the source system called it.
+   This list is the reason FIND * is meaningful: one vocabulary over all
+   integrations. */
+const CLASSES = [
+  ["Applications","chip","ti-teal"],
+  ["Compute","server","ti-purple"],
+  ["Data & storage","folder","ti-amber"],
+  ["Identities & access","key","ti-blue"],
+  ["Network","net","ti-green"],
+  ["People & organization","user","ti-green"],
+  ["Policy & documentation","clipboard","ti-slate"],
+  ["Risks & alerts","alertc","ti-pink"],
+  ["Smart classes","scale","ti-gray"],
+];
+
+document.getElementById("tree").innerHTML = CLASSES.map(([label,icon,tone])=>`
+  <button class="trow">
+    <span class="cb" aria-hidden="true"></span>
+    <span class="chev">${ic("chevR",13,2)}</span>
+    <span class="tico ${tone}">${ic(icon,13,1.9)}</span>
+    <span>${label}</span>
+  </button>`).join("");
+
+const COLS=["displayName","_class","_type","tag.AccountName","webLink","closedOn","lastActivityAt"];
+document.getElementById("head").innerHTML = COLS.map(c=>`<th><button class="sort">${c}</button></th>`).join("");
+
+/* Mixed classes on purpose: findings, issues, users, images and backups sit in
+   one table because they are one graph. */
+const ROWS = [
+  ["XSS",            [["Finding","c-finding"]],                      "hackerone_report",   "hackerone/lifeo…","https://hackeron…","May 2, 2019, 05:…","May 2, 2019, 05:…","Qualys"],
+  ["INT-3893",       [["Issue","c-issue"],["Record","c-record"]],    "jira_issue",         "j1dev",           "https://jira.exa…","",                 "Apr 18, 2024, 11:…","AWS"],
+  ["ELBSecurity",    [["Resource","c-resource"]],                    "orca_asset",         "orcaj12",         "",                 "",                 "Jun 3, 2024, 09:…","Wiz"],
+  ["ELBSecurity",    [["Resource","c-resource"]],                    "orca_asset",         "orcaj12",         "",                 "",                 "Jun 3, 2024, 09:…","Wiz"],
+  ["Former user",    [["User","c-user"]],                            "jira_user",          "PROS - https://j…","https://jira.exa…","",                "Jan 9, 2023, 14:…","AWS"],
+  ["Former user",    [["User","c-user"]],                            "jira_user",          "PROS - https://j…","https://jira.exa…","",                "Jan 9, 2023, 14:…","AWS"],
+  ["jupiter-integ…", [["Image","c-image"]],                          "aws_ecr_image",      "platform-dev",    "https://console.a…","",                "Jul 21, 2024, 03:…","AWS"],
+  ["Recovery Poi…",  [["Backup","c-backup"]],                        "aws_redshift_serve", "platform-dev",    "https://console.a…","",                "Jul 21, 2024, 03:…","AWS"],
+  ["IntegrationN…",  [["AccessRole","c-role"]],                      "aws_iam_role",       "platform-dev",    "https://console.a…","",                "Aug 2, 2024, 22:…","AWS"],
+  ["jupiter-persi…", [["Image","c-image"]],                          "aws_ecr_image",      "platform-dev",    "https://console.a…","",                "Jul 19, 2024, 06:…","AWS"],
+  ["The S3 objec…",  [["Finding","c-finding"]],                      "aws_macie_finding",  "platform-dev",    "https://console.a…","",                "Sep 12, 2024, 17:…","AWS"],
+  ["prod-redis-ca…", [["Host","c-host"]],                            "aws_instance",       "platform-prod",   "https://console.a…","",                "Sep 30, 2024, 08:…","CrowdStrike"],
+  ["ops-oncall",     [["User","c-user"]],                            "okta_user",          "platform-prod",   "https://okta.exa…","",                 "Oct 4, 2024, 12:…","AWS"],
+  ["vpc-flow-logs",  [["Resource","c-resource"]],                    "aws_cloudwatch_log", "platform-prod",   "https://console.a…","",                "Oct 8, 2024, 19:…","AWS"],
+];
+
+document.getElementById("rows").innerHTML = ROWS.map(([n,classes,type,acct,link,closed,last,src])=>`
+  <tr class="clickable" onclick="location.href='asset.html'">
+    <td><div class="cellname">
+      ${srcMark(src,15)}
+      <span class="t">${n}</span>
+    </div></td>
+    <td>${classes.map(([l,c])=>`<span class="chip ${c}">${l}</span>`).join(" ")}</td>
+    <td><span class="chip chip-out">${type}</span></td>
+    <td class="muted">${acct}</td>
+    <td class="muted">${link || '<span class="dash">—</span>'}</td>
+    <td class="muted">${closed || '<span class="dash">—</span>'}</td>
+    <td class="muted">${last}</td>
+  </tr>`).join("");
+
+document.getElementById("si").innerHTML=ic("search",16,1.8);
+document.getElementById("addfilter").innerHTML=ic("plus",15,2)+" Add filter";
+document.getElementById("copy").innerHTML=ic("copy",16);
+document.getElementById("kebab").innerHTML=ic("kebab",17,2);
+document.getElementById("viewsel").innerHTML=ic("table",15)+" Table "+ic("chevD",14,1.9);
+["p1","p2"].forEach(id=>{const b=document.getElementById(id);b.innerHTML=ic("chevR",14,2);b.style.transform="scaleX(-1)";});
+["p3","p4"].forEach(id=>document.getElementById(id).innerHTML=ic("chevR",14,2));
+</script>
+</body>
+</html>

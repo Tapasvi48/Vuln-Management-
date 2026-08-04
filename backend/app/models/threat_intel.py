@@ -1,0 +1,107 @@
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, Float, String, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class EpssCache(Base):
+    """Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL."""
+
+    __tablename__ = "epss_cache"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    score: Mapped[float] = mapped_column(Float)
+    percentile: Mapped[float] = mapped_column(Float)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class KevEntry(Base):
+    """Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE."""
+
+    __tablename__ = "kev_entry"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ExploitRef(Base):
+    """Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.
+
+    Refreshed wholesale on a TTL from ExploitDB + Metasploit (keyless) and VulnCheck KEV
+    (when an API token is configured). Only CVEs present in at least one source get a row -
+    absence of a row means "no known public exploit / not in VulnCheck KEV".
+    """
+
+    __tablename__ = "exploit_ref"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    # e.g. ["exploitdb", "metasploit"] - which sources reference a working exploit/PoC.
+    exploit_sources: Mapped[list] = mapped_column(JSONB, default=list)
+    # Per-source URLs to the actual exploit entry, e.g.
+    # {"exploitdb": ["https://www.exploit-db.com/exploits/12345"], "metasploit": [...]}.
+    exploit_links: Mapped[dict] = mapped_column(JSONB, default=dict)
+    in_vulncheck_kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    refreshed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class GreyNoiseCache(Base):
+    """Per-CVE GreyNoise active-exploitation telemetry, cached on a TTL (key required)."""
+
+    __tablename__ = "greynoise_cache"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    active_exploitation: Mapped[bool] = mapped_column(Boolean, default=False)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class IntelLookup(Base):
+    """Cumulative per-feed lookup telemetry for the intel-feed table.
+
+    One row per (source, CVE) ever searched by the scoring pipeline: whether the feed had a
+    match (hit) or not (miss). "Unique CVEs searched" is the row count, hits the count with
+    hit=True; misses = searched - hits. Upserted on every scoring run, so it accumulates.
+    """
+
+    __tablename__ = "intel_lookup"
+
+    source_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    hit: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CveEnrichment(Base):
+    """Authoritative CVE metadata from NVD 2.0, keyed by CVE, refreshed on a TTL.
+
+    Distinct from the exploit/EPSS caches because it answers a different question: not "is
+    this being exploited" but "what IS this" - the canonical CVSS v3.1 base score/vector and
+    the CWE weakness classes. CWE is the reason this exists: it is what lets the platform
+    cluster findings by weakness (all the injection flaws, all the auth bypasses) so a
+    systemic fix can be reasoned about once. Absence of a row means "not yet fetched", not
+    "no data" - NVD has a record for essentially every published CVE.
+    """
+
+    __tablename__ = "cve_enrichment"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    cvss_v3_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cvss_v3_vector: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # e.g. ["CWE-89", "CWE-20"] - the weakness classes NVD assigns. Empty when NVD lists none
+    # (some CVEs carry only NVD-CWE-noinfo).
+    cwe_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

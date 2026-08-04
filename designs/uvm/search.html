@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* The query bar owns the fold; "what's changed" sits below it, centred,
+     the way it does before a query has been run. */
+  /* Bottom padding clears the fixed page switcher so the last stat row is never
+     hidden behind it at narrow widths. */
+  .searchstage{padding:44px 20px 84px;display:flex;flex-direction:column;gap:60px}
+  .changed{max-width:1080px;margin:0 auto;width:100%}
+  .changed-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .changed-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+  .changed-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 22px}
+  @media (max-width:900px){.changed-grid{grid-template-columns:1fr}.searchstage{gap:36px}}
+</style>
+</head>
+<body data-page="search" data-title="Search">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="searchstage">
+      <!-- ---- query bar ---- -->
+      <div class="qbar">
+        <button class="qbadge">&lt;/&gt; J1QL <span style="color:var(--fg-3)">▾</span></button>
+        <input class="qinput" id="q" placeholder="Enter a query..." aria-label="J1QL query">
+        <span class="qact"><button class="iconbtn" aria-label="Query settings"></button></span>
+      </div>
+
+      <!-- ---- what's changed ---- -->
+      <section class="changed" aria-labelledby="wc">
+        <div class="changed-head">
+          <span class="cap" id="wc">What's changed?</span>
+          <button class="sel" style="margin-left:auto">Last 7 days <span id="chev1"></span></button>
+        </div>
+
+        <div class="changed-grid">
+          <div class="changed-panel" id="deltaPanel"></div>
+          <div class="changed-panel" id="totalPanel"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+/* Deltas over the selected window, then the standing totals beside them.
+   Breakdowns add up to their headline on purpose — a summary that does not
+   reconcile teaches the reader to distrust the whole panel. */
+const DELTAS = [
+  ["alertc","sq-pink",  "64","New problems"],
+  ["alertc","sq-pink",  "63","New problems in critical assets"],
+  ["bell",  "sq-pink",  "0", "New alerts"],
+  ["server","sq-purple","3", "New critical assets"],
+];
+const TOTALS = [
+  ["alertc","sq-pink",  "6,483",  "Total problems", ""],
+  ["bell",  "sq-pink",  "250",    "Total alerts", "41 critical · 79 high · 50 medium · 7 low · 73 info"],
+  ["server","sq-purple","145.2K", "Total critical assets", ""],
+  ["bolt",  "sq-teal",  "123",    "Total recent integration jobs", "53 success · 12 partial · 58 error"],
+];
+
+function statRows(list){
+  return list.map(([icon,sq,v,k,brk])=>`
+    <div class="statrow">
+      <span class="sq ${sq}">${ic(icon,19,1.9)}</span>
+      <div>
+        <div class="v">${v}</div>
+        <div class="k2">${k}</div>
+        ${brk?`<div class="brk">${brk}</div>`:""}
+      </div>
+    </div>`).join("");
+}
+document.getElementById("deltaPanel").innerHTML = statRows(DELTAS);
+document.getElementById("totalPanel").innerHTML = statRows(TOTALS);
+document.querySelector('.qact .iconbtn').innerHTML = ic("gear",17);
+document.getElementById("chev1").innerHTML = ic("chevD",14,1.9);
+
+/* Enter runs the query — here it just carries you to the results mock. */
+document.getElementById("q").addEventListener("keydown",e=>{
+  if(e.key==="Enter") location.href="results.html";
+});
+</script>
+</body>
+</html>

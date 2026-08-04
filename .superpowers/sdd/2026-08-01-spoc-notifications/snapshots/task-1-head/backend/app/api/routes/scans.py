@@ -1,0 +1,137 @@
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.config import settings
+from app.db.session import SessionLocal
+from app.grouping.pipeline import regroup_lob
+from app.ingestion.pipeline import run_ingestion
+from app.models.finding import NormalizedFinding, RawFinding
+from app.models.line_of_business import LineOfBusiness
+from app.models.scan_import import ScanImport
+from app.models.vulnerability_group import VulnerabilityGroupInstance
+from app.prioritization.pipeline import prioritize_dedup_keys
+from app.schemas.scans import ScanImportOut
+
+router = APIRouter(prefix="/api/scans", tags=["scans"])
+
+_SUPPORTED_EXTENSIONS = {".nessus": "nessus_xml", ".csv": "tenable_csv"}
+
+
+@router.post("/upload", response_model=ScanImportOut)
+async def upload_scan(
+    background_tasks: BackgroundTasks,
+    file: UploadFile,
+    lob_id: uuid.UUID = Form(...),
+    db: Session = Depends(get_db),
+) -> ScanImportOut:
+    suffix = Path(file.filename or "").suffix.lower()
+    file_format = _SUPPORTED_EXTENSIONS.get(suffix)
+    if file_format is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{suffix}'. Only .nessus and .csv are supported.",
+        )
+
+    if db.get(LineOfBusiness, lob_id) is None:
+        raise HTTPException(status_code=404, detail="LOB not found")
+
+    upload_dir = Path(settings.upload_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    scan_id = uuid.uuid4()
+    storage_path = upload_dir / f"{scan_id}{suffix}"
+    contents = await file.read()
+    storage_path.write_bytes(contents)
+
+    scan_import = ScanImport(
+        id=scan_id,
+        lob_id=lob_id,
+        filename=file.filename or "unknown",
+        file_format=file_format,
+        storage_path=str(storage_path),
+        status="pending",
+    )
+    db.add(scan_import)
+    db.commit()
+    db.refresh(scan_import)
+
+    background_tasks.add_task(run_ingestion, scan_id, str(storage_path), SessionLocal)
+
+    return ScanImportOut.model_validate(scan_import)
+
+
+@router.get("", response_model=list[ScanImportOut])
+def list_scans(
+    lob_id: uuid.UUID | None = None, db: Session = Depends(get_db)
+) -> list[ScanImportOut]:
+    query = db.query(ScanImport)
+    if lob_id is not None:
+        query = query.filter(ScanImport.lob_id == lob_id)
+    scans = query.order_by(ScanImport.uploaded_at.desc()).all()
+    return [ScanImportOut.model_validate(s) for s in scans]
+
+
+@router.get("/{scan_id}", response_model=ScanImportOut)
+def get_scan(scan_id: uuid.UUID, db: Session = Depends(get_db)) -> ScanImportOut:
+    scan_import = db.get(ScanImport, scan_id)
+    if scan_import is None:
+        raise HTTPException(status_code=404, detail="Scan import not found")
+    return ScanImportOut.model_validate(scan_import)
+
+
+def delete_scan_data(db: Session, scan_import: ScanImport) -> None:
+    """Deletes a scan_import and everything derived from it (raw/normalized findings and
+    their group instances) plus its stored file.
+
+    Does NOT rebuild groups - callers decide how to regroup afterward. A single-scan delete
+    calls regroup_lob to cleanly rebuild the LOB's groups from what's left; a whole-LOB delete
+    (app/api/routes/lobs.py) just deletes the LOB's groups directly instead, since nothing
+    will be re-derived. host_asset rows are left alone either way - they may be shared with
+    other scans/inventory imports in the same LOB.
+    """
+    scan_id = scan_import.id
+    raw_finding_ids = [
+        row[0] for row in db.query(RawFinding.id).filter(RawFinding.scan_import_id == scan_id).all()
+    ]
+    normalized_finding_ids = [
+        row[0]
+        for row in db.query(NormalizedFinding.id)
+        .filter(NormalizedFinding.raw_finding_id.in_(raw_finding_ids))
+        .all()
+    ]
+    db.query(VulnerabilityGroupInstance).filter(
+        VulnerabilityGroupInstance.normalized_finding_id.in_(normalized_finding_ids)
+    ).delete(synchronize_session=False)
+    db.query(NormalizedFinding).filter(
+        NormalizedFinding.raw_finding_id.in_(raw_finding_ids)
+    ).delete(synchronize_session=False)
+    db.query(RawFinding).filter(RawFinding.scan_import_id == scan_id).delete(
+        synchronize_session=False
+    )
+
+    storage_path = scan_import.storage_path
+    db.delete(scan_import)
+    db.commit()
+
+    Path(storage_path).unlink(missing_ok=True)
+
+
+@router.delete("/{scan_id}", status_code=204)
+def delete_scan(scan_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
+    """Deletes a scan and everything derived from it, then rebuilds its LOB's groups."""
+    scan_import = db.get(ScanImport, scan_id)
+    if scan_import is None:
+        raise HTTPException(status_code=404, detail="Scan import not found")
+
+    lob_id = scan_import.lob_id
+    delete_scan_data(db, scan_import)
+
+    # regroup_lob handles lob_id=None (the pre-LOB "Unassigned" bucket) too, so this always
+    # cleans up groups the deleted scan contributed to, not just LOB-scoped ones.
+    touched = regroup_lob(db, lob_id)
+    if touched:
+        prioritize_dedup_keys(db, touched)

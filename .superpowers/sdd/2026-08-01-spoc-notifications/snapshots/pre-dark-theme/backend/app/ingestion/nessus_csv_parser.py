@@ -1,0 +1,212 @@
+"""Parser for Nessus/Tenable.sc CSV scan exports.
+
+Column layout is not fixed - Nessus/Tenable.sc lets the analyst choose which columns to
+include when exporting, and Tenable.sc's own "Vulnerability Export" carries far more columns
+than a plain Nessus report (Family, Repository, VPR, STIG Severity, CVSS vectors/temporal
+scores, discovery/publication dates, exploit metadata, etc.). Headers are matched
+case-insensitively against known aliases below; every recognized field is promoted onto the
+same ParsedHostFinding shape the XML parser produces, and every column - recognized or not -
+is also copied verbatim into raw_row["source_columns"] (keyed by the exact original header)
+so nothing is ever lost regardless of which scanner/export variant produced the file.
+"""
+
+import csv
+import re
+from collections.abc import Iterator
+
+from app.ingestion.nessus_xml_parser import ParsedHostFinding
+
+_RISK_TO_SEVERITY = {"none": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+
+# Normalized (lowercased, alnum-only) CSV header -> canonical field name.
+_HEADER_ALIASES = {
+    "pluginid": "plugin_id",
+    "plugin": "plugin_id",
+    "cve": "cve",
+    "cvss": "cvss_v2_score",
+    "cvssv2basescore": "cvss_v2_score",
+    "cvssv20basescore": "cvss_v2_score",
+    "cvssv3basescore": "cvss_v3_score",
+    "cvssv30basescore": "cvss_v3_score",
+    "risk": "risk",
+    "riskfactor": "risk",
+    "severity": "severity_num",
+    "host": "host",
+    "ipaddress": "host",
+    "protocol": "protocol",
+    "port": "port",
+    "name": "plugin_name",
+    "pluginname": "plugin_name",
+    "family": "plugin_family",
+    "synopsis": "synopsis",
+    "description": "description",
+    "solution": "solution",
+    "stepstoremediate": "solution",
+    "pluginoutput": "plugin_output",
+    "fqdn": "fqdn",
+    "dnsname": "fqdn",
+    "netbiosname": "netbios_name",
+    "netbios": "netbios_name",
+    "macaddress": "mac_address",
+    "cpe": "cpe",
+    "exploit": "exploit_available",
+    "vulnerabilitypriorityrating": "vpr_score",
+    "vpr": "vpr_score",
+    "hostid": "host_id_ext",
+    # Temporal scores and vectors are part of the scanner's default visible columns but were
+    # previously unmapped, so they only survived inside raw_row under their original header.
+    # Naming them here puts them on ParsedHostFinding like every other default scan field.
+    "cvssv2temporalscore": "cvss_v2_temporal_score",
+    "cvssv3temporalscore": "cvss_v3_temporal_score",
+    "cvssv20temporalscore": "cvss_v2_temporal_score",
+    "cvssv30temporalscore": "cvss_v3_temporal_score",
+    "cvssv2vector": "cvss_v2_vector",
+    "cvssv3vector": "cvss_v3_vector",
+    "cvssv20vector": "cvss_v2_vector",
+    "cvssv30vector": "cvss_v3_vector",
+    "exploitease": "exploit_ease",
+}
+
+
+def _normalize_header(header: str) -> str:
+    return "".join(ch for ch in header.strip().lower() if ch.isalnum())
+
+
+def _clean(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def _to_float(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _to_int(value: str | None) -> int | None:
+    if not value:
+        return None
+    try:
+        return int(float(value))
+    except ValueError:
+        return None
+
+
+def _to_bool(value: str | None) -> bool | None:
+    if not value:
+        return None
+    lowered = value.strip().lower()
+    if lowered in ("yes", "true", "1"):
+        return True
+    if lowered in ("no", "false", "0"):
+        return False
+    return None
+
+
+def _split_cves(value: str | None) -> list[str]:
+    if not value:
+        return []
+    return [part.strip() for part in re.split(r"[,\n;]+", value) if part.strip()]
+
+
+def _severity_from_risk(
+    risk: str | None, cvss_v3: float | None, cvss_v2: float | None
+) -> int:
+    if risk:
+        mapped = _RISK_TO_SEVERITY.get(risk.strip().lower())
+        if mapped is not None:
+            return mapped
+
+    score = cvss_v3 if cvss_v3 is not None else cvss_v2
+    if score is None:
+        return 0
+    if score >= 9.0:
+        return 4
+    if score >= 7.0:
+        return 3
+    if score >= 4.0:
+        return 2
+    if score > 0:
+        return 1
+    return 0
+
+
+def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
+    """Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row."""
+    with open(file_path, newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames is None:
+            return
+
+        field_for: dict[str, str] = {}
+        for header in reader.fieldnames:
+            canonical = _HEADER_ALIASES.get(_normalize_header(header))
+            if canonical and canonical not in field_for:
+                field_for[canonical] = header
+
+        def get(row: dict, canonical: str) -> str | None:
+            header = field_for.get(canonical)
+            return _clean(row.get(header)) if header else None
+
+        for row in reader:
+            plugin_id = get(row, "plugin_id") or ""
+            plugin_name = get(row, "plugin_name") or ""
+            if not plugin_id and not plugin_name:
+                continue
+
+            cvss_v2_score = _to_float(get(row, "cvss_v2_score"))
+            cvss_v3_score = _to_float(get(row, "cvss_v3_score"))
+            risk = get(row, "risk")
+            # "Severity" (numeric 0-4) is authoritative when present; Risk Factor text is
+            # only a fallback for exports that omit the numeric column.
+            severity_num = _to_int(get(row, "severity_num"))
+            severity = (
+                severity_num
+                if severity_num is not None
+                else _severity_from_risk(risk, cvss_v3_score, cvss_v2_score)
+            )
+
+            source_columns = {
+                header: _clean(row.get(header)) for header in reader.fieldnames
+            }
+
+            yield ParsedHostFinding(
+                host_ip=get(row, "host"),
+                host_fqdn=get(row, "fqdn"),
+                netbios_name=get(row, "netbios_name"),
+                mac_address=get(row, "mac_address"),
+                host_id_ext=get(row, "host_id_ext"),
+                plugin_id=plugin_id,
+                plugin_name=plugin_name,
+                severity=severity,
+                cvss_v2_score=cvss_v2_score,
+                cvss_v3_score=cvss_v3_score,
+                cve_list=_split_cves(get(row, "cve")),
+                description=get(row, "description"),
+                solution=get(row, "solution"),
+                plugin_output=get(row, "plugin_output"),
+                vpr_score=_to_float(get(row, "vpr_score")),
+                exploit_available=_to_bool(get(row, "exploit_available")),
+                raw_row={
+                    "port": get(row, "port"),
+                    "protocol": get(row, "protocol"),
+                    "plugin_family": get(row, "plugin_family"),
+                    "risk_factor": risk,
+                    "cpe": get(row, "cpe"),
+                    # Default scan columns with no dedicated raw_finding column. Written under
+                    # their canonical key (not just inside source_columns, which is keyed by
+                    # whatever header the export happened to use) so readers can look them up
+                    # deterministically - see app/api/routes/findings.py.
+                    "cvss_v2_temporal_score": get(row, "cvss_v2_temporal_score"),
+                    "cvss_v3_temporal_score": get(row, "cvss_v3_temporal_score"),
+                    "cvss_v2_vector": get(row, "cvss_v2_vector"),
+                    "cvss_v3_vector": get(row, "cvss_v3_vector"),
+                    "exploit_ease": get(row, "exploit_ease"),
+                    "source_columns": source_columns,
+                },
+            )

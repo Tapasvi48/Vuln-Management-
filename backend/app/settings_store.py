@@ -1,0 +1,348 @@
+"""Runtime, DB-backed settings with app/config.py defaults as the fallback.
+
+Values are stored in the app_setting table (key -> JSONB) so the AI Settings UI can change
+the Ollama provider/model/base URL without a redeploy. Anything not set in the DB falls back
+to the env-driven Settings in app/config.py.
+"""
+
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models.app_setting import AppSetting
+from app.models.template import VulnFieldDefinition
+
+# Setting key -> app/config.py attribute providing the default.
+_DEFAULTS = {
+    "ai_provider": "ai_provider",
+    "ai_model": "ai_model",
+    "ollama_base_url": "ollama_base_url",
+    "environment_context": "environment_context",
+    # Exploitability / threat-intel feeds - see EXPLOIT_INTEL_KEYS below.
+    "vulncheck_api_key": "vulncheck_api_key",
+    "greynoise_api_key": "greynoise_api_key",
+    "exploitdb_csv_url": "exploitdb_csv_url",
+    "metasploit_modules_url": "metasploit_modules_url",
+    "nuclei_templates_url": "nuclei_templates_url",
+    "vulncheck_kev_url": "vulncheck_kev_url",
+    "greynoise_api_base": "greynoise_api_base",
+    "kev_feed_url": "kev_feed_url",
+    "epss_api_base": "epss_api_base",
+    "nvd_api_base": "nvd_api_base",
+    "nvd_api_key": "nvd_api_key",
+    "nvd_cache_ttl_hours": "nvd_cache_ttl_hours",
+    "epss_cache_ttl_hours": "epss_cache_ttl_hours",
+    "kev_cache_ttl_hours": "kev_cache_ttl_hours",
+    "exploit_ref_cache_ttl_hours": "exploit_ref_cache_ttl_hours",
+    "greynoise_cache_ttl_hours": "greynoise_cache_ttl_hours",
+}
+
+DEDUP_FIELDS_KEY = "dedup_fields"
+# Matches the original hardcoded dedup identity (node_type + OEM); vulnerability_name is
+# always included and is not configurable. See app/grouping/pipeline.py::compute_dedup_key.
+DEFAULT_DEDUP_FIELDS = ["node_type", "oem_vendor"]
+# Always-available dedup segments, backed by first-class columns (node_type on HostAsset,
+# oem_vendor/software_product on NormalizedFinding/VulnerabilityGroup).
+BUILTIN_DEDUP_FIELDS = {"node_type", "oem_vendor", "software_product"}
+
+
+def get_valid_dedup_fields(db: Session) -> set[str]:
+    """Built-ins plus every admin-defined custom template field (system fields like
+    owner/status/solution_status are workflow/assignment, not identity, so they're excluded
+    even though they're "fields" - see app/models/template.py::SYSTEM_FIELD_KEYS)."""
+    custom_keys = {
+        row[0]
+        for row in db.query(VulnFieldDefinition.field_key)
+        .filter(VulnFieldDefinition.is_system.is_(False))
+        .all()
+    }
+    return BUILTIN_DEDUP_FIELDS | custom_keys
+
+
+def get_setting(db: Session, key: str) -> str:
+    row = db.get(AppSetting, key)
+    if row is not None and row.value not in (None, ""):
+        return row.value
+    attr = _DEFAULTS.get(key)
+    return getattr(settings, attr) if attr else ""
+
+
+def get_ai_config(db: Session) -> dict[str, str]:
+    return {
+        "ai_provider": get_setting(db, "ai_provider"),
+        "ai_model": get_setting(db, "ai_model"),
+        "ollama_base_url": get_setting(db, "ollama_base_url"),
+        "environment_context": get_setting(db, "environment_context"),
+    }
+
+
+def set_setting(db: Session, key: str, value: object) -> None:
+    row = db.get(AppSetting, key)
+    if row is None:
+        row = AppSetting(key=key, value=value)
+        db.add(row)
+    else:
+        row.value = value
+    db.commit()
+
+
+OLLAMA_LAST_ERROR_KEY = "ollama_last_error"
+
+
+def get_ollama_last_error(db: Session) -> dict | None:
+    row = db.get(AppSetting, OLLAMA_LAST_ERROR_KEY)
+    if row is not None and row.value:
+        return dict(row.value)
+    return None
+
+
+REPRIORITIZE_PROGRESS_KEY = "reprioritize_progress"
+
+
+def get_reprioritize_progress(db: Session) -> dict | None:
+    row = db.get(AppSetting, REPRIORITIZE_PROGRESS_KEY)
+    if row is not None and row.value:
+        return dict(row.value)
+    return None
+
+
+def get_dedup_fields(db: Session) -> list[str]:
+    row = db.get(AppSetting, DEDUP_FIELDS_KEY)
+    if row is not None and row.value:
+        return list(row.value)
+    return list(DEFAULT_DEDUP_FIELDS)
+
+
+def set_dedup_fields(db: Session, fields: list[str]) -> None:
+    row = db.get(AppSetting, DEDUP_FIELDS_KEY)
+    if row is None:
+        row = AppSetting(key=DEDUP_FIELDS_KEY, value=fields)
+        db.add(row)
+    else:
+        row.value = fields
+    db.commit()
+
+
+PRIORITIZATION_TIERS_KEY = "prioritization_tiers"
+DEFAULT_PRIORITIZATION_TIERS = {"sop": True, "public_exploit": True, "ai_reasoning": True}
+
+
+def get_prioritization_tiers(db: Session) -> dict[str, bool]:
+    row = db.get(AppSetting, PRIORITIZATION_TIERS_KEY)
+    if row is not None and row.value:
+        merged = dict(DEFAULT_PRIORITIZATION_TIERS)
+        merged.update(row.value)
+        return merged
+    return dict(DEFAULT_PRIORITIZATION_TIERS)
+
+
+def set_prioritization_tiers(db: Session, tiers: dict[str, bool]) -> None:
+    set_setting(db, PRIORITIZATION_TIERS_KEY, tiers)
+
+
+PRIORITIZATION_CANCEL_KEY = "prioritization_cancel_requested"
+
+
+def is_prioritization_cancelled(db: Session) -> bool:
+    row = db.get(AppSetting, PRIORITIZATION_CANCEL_KEY)
+    return bool(row is not None and row.value)
+
+
+def request_prioritization_cancel(db: Session) -> None:
+    set_setting(db, PRIORITIZATION_CANCEL_KEY, True)
+
+
+def clear_prioritization_cancel(db: Session) -> None:
+    set_setting(db, PRIORITIZATION_CANCEL_KEY, False)
+
+
+# Last (or currently running) Prioritization Test batch run: progress while scoring, then
+# the full ranked results - written by app/prioritization/test_run.py, read by the Ranked
+# Results page. One slot: a new run overwrites the previous one.
+PRIORITIZATION_TEST_RESULT_KEY = "prioritization_test_result"
+
+
+# Last (or running) AI backfill: scores only the groups the AI never reached, then re-ranks.
+# Its own slot rather than sharing reprioritize_progress, because the two answer different
+# questions and the coverage panel shows the backfill's outcome counters (how many actually
+# came back with an AI score) long after a full reprioritize has since run.
+AI_BACKFILL_PROGRESS_KEY = "ai_backfill_progress"
+
+
+def get_ai_backfill_progress(db: Session) -> dict | None:
+    row = db.get(AppSetting, AI_BACKFILL_PROGRESS_KEY)
+    if row is not None and row.value:
+        return dict(row.value)
+    return None
+
+
+def get_prioritization_test_result(db: Session) -> dict | None:
+    row = db.get(AppSetting, PRIORITIZATION_TEST_RESULT_KEY)
+    if row is not None and row.value:
+        return dict(row.value)
+    return None
+
+
+# Criticality weights keyed by inventory field value: {field_key: {value: weight}}.
+# field_key is a HostAsset column (node_type) or an inventory template field key stored in
+# host_asset.custom_fields (hardware_make_oem, msp, ...). Weights are 1-10; any value without
+# an explicit rule scores the 5/10 default - see app/prioritization/pipeline.py.
+NODE_TYPE_CRITICALITY_KEY = "node_type_criticality"
+
+
+def get_criticality_rules(db: Session) -> dict[str, dict[str, int]]:
+    """The stored criticality rules, normalized to the {field_key: {value: weight}} shape.
+
+    The JSONB blob once held a flat {node_type: weight} map (no field key); a store written
+    before field-scoped rules is treated as the node_type field so existing weights survive.
+    """
+    row = db.get(AppSetting, NODE_TYPE_CRITICALITY_KEY)
+    value = dict(row.value) if row is not None and row.value else {}
+    if value and all(isinstance(w, int) for w in value.values()):
+        return {"node_type": value}
+    return {field: dict(weights) for field, weights in value.items()}
+
+
+def set_criticality_rules(db: Session, rules: dict[str, dict[str, int]]) -> None:
+    set_setting(db, NODE_TYPE_CRITICALITY_KEY, rules)
+
+
+# Deterministic risk-scoring configuration - the signal weights, evidence tiers, bucket
+# thresholds and options consumed by app/prioritization/scoring.py. Stored as one blob so a
+# save is atomic: a half-applied weight change would silently re-rank the whole estate.
+SCORING_CONFIG_KEY = "scoring_config"
+
+
+def get_scoring_config(db: Session) -> dict:
+    """The stored config merged over the defaults in app/prioritization/scoring.py.
+
+    Always returns a complete, validated config - callers never have to defend against a
+    missing key or a value an admin fat-fingered into the JSONB.
+    """
+    from app.prioritization.scoring import (
+        DEFAULT_NO_EVIDENCE_WEIGHTS,
+        normalize_evidence_tiers,
+        normalize_options,
+        normalize_thresholds,
+        normalize_weights,
+    )
+
+    row = db.get(AppSetting, SCORING_CONFIG_KEY)
+    stored = dict(row.value) if row is not None and row.value else {}
+    return {
+        "weights": normalize_weights(stored.get("weights")),
+        "no_evidence_weights": normalize_weights(
+            stored.get("no_evidence_weights"), base=DEFAULT_NO_EVIDENCE_WEIGHTS
+        ),
+        "evidence_tiers": normalize_evidence_tiers(stored.get("evidence_tiers")),
+        "thresholds": normalize_thresholds(stored.get("thresholds")),
+        "options": normalize_options(stored.get("options")),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Exploitability / threat-intel feed configuration
+# ---------------------------------------------------------------------------
+# Endpoint URLs, cache TTLs and the two API keys (VulnCheck, GreyNoise) used by
+# app/prioritization/{exploit_intel,kev_client,epss_client}.py. Same rule as everything else
+# in this module: a non-empty DB value wins, otherwise the env-driven app/config.py value.
+# Storing an empty string is therefore "unset" - it reverts the setting to its env default,
+# which is exactly what "clear this key" means here.
+
+EXPLOIT_INTEL_URL_KEYS = (
+    "exploitdb_csv_url",
+    "metasploit_modules_url",
+    "nuclei_templates_url",
+    "vulncheck_kev_url",
+    "greynoise_api_base",
+    "kev_feed_url",
+    "epss_api_base",
+    "nvd_api_base",
+)
+EXPLOIT_INTEL_TTL_KEYS = (
+    "epss_cache_ttl_hours",
+    "kev_cache_ttl_hours",
+    "exploit_ref_cache_ttl_hours",
+    "greynoise_cache_ttl_hours",
+    "nvd_cache_ttl_hours",
+)
+EXPLOIT_INTEL_SECRET_KEYS = ("vulncheck_api_key", "greynoise_api_key", "nvd_api_key")
+
+
+def get_secret(db: Session, key: str) -> str:
+    """Raw secret value for server-side use only - never put this in a response or a log."""
+    if key not in EXPLOIT_INTEL_SECRET_KEYS:
+        raise ValueError(f"Not a known secret setting: {key}")
+    return str(get_setting(db, key) or "")
+
+
+def secret_is_from_db(db: Session, key: str) -> bool:
+    """True when the effective value comes from the DB rather than the environment."""
+    row = db.get(AppSetting, key)
+    return bool(row is not None and row.value)
+
+
+def set_secret(db: Session, key: str, value: str) -> None:
+    if key not in EXPLOIT_INTEL_SECRET_KEYS:
+        raise ValueError(f"Not a known secret setting: {key}")
+    set_setting(db, key, value.strip())
+
+
+def clear_secret(db: Session, key: str) -> None:
+    """Drops the DB-stored key. The env value (if any) becomes effective again."""
+    set_secret(db, key, "")
+
+
+def get_float_setting(db: Session, key: str, minimum: float = 0.0) -> float:
+    """get_setting() coerced to float, falling back to the config.py default on junk input."""
+    raw = get_setting(db, key)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        value = float(getattr(settings, _DEFAULTS[key]))
+    return max(minimum, value)
+
+
+def get_exploit_intel_config(db: Session) -> dict:
+    """Every non-secret exploitability feed setting, DB value over env default.
+
+    Secrets are deliberately excluded - fetch those one at a time via get_secret() so a key
+    can never be swept into a dict that some caller later logs or serializes.
+    """
+    config: dict = {key: str(get_setting(db, key) or "") for key in EXPLOIT_INTEL_URL_KEYS}
+    config.update({key: get_float_setting(db, key) for key in EXPLOIT_INTEL_TTL_KEYS})
+    return config
+
+
+def set_exploit_intel_config(db: Session, values: dict) -> None:
+    """Persists non-secret feed settings. Unknown keys and blank URLs are ignored (blank =
+    keep using the env default rather than pointing a feed at an empty URL)."""
+    for key, value in values.items():
+        if key in EXPLOIT_INTEL_URL_KEYS and value is not None:
+            set_setting(db, key, str(value).strip())
+        elif key in EXPLOIT_INTEL_TTL_KEYS and value is not None:
+            set_setting(db, key, max(0.0, float(value)))
+
+
+def set_scoring_config(db: Session, config: dict) -> None:
+    """Persists a scoring config, normalizing first so invalid input can never reach scoring."""
+    from app.prioritization.scoring import (
+        DEFAULT_NO_EVIDENCE_WEIGHTS,
+        normalize_evidence_tiers,
+        normalize_options,
+        normalize_thresholds,
+        normalize_weights,
+    )
+
+    set_setting(
+        db,
+        SCORING_CONFIG_KEY,
+        {
+            "weights": normalize_weights(config.get("weights")),
+            "no_evidence_weights": normalize_weights(
+                config.get("no_evidence_weights"), base=DEFAULT_NO_EVIDENCE_WEIGHTS
+            ),
+            "evidence_tiers": normalize_evidence_tiers(config.get("evidence_tiers")),
+            "thresholds": normalize_thresholds(config.get("thresholds")),
+            "options": normalize_options(config.get("options")),
+        },
+    )

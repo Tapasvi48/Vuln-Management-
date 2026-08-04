@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose *)",
+      "Bash(npx tsc *)",
+      "Bash(docker exec *)",
+      "Bash(curl -s \"http://localhost:8000/api/vulnerability-groups?limit=3\")",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(json.dumps\\([{'id':i['id'],'name':i['vulnerability_name'],'hosts':i['host_count'],'node':i['node_type']} for i in d['items']],indent=1\\)\\)\")",
+      "Bash(curl -s \"http://localhost:8000/api/vulnerability-groups\")",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(type\\(d\\), list\\(d.keys\\(\\)\\) if isinstance\\(d,dict\\) else len\\(d\\)\\); print\\(json.dumps\\(d,indent=1\\)[:500]\\)\")",
+      "Bash(curl -s \"http://localhost:8000/api/scans\")",
+      "Bash(python -m json.tool)",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\('total:', d['total']\\); [print\\(i['vulnerability_name'], '| hosts:', i['host_count'], '| bucket:', i['priority_bucket']\\) for i in d['items']]\")",
+      "Bash(docker restart *)",
+      "Bash(curl -s --max-time 60 \"http://localhost:8000/api/scans\")",
+      "Bash(python -c \"import json,sys; s=json.load\\(sys.stdin\\)[0]; print\\('scan status:', s['status'], '| findings:', s['finding_count']\\)\")",
+      "Bash(curl -s --max-time 120 \"http://localhost:8000/api/vulnerability-groups?limit=3\")",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\('groups total:', d['total']\\); [print\\('-', i['vulnerability_name'], '| hosts:', i['host_count'], '| bucket:', i['priority_bucket']\\) for i in d['items']]\")",
+      "Bash(curl -s --max-time 30 \"http://localhost:8000/api/vulnerability-groups/rank-test-run/status\")",
+      "Bash(curl -s --max-time 60 \"http://localhost:8000/api/lobs/d844aa18-4c2a-4956-bc52-d515a74ea15e/inventory/unmatched-scan-hosts\")",
+      "Bash(python -c ' *)",
+      "Bash(curl -s --max-time 120 \"http://localhost:8000/api/vulnerability-groups?limit=200\")",
+      "Bash(graphify --help)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_ast.py)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_ast.py 2>$null)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_cache.py)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_merge.py)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_build.py 2>$null)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_health.py 2>$null)",
+      "PowerShell(& \\(Get-Content graphify-out\\\\.graphify_python\\) graphify-out\\\\_commlabels.py 2>$null)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/lobs)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/api/lobs)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/hook.mjs\" ] || node \"${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/hook.mjs\"",
+            "timeout": 5,
+            "statusMessage": "Checking UI changes"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/hook.mjs\" ] || node \"${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/hook.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Design deep pass"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "Impeccable design detector: immediate-tier checks after Edit/Write/MultiEdit on UI files, full-rule deep pass on Stop."
+}

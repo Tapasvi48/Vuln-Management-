@@ -1,0 +1,75 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://vuln:vuln@db:5432/vuln_platform"
+
+    # How many dedup_keys are scored concurrently. The wall in a prioritization run is the
+    # per-vulnerability model call, not the database, so this is really "how many requests
+    # will the Ollama host serve at once" - size it to the GPU, not to the CPU count. 1
+    # restores the old strictly-sequential behaviour.
+    ai_scoring_workers: int = 8
+    upload_dir: str = "/data/uploads"
+
+    anthropic_api_key: str = ""  # legacy, no longer used - see app/prioritization/ollama_scorer.py
+    ai_provider: str = "ollama"
+    ai_model: str = "llama3.1"
+    ollama_base_url: str = "http://host.docker.internal:11434"
+    # Business/operational environment the AI reasons against when scoring & ranking - the
+    # model uses this to weigh exploitability that is specific to how the estate is used
+    # (e.g. a telecom operator: network elements, signaling/RAN exposure, customer-facing
+    # services). Configurable at runtime in AI Settings.
+    environment_context: str = (
+        "Telecommunications (telco) network operator environment: network elements such as "
+        "routers, firewalls, RAN/Core/IMS nodes and network management systems, with "
+        "customer-facing services where an outage or compromise cascades across regions "
+        "and subscribers."
+    )
+    epss_threshold: float = 0.10
+    cvss_threshold: float = 7.0
+    epss_api_base: str = "https://api.first.org/data/v1/epss"
+    # NVD 2.0 - authoritative CVSS v3.1 + CWE. Keyless works (throttled); a free key raises
+    # the rate limit ~10x. Enrichment only, never an exploit-evidence signal.
+    nvd_api_base: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+    nvd_api_key: str = ""
+    nvd_cache_ttl_hours: float = 168.0
+    epss_cache_ttl_hours: float = 24.0
+    kev_feed_url: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+    kev_cache_ttl_hours: float = 24.0
+
+    # --- Exploit intelligence feeds ---------------------------------------
+    # Bulk, keyless "a public exploit/PoC exists" sources.
+    exploitdb_csv_url: str = (
+        "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"
+    )
+    metasploit_modules_url: str = (
+        "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json"
+    )
+    # ProjectDiscovery Nuclei templates index: one JSON object per line, keyed by CVE. A CVE
+    # present here has a working detection/PoC template, which is the same "a public exploit
+    # exists" signal as ExploitDB/Metasploit.
+    nuclei_templates_url: str = (
+        "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json"
+    )
+    exploit_ref_cache_ttl_hours: float = 24.0
+    # VulnCheck KEV (superset of CISA KEV) - requires an API token to enable.
+    vulncheck_api_key: str = ""
+    vulncheck_kev_url: str = "https://api.vulncheck.com/v3/backup/vulncheck-kev"
+    # GreyNoise live active-exploitation telemetry - per-CVE, requires an API key.
+    greynoise_api_key: str = ""
+    greynoise_api_base: str = "https://api.greynoise.io/v2/cve"
+    greynoise_cache_ttl_hours: float = 12.0
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_address: str = ""
+    smtp_use_tls: bool = True
+
+
+settings = Settings()

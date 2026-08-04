@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* Settings is a two-column form, not a dashboard: the section list stays put
+     and the pane scrolls, so you never lose your place mid-change. Every pane
+     ends with an explicit save — nothing here writes on blur. */
+  .setstage{display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start;padding:16px 20px 64px}
+  .setnavwrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;position:sticky;top:72px}
+  .setnavwrap .cap{display:block;padding:4px 10px 10px}
+  .pane{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .savebar{display:flex;align-items:center;gap:10px;padding-top:4px}
+  .savebar .hint{margin-right:auto}
+  @media (max-width:1000px){.setstage{grid-template-columns:1fr}.setnavwrap{position:static}}
+</style>
+</head>
+<body data-page="settings" data-title="Settings">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="setstage">
+
+      <!-- ---- section list ---- -->
+      <aside class="setnavwrap">
+        <span class="cap">Settings</span>
+        <div class="setnav" id="setnav"></div>
+      </aside>
+
+      <!-- ---- panes ---- -->
+      <div class="pane" id="pane"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+const SECTIONS = [
+  ["scoring",  "scale",     "Risk scoring",     "8 signals"],
+  ["sop",      "clipboard", "SOP rules",        "12"],
+  ["grouping", "nodes",     "Deduplication",    "3 fields"],
+  ["template", "table",     "Template fields",  "31"],
+  ["contacts", "user",      "Contact types",    "5"],
+  ["email",    "mail",      "Email templates",  "2"],
+  ["ai",       "spark",     "AI & model",       ""],
+  ["feeds",    "shield",    "Exploit feeds",    "4 live"],
+];
+
+/* ---------------- pane builders ---------------- */
+function sliderRow(label,val,suffix,help){
+  return `<div style="padding:14px 0;border-bottom:1px solid #1c1e22">
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:9px">
+      <b style="font-weight:500;font-size:13.5px">${label}</b>
+    </div>
+    <div class="slider">
+      <input type="range" min="0" max="100" value="${val}" data-suffix="${suffix||""}" aria-label="${label} weight">
+      <span class="val"></span>
+    </div>
+    ${help?`<p class="hint" style="margin-top:8px">${help}</p>`:""}
+  </div>`;
+}
+
+const PANES = {
+scoring: `
+  <div>
+    <div class="sect-title">Risk scoring</div>
+    <p class="hint" style="margin-top:6px">Weights feed the deterministic 0–100 score every vulnerability carries. They decide ranking inside a priority bucket; they do not decide the bucket itself — SOP rules and confirmed exploits do that first.</p>
+  </div>
+  <div class="panel panel-p">
+    ${sliderRow("CVSS v3 base score",70,"","The scanner's own severity. Weighted below exploit evidence on purpose: a 9.8 nobody can reach is not the most urgent thing in the estate.")}
+    ${sliderRow("EPSS probability",85,"","Likelihood of exploitation in the next 30 days.")}
+    ${sliderRow("Known exploited (KEV)",100,"","Confirmed exploitation in the wild. Held at maximum unless you have a reason.")}
+    ${sliderRow("Public exploit available",80,"")}
+    ${sliderRow("Asset criticality",65,"","Read from the inventory's node type.")}
+    ${sliderRow("Internet reachable",75,"")}
+    ${sliderRow("Finding age",30,"","Slow-burn pressure so nothing sits untouched forever.")}
+    ${sliderRow("Affected host count",45,"")}
+  </div>
+  <div class="panel panel-p">
+    <span class="cap" style="display:block;margin-bottom:12px">Bucket thresholds</span>
+    <div class="rowfields">
+      <div class="field"><label>Critical at or above</label><input class="input mono" value="80"></div>
+      <div class="field"><label>High at or above</label><input class="input mono" value="60"></div>
+      <div class="field"><label>Medium at or above</label><input class="input mono" value="35"></div>
+      <div class="field"><label>Prioritise at risk ≥</label><input class="input mono" value="0.40"></div>
+    </div>
+  </div>
+  <div class="savebar">
+    <p class="hint">Changing a weight does not rescore anything on its own. Run a reprioritise pass afterwards.</p>
+    <button class="btn btn-ghost">Reset to defaults</button>
+    <button class="btn btn-primary">Save and rescore</button>
+  </div>`,
+
+sop: `
+  <div>
+    <div class="sect-title">SOP rules</div>
+    <p class="hint" style="margin-top:6px">A matching rule sets the priority bucket outright and skips both AI scoring and the weighted model. Order matters — the first match wins.</p>
+  </div>
+  <section class="tablewrap">
+    <div class="tscroll"><table>
+      <thead><tr><th>#</th><th>Rule</th><th>Match on</th><th>Sets bucket</th><th>Hits</th><th>Active</th></tr></thead>
+      <tbody>
+        ${[[1,"CISA KEV listed","is_kev = true","critical","612"],
+           [2,"Internet-facing and CVSS ≥ 9","public = true AND cvss ≥ 9","critical","288"],
+           [3,"Ransomware-associated CVE","cve in ransomware_feed","critical","74"],
+           [4,"EPSS above 50%","epss > 0.50","high","431"],
+           [5,"Domain controller node type","node_type = domain_controller","high","96"],
+           [6,"Air-gapped segment","tag.Segment = airgap","low","1,204"]]
+          .map(([i,n,m,b,h])=>`<tr class="clickable">
+            <td class="muted">${i}</td><td>${n}</td>
+            <td class="mono muted" style="font-size:12px">${m}</td>
+            <td>${sevPill(b==="critical"?"Critical":b==="high"?"High":"Low")}</td>
+            <td class="muted">${h}</td>
+            <td><span class="toggle" role="button" aria-pressed="true" tabindex="0"><i></i></span></td>
+          </tr>`).join("")}
+      </tbody>
+    </table></div>
+  </section>
+  <div class="savebar"><span class="hint">Rules are evaluated top to bottom.</span><button class="btn btn-primary">Add rule</button></div>`,
+
+grouping: `
+  <div>
+    <div class="sect-title">Deduplication</div>
+    <p class="hint" style="margin-top:6px">These fields form the identity of a unique vulnerability. Findings that agree on all of them collapse into one row. Changing this set rebuilds every group and discards manually-set solution status — it is not a routine edit.</p>
+  </div>
+  <div class="panel panel-p">
+    <div class="togline"><div class="tx"><b>Node type</b><p>From the inventory. A router finding and a server finding stay separate even for the same CVE.</p></div><span class="toggle" role="button" aria-pressed="true" tabindex="0"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>Vulnerability name</b><p>Required. Cannot be removed from the key.</p></div><span class="toggle" role="button" aria-pressed="true" tabindex="0" style="opacity:.55;pointer-events:none"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>OEM / vendor</b><p>Parsed from the scan's CPE string, not the inventory's OEM column.</p></div><span class="toggle" role="button" aria-pressed="true" tabindex="0"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>Software product</b><p>Informational today. Enabling it will split existing groups.</p></div><span class="toggle" role="button" aria-pressed="false" tabindex="0"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>Software version</b><p>Rarely wanted: version churn creates a new group on every patch cycle.</p></div><span class="toggle" role="button" aria-pressed="false" tabindex="0"><i></i></span></div>
+  </div>
+  <div class="panel panel-p">
+    <span class="cap" style="display:block;margin-bottom:10px">Current key</span>
+    <p class="mono" style="font-size:12px;color:#cbd5e1">node_type :: vulnerability_name :: oem_vendor <span style="color:var(--fg-3)">+ "::" + lob</span></p>
+    <p class="hint" style="margin-top:10px">Prioritisation is computed once per key and copied to every LOB that shares it, so the same vulnerability cannot be ranked two different ways.</p>
+  </div>
+  <div class="savebar"><span class="hint">6,483 findings currently collapse to 5,012 unique vulnerabilities.</span><button class="btn btn-ghost">Preview impact</button><button class="btn btn-primary">Save and rebuild</button></div>`,
+
+template: `
+  <div>
+    <div class="sect-title">Template fields</div>
+    <p class="hint" style="margin-top:6px">What a vulnerability record carries. Scan fields take their names from the scanner export and cannot be renamed — renaming one silently breaks header matching on the next import.</p>
+  </div>
+  <div class="filters">
+    <label class="search"><span id="tsi"></span><input type="search" placeholder="Search fields"></label>
+    <button class="sel">Source: all <span></span></button>
+    <button class="btn btn-primary" style="margin-left:auto">Add field</button>
+  </div>
+  <section class="tablewrap">
+    <div class="tscroll"><table>
+      <thead><tr><th>Field key</th><th>Label</th><th>Type</th><th>Source</th><th>Renameable</th></tr></thead>
+      <tbody>
+        ${[["plugin_name","Plugin Name","text","scan",false],
+           ["cvss_v3_base_score","CVSS V3 Base Score","number","scan",false],
+           ["steps_to_remediate","Steps to Remediate","text","scan",false],
+           ["node_type","Node Type/NE Type","text","inventory",true],
+           ["hardware_make_oem","Hardware Make/OEM","text","inventory",true],
+           ["oem_application","OEM (Application)","text","inventory",true],
+           ["msp","MSP","text","inventory",true],
+           ["lob","Line of Business","text","workflow",false],
+           ["owner","Owner","text","workflow",false],
+           ["solution_status","Solution Status","select","workflow",false]]
+          .map(([k,l,t,s,r])=>`<tr class="clickable">
+            <td class="mono" style="font-size:12px">${k}</td>
+            <td>${l}</td>
+            <td class="muted">${t}</td>
+            <td><span class="chip ${s==="scan"?"c-user":s==="inventory"?"c-resource":"c-net"}">${s}</span></td>
+            <td>${r?`<span class="tagline t-ok">Yes</span>`:`<span class="tagline t-off">Fixed</span>`}</td>
+          </tr>`).join("")}
+      </tbody>
+    </table></div>
+    <div class="tfoot"><span>10 of 31 fields</span></div>
+  </section>`,
+
+contacts: `
+  <div>
+    <div class="sect-title">Contact types</div>
+    <p class="hint" style="margin-top:6px">Types are how a template routes mail. A LOB-scoped type can only be attached to a line of business, an OEM-scoped type only to a vendor — which stops a vendor contact from being mailed as if they owned the fix.</p>
+  </div>
+  <section class="tablewrap">
+    <div class="tscroll"><table>
+      <thead><tr><th>Label</th><th>Key</th><th>Scope</th><th>In use</th><th></th></tr></thead>
+      <tbody>
+        ${[["Primary","primary","lob",6,true],
+           ["Secondary","secondary","lob",4,true],
+           ["Escalation","escalation","lob",1,true],
+           ["Vendor Support","vendor_support","oem",5,true],
+           ["Account Manager","account_manager","oem",1,true]]
+          .map(([l,k,s,u,sys])=>`<tr>
+            <td>${l} ${sys?`<span class="chip chip-out" style="margin-left:6px">built in</span>`:""}</td>
+            <td class="mono" style="font-size:12px">${k}</td>
+            <td><span class="chip ${s==="lob"?"c-net":"c-resource"}">${s==="lob"?"Line of business":"OEM"}</span></td>
+            <td class="muted">${u} contact${u===1?"":"s"}</td>
+            <td style="text-align:right"><button class="iconbtn" aria-label="Delete type" ${sys?"disabled style='opacity:.35'":""}>${ic("trash",15)}</button></td>
+          </tr>`).join("")}
+      </tbody>
+    </table></div>
+  </section>
+  <div class="savebar"><span class="hint">A type cannot be deleted while contacts still reference it.</span><button class="btn btn-primary">Add type</button></div>`,
+
+email: `
+  <div>
+    <div class="sect-title">Email templates</div>
+    <p class="hint" style="margin-top:6px">One digest per recipient set, carrying a table of vulnerabilities. Recipients are expressed as contact types rather than addresses, so changing who gets mail is a directory edit and not a template edit.</p>
+  </div>
+  ${[["Monthly LOB digest","lob",true,"[{{lob}}] {{count}} open vulnerabilities","Primary, Secondary","Vendor Support",9],
+     ["OEM exposure roll-up","oem",true,"{{oem}} — {{count}} findings across {{date}}","Vendor Support","Primary",7]]
+    .map(([n,mode,def,subj,to,cc,cols])=>`
+    <div class="panel panel-p">
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <span class="lobmark" style="background:rgba(236,72,153,.16);color:#f472b6">${ic("mail",16,1.7)}</span>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-size:13.5px">${n}</b>
+            ${def?`<span class="chip chip-out">default</span>`:""}
+            <span class="chip ${mode==="lob"?"c-net":"c-resource"}">${mode==="lob"?"LOB digest":"OEM digest"}</span>
+          </div>
+          <p class="mono" style="font-size:12px;color:var(--fg-2);margin-top:8px">${subj}</p>
+          <div class="legend" style="margin-top:10px">
+            <span><i class="dot" style="background:#22c55e"></i>To: ${to}</span>
+            <span><i class="dot" style="background:#60a5fa"></i>Cc: ${cc}</span>
+            <span><i class="dot" style="background:#a78bfa"></i>${cols} columns</span>
+          </div>
+        </div>
+        <button class="btn btn-ghost">Edit</button>
+      </div>
+    </div>`).join("")}
+  <div class="savebar"><span class="hint">Cc is resolved from the vulnerabilities actually selected, never from the whole database.</span><button class="btn btn-primary">New template</button></div>`,
+
+ai: `
+  <div>
+    <div class="sect-title">AI &amp; model</div>
+    <p class="hint" style="margin-top:6px">Scoring calls run against an on-premise model. Nothing in a vulnerability record leaves this network.</p>
+  </div>
+  <div class="panel panel-p">
+    <div class="rowfields">
+      <div class="field"><label>Provider</label><select class="input"><option>Ollama (on-premise)</option><option>Disabled</option></select></div>
+      <div class="field"><label>Base URL</label><input class="input mono" value="http://host.docker.internal:11434"></div>
+      <div class="field"><label>Model tag</label><input class="input mono" value="llama3.1:8b"></div>
+      <div class="field"><label>Per-call timeout</label><input class="input mono" value="180s"></div>
+    </div>
+    <p class="hint" style="margin-top:14px">A scoring call takes roughly 96 seconds against the current model. Bulk prioritisation at upload is disabled for that reason — it is run explicitly instead.</p>
+  </div>
+  <div class="panel panel-p">
+    <div class="togline"><div class="tx"><b>Score on upload</b><p>Off. With a 96-second call, a 5,000-finding import would take days.</p></div><span class="toggle" role="button" aria-pressed="false" tabindex="0"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>Skip AI when a SOP rule matched</b><p>The rule already decided the bucket; asking the model afterwards spends 96 seconds to change nothing.</p></div><span class="toggle" role="button" aria-pressed="true" tabindex="0"><i></i></span></div>
+    <div class="togline"><div class="tx"><b>Write model rationale to the record</b><p>Stored on the vulnerability as priority_rationale.</p></div><span class="toggle" role="button" aria-pressed="true" tabindex="0"><i></i></span></div>
+  </div>
+  <div class="savebar"><span class="hint">Backend restart required after changing the provider.</span><button class="btn btn-ghost">Test connection</button><button class="btn btn-primary">Save</button></div>`,
+
+feeds: `
+  <div>
+    <div class="sect-title">Exploit feeds</div>
+    <p class="hint" style="margin-top:6px">Evidence that something is genuinely being exploited, which outranks CVSS in the scoring model. Keyless feeds are on by default; the two that need a token are off until you supply one.</p>
+  </div>
+  <div class="panel panel-p">
+    ${[["CISA KEV","Confirmed exploited in the wild. Refreshed every 24 hours.","live","24h",true],
+       ["Exploit-DB","Public proof-of-concept exists.","live","24h",true],
+       ["Metasploit modules","A weaponised module ships for this CVE.","live","24h",true],
+       ["EPSS","Exploitation probability for the next 30 days.","live","24h",true],
+       ["VulnCheck KEV","Superset of CISA KEV. Needs an API token.","off","—",false],
+       ["GreyNoise","Live per-CVE exploitation telemetry. Needs an API key.","off","—",false]]
+      .map(([n,d,st,ttl,on])=>`
+      <div class="togline">
+        <div class="tx"><b>${n}</b><p>${d}</p></div>
+        <span class="tagline ${st==="live"?"t-ok":"t-off"}" style="align-self:center">${st==="live"?"Live · "+ttl:"No token"}</span>
+        <span class="toggle" role="button" aria-pressed="${on}" tabindex="0" style="align-self:center"><i></i></span>
+      </div>`).join("")}
+  </div>
+  <div class="savebar"><span class="hint">Feed caches refresh on their own TTL; a manual refresh is rarely needed.</span><button class="btn btn-ghost">Refresh caches now</button><button class="btn btn-primary">Save</button></div>`,
+};
+
+/* ---------------- wire it up ---------------- */
+const nav=document.getElementById("setnav"), pane=document.getElementById("pane");
+nav.innerHTML=SECTIONS.map(([id,icon,label,meta],i)=>
+  `<button class="snav" data-sec="${id}"${i===0?' aria-current="true"':''}>
+     ${ic(icon,16,1.7)}<span>${label}</span>${meta?`<small>${meta}</small>`:""}
+   </button>`).join("");
+
+function show(id){
+  pane.innerHTML=PANES[id]||`<div class="empty">Nothing here yet.</div>`;
+  wireToggles(); wireSliders();
+  const tsi=document.getElementById("tsi"); if(tsi) tsi.innerHTML=ic("search",16,1.8);
+  document.querySelectorAll('.sel span:empty').forEach(s=>s.innerHTML=ic("chevD",14,1.9));
+}
+nav.addEventListener("click",e=>{
+  const b=e.target.closest("[data-sec]"); if(!b) return;
+  nav.querySelectorAll(".snav").forEach(x=>x.setAttribute("aria-current", x===b));
+  show(b.dataset.sec);
+});
+show("scoring");
+</script>
+</body>
+</html>

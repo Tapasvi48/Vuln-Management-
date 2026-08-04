@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>TELECOMSEC - Lines of Business - Mobility Core</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-primary": "#c0c6db",
+                        "surface-variant": "#e1e3e4",
+                        "tertiary": "#000000",
+                        "on-tertiary-container": "#968065",
+                        "on-surface": "#191c1d",
+                        "surface": "#f8f9fa",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-low": "#f3f4f5",
+                        "on-primary-fixed-variant": "#404758",
+                        "surface-dim": "#d9dadb",
+                        "inverse-surface": "#2e3132",
+                        "error-container": "#ffdad6",
+                        "on-primary-container": "#7d8497",
+                        "inverse-on-surface": "#f0f1f2",
+                        "tertiary-fixed": "#f9debf",
+                        "on-background": "#191c1d",
+                        "surface-bright": "#f8f9fa",
+                        "background": "#f8f9fa",
+                        "primary-container": "#141b2b",
+                        "on-primary": "#ffffff",
+                        "on-error": "#ffffff",
+                        "secondary-fixed": "#d9e3f4",
+                        "surface-container": "#edeeef",
+                        "primary": "#000000",
+                        "secondary-fixed-dim": "#bdc7d8",
+                        "on-secondary-fixed": "#121c28",
+                        "secondary-container": "#d6e0f1",
+                        "on-tertiary-fixed": "#261906",
+                        "secondary": "#555f6d",
+                        "on-error-container": "#93000a",
+                        "outline": "#76777d",
+                        "surface-container-lowest": "#ffffff",
+                        "outline-variant": "#c6c6cd",
+                        "on-tertiary-fixed-variant": "#55442d",
+                        "on-secondary-fixed-variant": "#3e4755",
+                        "on-surface-variant": "#45464c",
+                        "primary-fixed-dim": "#c0c6db",
+                        "tertiary-fixed-dim": "#dcc2a4",
+                        "surface-container-high": "#e7e8e9",
+                        "error": "#ba1a1a",
+                        "surface-container-highest": "#e1e3e4",
+                        "primary-fixed": "#dce2f7",
+                        "on-secondary-container": "#596372",
+                        "tertiary-container": "#261906",
+                        "surface-tint": "#575e70",
+                        "on-secondary": "#ffffff",
+                        "on-primary-fixed": "#141b2b"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "0.5rem",
+                        "xs": "0.25rem",
+                        "md": "0.75rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "gutter": "0.75rem",
+                        "edge-margin": "1rem"
+                    },
+                    "fontFamily": {
+                        "display-sm": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "data-mono-bold": ["JetBrains Mono"],
+                        "label-caps": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "data-mono": ["JetBrains Mono"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display-sm": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+                        "data-mono-bold": ["12px", { "lineHeight": "16px", "fontWeight": "600" }],
+                        "label-caps": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "data-mono": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Base styles from design system */
+        body { background-color: theme('colors.background'); color: theme('colors.on-background'); }
+        
+        /* High density table styles */
+        .dense-table th { @apply font-label-caps text-label-caps text-on-surface-variant bg-surface-container-lowest text-left whitespace-nowrap p-sm border-b border-outline-variant sticky top-0 z-10 font-normal; }
+        .dense-table td { @apply font-body-sm text-body-sm text-on-surface p-sm border-b border-outline-variant whitespace-nowrap; }
+        .dense-table tr:hover { @apply bg-surface-container-low; }
+        
+        /* Sticky first column */
+        .dense-table th:first-child, .dense-table td:first-child { @apply sticky left-0 z-20 bg-surface-container-lowest; }
+        .dense-table tr:hover td:first-child { @apply bg-surface-container-low; }
+        .dense-table th:first-child { @apply z-30; }
+
+        /* Custom scrollbar for dense tables */
+        .table-container::-webkit-scrollbar { height: 8px; width: 8px; }
+        .table-container::-webkit-scrollbar-track { background: theme('colors.surface-container-low'); }
+        .table-container::-webkit-scrollbar-thumb { background: theme('colors.outline-variant'); border-radius: theme('borderRadius.DEFAULT'); }
+        .table-container::-webkit-scrollbar-thumb:hover { background: theme('colors.outline'); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopNavBar (From JSON) -->
+<header class="bg-surface-container-lowest flex justify-between items-center w-full px-edge-margin h-12 z-50 border-b border-outline-variant">
+<div class="flex items-center h-full">
+<span class="font-headline-sm text-headline-sm font-bold text-primary mr-8 tracking-tight">TELECOMSEC</span>
+<nav class="flex h-full font-body-md text-body-md">
+<a class="flex items-center px-4 h-full text-secondary hover:text-primary transition-colors hover:bg-surface-container-low cursor-pointer transition-all duration-150" href="#">Dashboard</a>
+<a aria-current="page" class="flex items-center px-4 h-full text-primary font-bold border-b-2 border-primary cursor-pointer transition-all duration-150" href="#">Lines of Business</a>
+<a class="flex items-center px-4 h-full text-secondary hover:text-primary transition-colors hover:bg-surface-container-low cursor-pointer transition-all duration-150" href="#">Vulnerabilities</a>
+<a class="flex items-center px-4 h-full text-secondary hover:text-primary transition-colors hover:bg-surface-container-low cursor-pointer transition-all duration-150" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center space-x-md">
+<div class="relative hidden lg:flex items-center">
+<span class="material-symbols-outlined absolute left-2 text-on-surface-variant" style="font-variation-settings: 'FILL' 0; font-size: 16px;">search</span>
+<input class="pl-8 pr-3 py-1 bg-surface-container-low border border-outline-variant rounded text-body-sm font-body-sm focus:outline-none focus:border-outline focus:ring-0 w-64 text-on-surface placeholder:text-on-surface-variant transition-colors" placeholder="Search..." type="text"/>
+</div>
+<button class="text-secondary hover:text-primary hover:bg-surface-container-low p-1 rounded transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 20px;">notifications</span>
+</button>
+<button class="text-secondary hover:text-primary hover:bg-surface-container-low p-1 rounded transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 20px;">help</span>
+</button>
+<button class="text-secondary hover:text-primary hover:bg-surface-container-low p-1 rounded transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 24px; font-variation-settings: 'FILL' 1;">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col overflow-hidden bg-background">
+<!-- Workspace Header & Tabs -->
+<div class="bg-surface-container-lowest border-b border-outline-variant pt-md px-edge-margin flex-none z-40">
+<!-- Breadcrumb -->
+<nav class="flex items-center font-body-sm text-body-sm text-on-surface-variant mb-sm">
+<a class="hover:text-primary transition-colors" href="#">Lines of Business</a>
+<span class="material-symbols-outlined mx-xs" style="font-size: 14px;">chevron_right</span>
+<span class="text-on-surface">Mobility Core</span>
+</nav>
+<!-- Title & Stats -->
+<div class="flex items-end justify-between mb-lg">
+<div>
+<h1 class="font-display-sm text-display-sm text-on-surface">Mobility Core</h1>
+<div class="flex items-center mt-xs space-x-md font-data-mono text-data-mono text-on-surface-variant">
+<span class="flex items-center"><span class="material-symbols-outlined mr-xs" style="font-size: 14px;">dns</span>143 hosts</span>
+<span class="text-outline-variant">|</span>
+<span class="flex items-center"><span class="material-symbols-outlined mr-xs" style="font-size: 14px;">bug_report</span>8,232 raw findings</span>
+<span class="text-outline-variant">|</span>
+<span class="flex items-center"><span class="material-symbols-outlined mr-xs" style="font-size: 14px;">category</span>3,976 groups</span>
+</div>
+</div>
+<div class="flex space-x-sm">
+<button class="flex items-center px-3 py-1.5 border border-outline-variant rounded font-body-sm text-body-sm text-on-surface hover:bg-surface-container-low transition-colors bg-surface-container-lowest h-[28px]">
+<span class="material-symbols-outlined mr-xs" style="font-size: 16px;">upload</span>
+                        Upload Scan
+                    </button>
+<button class="flex items-center px-3 py-1.5 bg-primary text-on-primary border border-primary rounded font-body-sm text-body-sm font-medium hover:bg-inverse-surface transition-colors h-[28px]">
+<span class="material-symbols-outlined mr-xs" style="font-size: 16px;">add</span>
+                        New Asset
+                    </button>
+</div>
+</div>
+<!-- Tab Strip -->
+<div class="flex space-x-lg font-body-sm text-body-sm">
+<a class="pb-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent hover:border-outline-variant" href="#">Scan</a>
+<a aria-current="page" class="pb-sm text-primary font-semibold border-b-2 border-primary" href="#">Inventory</a>
+<a class="pb-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent hover:border-outline-variant" href="#">Raw (matched)</a>
+<a class="pb-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent hover:border-outline-variant" href="#">Deduplicated</a>
+<a class="pb-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent hover:border-outline-variant" href="#">Prioritized</a>
+<a class="pb-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent hover:border-outline-variant" href="#">Status by field</a>
+</div>
+</div>
+<!-- Inventory View Canvas -->
+<div class="flex-1 flex flex-col p-edge-margin overflow-hidden min-h-0 bg-surface">
+<!-- Controls Toolbar -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-t-sm p-sm flex-none">
+<!-- Filter Row 1: Search & Dropdowns -->
+<div class="flex items-center justify-between mb-sm gap-md">
+<div class="flex items-center flex-1 space-x-sm">
+<!-- Search -->
+<div class="relative w-64">
+<span class="material-symbols-outlined absolute left-2 top-1.5 text-on-surface-variant" style="font-size: 16px;">search</span>
+<input class="w-full pl-8 pr-3 py-1 h-[28px] bg-surface-container-low border border-outline-variant rounded text-body-sm font-body-sm focus:outline-none focus:border-outline focus:ring-0 text-on-surface placeholder:text-on-surface-variant transition-colors" placeholder="Search inventory..." type="text"/>
+</div>
+<!-- Filter Dropdowns -->
+<button class="flex items-center justify-between px-2 py-1 h-[28px] border border-outline-variant rounded text-body-sm font-body-sm text-on-surface bg-surface-container-lowest hover:bg-surface-container-low min-w-[120px]">
+<span class="truncate">Node Type</span>
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">arrow_drop_down</span>
+</button>
+<button class="flex items-center justify-between px-2 py-1 h-[28px] border border-outline-variant rounded text-body-sm font-body-sm text-on-surface bg-surface-container-lowest hover:bg-surface-container-low min-w-[140px]">
+<span class="truncate">Hardware OEM</span>
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">arrow_drop_down</span>
+</button>
+<button class="flex items-center justify-between px-2 py-1 h-[28px] border border-outline-variant rounded text-body-sm font-body-sm text-on-surface bg-surface-container-lowest hover:bg-surface-container-low min-w-[100px]">
+<span class="truncate">MSP</span>
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">arrow_drop_down</span>
+</button>
+<button class="flex items-center justify-between px-2 py-1 h-[28px] border border-outline-variant rounded text-body-sm font-body-sm text-on-surface bg-surface-container-lowest hover:bg-surface-container-low min-w-[100px]">
+<span class="truncate">Circle</span>
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">arrow_drop_down</span>
+</button>
+</div>
+<!-- Actions -->
+<div class="flex items-center space-x-sm">
+<button class="text-on-surface-variant hover:text-primary p-1 rounded transition-colors" title="Export">
+<span class="material-symbols-outlined" style="font-size: 18px;">download</span>
+</button>
+<div class="w-px h-4 bg-outline-variant"></div>
+<button class="text-on-surface-variant hover:text-primary p-1 rounded transition-colors" title="Manage Columns">
+<span class="material-symbols-outlined" style="font-size: 18px;">view_column</span>
+</button>
+</div>
+</div>
+<!-- Filter Row 2: Active Chips & Caption -->
+<div class="flex items-center justify-between min-h-[24px]">
+<div class="flex items-center space-x-xs">
+<span class="font-label-caps text-label-caps text-on-surface-variant mr-xs">FILTERS:</span>
+<!-- Active Filter Chips -->
+<div class="flex items-center bg-surface-container-low border border-outline-variant rounded-sm px-2 py-0.5 text-body-sm font-body-sm text-on-surface">
+<span class="text-on-surface-variant mr-1">OEM:</span> Ericsson
+                            <button class="ml-1 text-on-surface-variant hover:text-error transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 12px;">close</span>
+</button>
+</div>
+<div class="flex items-center bg-surface-container-low border border-outline-variant rounded-sm px-2 py-0.5 text-body-sm font-body-sm text-on-surface">
+<span class="text-on-surface-variant mr-1">Circle:</span> North
+                            <button class="ml-1 text-on-surface-variant hover:text-error transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 12px;">close</span>
+</button>
+</div>
+<button class="text-body-sm font-body-sm text-on-surface-variant hover:text-primary ml-sm transition-colors">Clear all</button>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant italic">From inventory - remapped on every upload</span>
+</div>
+</div>
+<!-- Data Table Container -->
+<div class="flex-1 bg-surface-container-lowest border-x border-b border-outline-variant rounded-b-sm overflow-hidden relative table-container min-h-0 flex flex-col">
+<div class="overflow-auto flex-1 min-h-0">
+<table class="w-full dense-table border-collapse">
+<thead>
+<tr>
+<th class="w-12 text-center">S.No</th>
+<th class="min-w-[180px]">Node Name</th>
+<th class="min-w-[200px]">Domain Name</th>
+<th class="min-w-[140px]">IP Address</th>
+<th class="min-w-[150px]">Node Type / NE Type</th>
+<th class="min-w-[140px]">Hardware Make / OEM</th>
+<th class="min-w-[150px]">OEM (Application)</th>
+<th class="min-w-[120px]">MSP</th>
+<th class="min-w-[100px]">Circle</th>
+<th class="min-w-[120px]">Core / CII / CTI</th>
+<th class="min-w-[150px]">Domain Owner</th>
+</tr>
+</thead>
+<tbody class="bg-surface-container-lowest">
+<!-- Row 1 -->
+<tr>
+<td class="text-center font-data-mono text-on-surface-variant text-xs">1</td>
+<td class="font-data-mono text-on-surface font-medium">MSC-SERVER-N01</td>
+<td class="font-data-mono text-on-surface-variant text-xs">n01.core.telecomsec.local</td>
+<td class="font-data-mono text-xs text-on-surface">10.45.12.100</td>
+<td>MSC-S</td>
+<td>Ericsson</td>
+<td>Ericsson Core</td>
+<td>TechMahindra</td>
+<td>North</td>
+<td><span class="px-1.5 py-0.5 bg-surface-container-low border border-outline-variant rounded-sm text-[10px] font-bold text-on-surface">CORE</span></td>
+<td>Voice Ops</td>
+</tr>
+<!-- Row 2 -->
+<tr>
+<td class="text-center font-data-mono text-on-surface-variant text-xs">2</td>
+<td class="font-data-mono text-on-surface font-medium">MSC-SERVER-N02</td>
+<td class="font-data-mono text-on-surface-variant text-xs">n02.core.telecomsec.local</td>
+<td class="font-data-mono text-xs text-on-surface">10.45.12.101</td>
+<td>MSC-S</td>
+<td>Ericsson</td>
+<td>Ericsson Core</td>
+<td>TechMahindra</td>
+<td>North</td>
+<td><span class="px-1.5 py-0.5 bg-surface-container-low border border-outline-variant rounded-sm text-[10px] font-bold text-on-surface">CORE</span></td>
+<td>Voice Ops</td>
+</tr>
+<!-- Row 3 -->
+<tr>
+<td class="text-center font-data-mono text-on-surface-variant text-xs">3</td>
+<td class="font-data-mono text-on-surface font-medium">SGSN-N-PRIM</td>
+<td class="font-data-mono text-on-surface-variant text-xs">sgsn-p.pscore.telecomsec.local</td>
+<td class="font-data-mono text-xs text-on-surface">10.46.8.55</td>
+<td>SGSN</td>
+<td>Nokia</td>
+<td>Nokia Packet Core</td>
+<td>IBM</td>
+<td>North</td>
+<td><span class="px-1.5 py-0.5 bg-surface-container-low border border-outline-variant rounded-sm text-[10px] font-bold text-on-surface">CORE</span></td>
+<td>Data Ops</td>
+</tr>
+<!-- Row 4 -->
+<tr>
+<td class="text-center font-data-mono text-on-surface-variant text-xs">4</td>
+<td class="font-data-mono text-on-surface font-medium">GGSN-N-SEC</td>
+<td class="font-data-mono text-on-surface-variant text-xs">ggsn-s.pscore.telecomsec.local</td>
+<td class="font-data-mono text-xs text-on-surface">10.46.8.92</td>
+<td>GGSN</td>
+<td>Cisco</td>
+<td>Cisco EPC</td>
+<td>IBM</td>
+<td>North</td>
+<td><span class="px-1.5 py-0.5 bg-surface-container-high border border-outline-variant rounded-sm text-[10px] font-bold text-primary">CII</span></td>
+<td>Data Ops</td>
+</tr>
+<!-- Row 5 -->
+<tr>
+<td class="text-center font-data-mono text-on-surface-variant text-xs">5</td>
+<td class="font-data-mono text-on-surface font-medium">HLR-FE-01</td>
+<td class="font-data-mono text-on-surface-variant text-xs">hlr01.sdm.telecomsec.local</td>
+<td class="font-data-mono text-xs text-on-surface">10.42.1.10</td>
+<td>HLR-FE</td>
+<td>Huawei</td>
+<td>Huawei SDM</td>
+<td>In-house</td>
+<td>National</td>
+<td><span class="px-1.5 py-0.5 bg-surface-container-low border border-outline-variant rounded-sm text-[10px] font-bold text-on-surface">CORE</span></td>
+<td>Sub Data Ops</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer / Pagination -->
+<div class="bg-surface-container-lowest border-t border-outline-variant p-sm flex items-center justify-between flex-none">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Showing 1-5 of 143 hosts (Filtered)</span>
+<div class="flex items-center space-x-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant mr-2">Rows per page: 50</span>
+<div class="flex border border-outline-variant rounded overflow-hidden">
+<button class="px-2 py-1 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant transition-colors border-r border-outline-variant flex items-center justify-center disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined" style="font-size: 16px;">chevron_left</span>
+</button>
+<button class="px-2 py-1 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface transition-colors flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-size: 16px;">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

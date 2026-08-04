@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vulnerabilities — Unified Vulnerability Management</title>
+<style>
+:root{
+  --bg:#0a0b0d;
+  --rail:#0d0e11;
+  --panel:#131417;
+  --panel-2:#181a1e;
+  --panel-3:#1e2126;
+  --line:#242629;
+  --line-2:#2e3238;
+  --fg:#f2f3f5;
+  --fg-2:#a4a9b0;
+  --fg-3:#767c85;
+
+  --green:#34d399;
+  --green-dim:#1c6f52;
+  --blue:#60a5fa;
+  --pink:#ec4899;
+  --teal:#5eead4;
+
+  --crit:#dc2626;
+  --high:#f59e0b;
+  --med:#eab308;
+  --low:#22c55e;
+
+  --rail-w:56px;
+  --r-sm:6px;
+  --r-md:10px;
+  --r-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--fg);
+  font:14px/1.5 -apple-system,"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block;flex:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#33373d;border-radius:6px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#42474e}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+
+/* ---------- shell ---------- */
+.app{display:flex;min-height:100vh}
+
+.rail{
+  width:var(--rail-w);flex:none;background:var(--rail);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 0 12px;gap:4px;position:sticky;top:0;height:100vh;
+}
+.rail .mark{margin-bottom:14px}
+.rail .spacer{flex:1}
+.rnav{
+  width:38px;height:38px;border-radius:10px;
+  display:grid;place-items:center;color:var(--fg-3);
+  transition:color .15s ease,background .15s ease;
+}
+.rnav:hover{color:var(--fg-2);background:var(--panel-2)}
+.rnav[aria-current="page"]{color:var(--fg);background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line-2)}
+.avatar{
+  width:30px;height:30px;border-radius:50%;margin-top:6px;
+  background:linear-gradient(150deg,#3f4550,#22262c);
+  box-shadow:inset 0 0 0 1px #40464e;
+  display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--fg-2)
+}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+.topbar{
+  height:56px;flex:none;display:flex;align-items:center;gap:12px;
+  padding:0 20px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:rgba(10,11,13,.86);backdrop-filter:blur(10px);z-index:20;
+}
+.topbar h1{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.askai{
+  margin-left:auto;display:flex;align-items:center;gap:7px;
+  padding:7px 13px;border-radius:999px;font-size:13px;font-weight:500;
+  color:#f9a8d4;box-shadow:inset 0 0 0 1px #6d2648;
+  transition:box-shadow .15s ease,color .15s ease,background .15s ease;
+}
+.askai:hover{color:#fbcfe8;background:rgba(236,72,153,.09);box-shadow:inset 0 0 0 1px #8f2f5c}
+
+.content{padding:16px 20px 48px;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- kpi ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{
+  position:relative;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:20px 20px 18px;min-height:118px;
+  transition:border-color .15s ease;
+}
+.kpi:hover{border-color:var(--line-2)}
+.kpi .num{font-size:38px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.kpi .lab{margin-top:9px;color:var(--fg-2);font-size:13px}
+.kpi .sub{margin-top:7px;color:var(--fg-3);font-size:11.5px}
+.kpi .badge{
+  position:absolute;top:18px;right:18px;width:38px;height:38px;border-radius:50%;
+  display:grid;place-items:center;
+}
+.kpi .edit{
+  position:absolute;top:16px;right:64px;color:var(--fg-3);padding:5px;border-radius:6px;
+  opacity:0;transition:opacity .15s ease,color .15s ease
+}
+.kpi:hover .edit{opacity:1}
+.kpi .edit:hover{color:var(--fg)}
+.b-green{background:rgba(52,211,153,.11);color:#34d399}
+.b-red{background:rgba(220,38,38,.13);color:#f87171}
+.b-pink{background:rgba(236,72,153,.13);color:#f472b6}
+.b-emerald{background:rgba(34,197,94,.12);color:#4ade80}
+
+/* ---------- funnel ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg)}
+.funnel-head{
+  display:flex;align-items:center;gap:8px;padding:14px 18px;
+  font-size:13px;color:var(--fg-3);flex-wrap:wrap;
+}
+.funnel-head b{color:var(--fg);font-weight:600}
+.funnel-head .sep{color:#4b5057}
+.funnel-head .chev{margin-left:auto;color:var(--fg-3);padding:4px;border-radius:6px}
+.funnel-head .chev:hover{color:var(--fg)}
+.funnel-body{padding:0 10px 12px}
+.funnel-body svg{width:100%;height:auto}
+.fl{font:500 11.5px/1 -apple-system,"Segoe UI",system-ui,sans-serif;fill:#dfe2e6}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.tab{
+  display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  font-size:13.5px;color:var(--fg-2);transition:background .15s ease,color .15s ease;
+}
+.tab:hover{background:var(--panel-2);color:var(--fg)}
+.tab[aria-selected="true"]{background:var(--panel-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:500}
+.tab .n{font-size:11.5px;color:var(--fg-3);background:rgba(255,255,255,.055);padding:2px 7px;border-radius:999px}
+.tab[aria-selected="true"] .n{color:var(--fg-2)}
+
+/* ---------- filters ---------- */
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{
+  display:flex;align-items:center;gap:9px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-md);padding:0 12px;height:38px;width:250px;
+  transition:border-color .15s ease
+}
+.search:focus-within{border-color:#3a4048}
+.search svg{color:var(--fg-3)}
+.search input{background:none;border:0;color:var(--fg);font:inherit;width:100%;height:100%;outline:none}
+.search input::placeholder{color:var(--fg-3)}
+.sel{
+  display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);
+  font-size:13px;color:var(--fg-2);transition:border-color .15s ease,color .15s ease
+}
+.sel:hover{border-color:#3a4048;color:var(--fg)}
+.sel svg{color:var(--fg-3)}
+
+/* ---------- table ---------- */
+.tablewrap{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--panel)}
+.tscroll{overflow-x:auto;max-height:560px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;min-width:1180px}
+thead th{
+  position:sticky;top:0;z-index:2;background:var(--panel-2);
+  text-align:left;font-size:12px;font-weight:500;color:var(--fg-2);
+  padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+thead th .sort{display:inline-flex;align-items:center;gap:6px;color:inherit}
+thead th .sort:hover{color:var(--fg)}
+tbody td{padding:12px 14px;border-bottom:1px solid #1c1e22;font-size:13px;vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s ease}
+tbody tr:hover{background:#171a1e;cursor:pointer}
+.vname{display:flex;align-items:center;gap:10px;max-width:330px}
+.vname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vicon{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;flex:none}
+.vi-pink{background:rgba(236,72,153,.15);color:#f472b6}
+.vi-slate{background:rgba(148,163,184,.14);color:#cbd5e1}
+.cve{color:var(--fg-2);font-size:12.5px;white-space:nowrap}
+.asset{color:var(--teal);white-space:nowrap}
+tbody tr:hover .asset{text-decoration:underline;text-underline-offset:2px}
+.src{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--fg-2)}
+.age{color:var(--fg-2);white-space:nowrap}
+.plan{color:var(--fg-2);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.dash{color:#4b5057}
+
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.cvss{min-width:44px;justify-content:center;color:#fff}
+.c-crit{background:#d13b22}
+.c-high{background:#f97316;color:#1b1206}
+.c-med{background:#eab308;color:#1c1704}
+.s-crit{background:#e0402a;color:#fff}
+.s-high{background:#f59e0b;color:#1b1206}
+.s-med{background:#eab308;color:#1c1704}
+.s-low{background:#22c55e;color:#062b13}
+
+/* ---------- remediation cards ---------- */
+.rlist{display:flex;flex-direction:column;gap:12px}
+.rcard{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:16px 18px;display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;
+  transition:border-color .15s ease,background .15s ease;
+}
+.rcard:hover{border-color:#3a4048;background:var(--panel-2)}
+.rcard.hot{border-color:#b3441f;box-shadow:0 2px 10px -4px rgba(0,0,0,.55)}
+.rcard-top{display:flex;align-items:flex-start;gap:12px}
+.rcard-ic{width:30px;height:30px;border-radius:8px;background:rgba(236,72,153,.16);color:#f472b6;display:grid;place-items:center;flex:none}
+.rcard h3{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.owners{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;color:var(--fg-3);font-size:12.5px}
+.team{display:inline-flex;align-items:center;gap:5px;color:var(--fg-2)}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.tagline{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500}
+.t-warn{color:#facc15;box-shadow:inset 0 0 0 1px #6b5307}
+.t-ok{color:#4ade80;box-shadow:inset 0 0 0 1px #206b3c}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{display:inline-flex;align-items:baseline;gap:7px;padding:5px 11px;border-radius:999px;background:var(--panel-3);font-size:12.5px;color:var(--fg-3)}
+.stat b{color:var(--fg);font-weight:600;font-size:13px}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;background:rgba(4,5,6,.66);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;height:100vh;width:min(840px,94vw);z-index:50;
+  background:#101115;border-left:1px solid var(--line-2);
+  box-shadow:-26px 0 60px -20px rgba(0,0,0,.72);
+  display:flex;flex-direction:column;
+  transform:translateX(102%);transition:transform .3s cubic-bezier(.16,1,.3,1);
+}
+.drawer.on{transform:translateX(0)}
+.dhead{padding:18px 20px 0;flex:none}
+.dtitle{display:flex;align-items:flex-start;gap:12px}
+.dtitle h2{font-size:17px;font-weight:600;letter-spacing:-.015em;flex:1;min-width:0}
+.dchips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.chip{padding:3px 9px;border-radius:var(--r-sm);font-size:11.5px;font-weight:500}
+.ch-pink{background:rgba(236,72,153,.16);color:#f9a8d4}
+.ch-purple{background:rgba(167,139,250,.16);color:#c4b5fd}
+.ch-gray{background:rgba(255,255,255,.06);color:var(--fg-2)}
+.dtabs{display:flex;gap:2px;align-items:center;margin-top:16px;border-bottom:1px solid var(--line)}
+.dtab{padding:9px 13px;border-radius:8px 8px 0 0;font-size:13px;color:var(--fg-3);position:relative;top:1px}
+.dtab:hover{color:var(--fg-2)}
+.dtab[aria-selected="true"]{color:var(--fg);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);border-bottom-color:var(--panel-2)}
+.dbody{flex:1;overflow-y:auto;padding:18px 20px 40px;display:flex;flex-direction:column;gap:16px}
+.dclose{color:var(--fg-3);padding:6px;border-radius:8px;flex:none}
+.dclose:hover{color:var(--fg);background:var(--panel-2)}
+
+.aipanel{border:1px solid #6d2648;border-radius:var(--r-md);padding:16px;background:rgba(236,72,153,.04)}
+.aipanel .h{display:flex;align-items:center;gap:8px;color:#f9a8d4;font-size:13px;font-weight:600;margin-bottom:10px}
+.aipanel p{color:#d5d8dd;font-size:13.5px;line-height:1.62;max-width:72ch}
+.aipanel .fine{margin-top:12px;color:var(--fg-3);font-size:11.5px}
+.linkish{color:var(--fg-2);font-size:12.5px;margin-top:8px;text-decoration:underline;text-underline-offset:2px}
+.linkish:hover{color:var(--fg)}
+
+.bigstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.bigstat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.bigstat .v{font-size:26px;font-weight:600;letter-spacing:-.025em}
+.bigstat .k{color:var(--fg-2);font-size:12.5px;margin-top:5px}
+
+.risk{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.risk .cap{font-size:11px;font-weight:600;letter-spacing:.07em;color:var(--fg-3);margin-bottom:14px}
+.rrow{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:12px;margin-bottom:12px}
+.rrow:last-child{margin-bottom:0}
+.rrow .k{color:var(--fg-2);font-size:13px}
+.rrow .v{font-size:13px;font-weight:600}
+.bar{height:5px;border-radius:3px;background:#26292e;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:#e0402a}
+.yes{color:#f87171;font-weight:600;font-size:13px}
+
+.desc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.desc .cap{color:var(--fg-3);font-size:12px;margin-bottom:8px}
+.desc p{color:#d5d8dd;font-size:13.5px;line-height:1.62;max-width:74ch}
+
+.subtabs{display:flex;gap:4px}
+.stab{padding:6px 13px;border-radius:999px;font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:7px}
+.stab:hover{background:var(--panel-2);color:var(--fg)}
+.stab[aria-selected="true"]{background:var(--panel-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2)}
+.stab .n{font-size:11px;color:var(--fg-3);background:rgba(255,255,255,.055);padding:1px 6px;border-radius:999px}
+
+.arow{
+  display:flex;align-items:center;gap:12px;padding:11px 14px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:8px;
+  transition:border-color .15s ease,background .15s ease;width:100%;text-align:left;
+}
+.arow:hover{border-color:#3a4048;background:var(--panel-2)}
+.arow .ic{width:26px;height:26px;border-radius:7px;background:rgba(167,139,250,.15);color:#c4b5fd;display:grid;place-items:center;flex:none}
+.arow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.srcstack{display:flex;align-items:center}
+.srcstack>*{margin-left:-5px;box-shadow:0 0 0 2px var(--panel);border-radius:5px}
+.srcstack>*:first-child{margin-left:0}
+
+.hidden{display:none !important}
+.empty{padding:44px 20px;text-align:center;color:var(--fg-3);font-size:13.5px}
+
+@media (max-width:1100px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .bigstats{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .kpis{grid-template-columns:1fr}
+  .content{padding:14px 12px 40px}
+  .search{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ======== icon rail ======== -->
+  <nav class="rail" aria-label="Primary">
+    <span class="mark" aria-label="Unified Vulnerability Management">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="13" cy="13" r="11.25" stroke="#34d399" stroke-width="1.5"/>
+        <path d="M5.5 15.5c3.6 0 5.2-2.4 7.5-2.4s3.9 2.4 7.5 2.4" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="13" cy="9" r="1.9" fill="#34d399"/>
+      </svg>
+    </span>
+
+    <a class="rnav" href="#" aria-label="Home" title="Home">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V20h14V9.8"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Dashboards" title="Dashboards">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Explore" title="Explore">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M15.2 8.8l-2 4.4-4.4 2 2-4.4z"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Alerts" title="Alerts">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5"/><path d="M10.3 18.5a2 2 0 0 0 3.4 0"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Filters" title="Filters">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 3v6M6 15v6M12 3v10M12 19v2M18 3v3M18 12v9"/><circle cx="6" cy="12" r="2.1"/><circle cx="12" cy="16" r="2.1"/><circle cx="18" cy="9" r="2.1"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Vulnerabilities" aria-current="page" title="Vulnerabilities">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.6M12 16h.01"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Automations" title="Automations">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5 5 13.5h5l-1.5 8 8.5-11h-5z"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Integrations" title="Integrations">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="2.6"/><circle cx="6.5" cy="17.5" r="2.6"/><circle cx="17.5" cy="12" r="2.6"/><path d="M9 7.6c3.4.6 4.6 2 5.9 3.6M9 16.4c3.4-.6 4.6-2 5.9-3.6" stroke-linecap="round"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Cases" title="Cases">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.2" y="7" width="17.6" height="13" rx="2"/><path d="M9 7V5.4A1.4 1.4 0 0 1 10.4 4h3.2A1.4 1.4 0 0 1 15 5.4V7"/></svg>
+    </a>
+
+    <span class="spacer"></span>
+
+    <a class="rnav" href="#" aria-label="Settings" title="Settings">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.6M12 18.6v2.6M4.5 12H2M22 12h-2.5M6.7 6.7 4.9 4.9M19.1 19.1l-1.8-1.8M17.3 6.7l1.8-1.8M4.9 19.1l1.8-1.8"/></svg>
+    </a>
+    <a class="rnav" href="#" aria-label="Notifications" title="Notifications">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5"/><path d="M10.3 18.5a2 2 0 0 0 3.4 0"/></svg>
+    </a>
+    <span class="avatar" title="Signed in">TA</span>
+  </nav>
+
+  <!-- ======== main ======== -->
+  <div class="main">
+
+    <header class="topbar">
+      <h1>Vulnerabilities</h1>
+      <button class="askai">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.1L19 9.8l-4.2 3.2.6 5.3-4.4-2.6-4.4 2.6.6-5.3L3 9.8l5.3-1.7z"/></svg>
+        Ask AI
+      </button>
+    </header>
+
+    <div class="content">
+
+      <!-- ---- KPI row ---- -->
+      <section class="kpis" aria-label="Summary">
+        <article class="kpi">
+          <div class="num">9.5</div>
+          <div class="lab">Overall risk score</div>
+          <button class="edit" aria-label="Edit risk score model">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z"/></svg>
+          </button>
+          <span class="badge b-green" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 3.5 7.5 20.5M16.5 3.5 15 20.5M3.5 9h17M3 15h17"/></svg>
+          </span>
+        </article>
+
+        <article class="kpi">
+          <div class="num">5,027</div>
+          <div class="lab">Unresolved vulnerabilities</div>
+          <span class="badge b-red" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5"/><path d="M10.3 18.5a2 2 0 0 0 3.4 0"/></svg>
+          </span>
+        </article>
+
+        <article class="kpi">
+          <div class="num">2,195</div>
+          <div class="lab">Critical findings</div>
+          <div class="sub">1,843 prioritized · 0 without a plan</div>
+          <span class="badge b-pink" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="15" r="3.6"/><circle cx="17.5" cy="15" r="3.6"/><path d="M6.5 11.4V6.2A1.7 1.7 0 0 1 8.2 4.5h1M17.5 11.4V6.2a1.7 1.7 0 0 0-1.7-1.7h-1M10.1 15h3.8"/></svg>
+          </span>
+        </article>
+
+        <article class="kpi">
+          <div class="num">58</div>
+          <div class="lab">Active remediation cases</div>
+          <span class="badge b-emerald" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.2 7.4A1.9 1.9 0 0 1 5.1 5.5h4l2 2.4h7.8a1.9 1.9 0 0 1 1.9 1.9v7.3a1.9 1.9 0 0 1-1.9 1.9H5.1a1.9 1.9 0 0 1-1.9-1.9z"/></svg>
+          </span>
+        </article>
+      </section>
+
+      <!-- ---- funnel ---- -->
+      <section class="panel" aria-label="Findings funnel">
+        <div class="funnel-head">
+          <b>6.5K</b> raw findings <span class="sep">›</span>
+          <b>5K</b> deduplicated <span class="sep">›</span>
+          <b>2.4K</b> prioritized (risk ≥ 0.40) <span class="sep">›</span>
+          <b>58</b> remediation plans
+          <button class="chev" id="funnelToggle" aria-label="Collapse funnel" aria-expanded="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <div class="funnel-body" id="funnelBody">
+          <svg viewBox="0 0 1240 300" role="img" aria-label="Sankey: 6.5K findings from five scanners collapse to 5K unified, then 2.4K prioritized">
+            <defs>
+              <!-- userSpaceOnUse so every ribbon samples ONE continuous ramp across the
+                   full diagram width: green at the scanners, blue at unified, pink at
+                   prioritized. Object-bounding-box units would give each path its own
+                   green-to-pink ramp, turning the left ribbons pink and the right flow green. -->
+              <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="28" y1="0" x2="1010" y2="0">
+                <stop offset="0" stop-color="#34d399" stop-opacity=".46"/>
+                <stop offset=".30" stop-color="#2c7f96" stop-opacity=".34"/>
+                <stop offset=".45" stop-color="#3f5f9e" stop-opacity=".32"/>
+                <stop offset=".72" stop-color="#7b3f80" stop-opacity=".30"/>
+                <stop offset="1" stop-color="#ec4899" stop-opacity=".34"/>
+              </linearGradient>
+              <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="28" y1="0" x2="1010" y2="0">
+                <stop offset="0" stop-color="#34d399" stop-opacity=".34"/>
+                <stop offset=".30" stop-color="#2c7f96" stop-opacity=".26"/>
+                <stop offset=".45" stop-color="#3f5f9e" stop-opacity=".24"/>
+                <stop offset=".72" stop-color="#7b3f80" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#ec4899" stop-opacity=".26"/>
+              </linearGradient>
+            </defs>
+
+            <!-- source ribbons -> unified -->
+            <path d="M28 8 C 420 8 400 96 552 96 L552 150 C 400 150 420 88 28 88 Z" fill="url(#g1)"/>
+            <path d="M28 104 C 420 104 400 152 552 152 L552 162 C 400 162 420 116 28 116 Z" fill="url(#g2)"/>
+            <path d="M28 128 C 420 128 400 164 552 164 L552 186 C 400 186 420 152 28 152 Z" fill="url(#g2)"/>
+            <path d="M28 168 C 420 168 400 188 552 188 L552 244 C 400 244 420 232 28 232 Z" fill="url(#g1)"/>
+            <path d="M28 248 C 420 248 400 246 552 246 L552 290 C 400 290 420 292 28 292 Z" fill="url(#g1)"/>
+
+            <!-- unified -> prioritized -->
+            <path d="M562 96 C 800 96 780 150 1004 150 L1004 236 C 780 236 800 290 562 290 Z" fill="url(#g1)" opacity=".9"/>
+
+            <!-- source bars -->
+            <rect x="20" y="8"   width="8" height="80" rx="3" fill="#34d399"/>
+            <rect x="20" y="104" width="8" height="12" rx="3" fill="#34d399"/>
+            <rect x="20" y="128" width="8" height="24" rx="3" fill="#34d399"/>
+            <rect x="20" y="168" width="8" height="64" rx="3" fill="#34d399"/>
+            <rect x="20" y="248" width="8" height="44" rx="3" fill="#34d399"/>
+
+            <!-- unified bar -->
+            <rect x="548" y="96" width="10" height="194" rx="4" fill="#60a5fa"/>
+            <!-- prioritized bar -->
+            <rect x="1000" y="150" width="10" height="86" rx="4" fill="#ec4899"/>
+
+            <text class="fl" x="42" y="52">2.6K CrowdStrike</text>
+            <text class="fl" x="42" y="114">200 qualys-demo-jp</text>
+            <text class="fl" x="42" y="144">462 SentinelOne</text>
+            <text class="fl" x="42" y="204">1.8K Tenable.io</text>
+            <text class="fl" x="42" y="274">1.4K Wiz</text>
+            <text class="fl" x="568" y="196">5K Unified</text>
+            <text class="fl" x="1020" y="196">2.4K Prioritized</text>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ---- tabs ---- -->
+      <div class="tabs" role="tablist" aria-label="Views">
+        <button class="tab" role="tab" aria-selected="true"  data-view="vulns">Vulnerabilities <span class="n">6.5K</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-view="unified">Unified <span class="n">5K</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-view="prioritized">Prioritized <span class="n">2.4K</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-view="plans">Remediation plans <span class="n">58</span></button>
+      </div>
+
+      <!-- ---- filters ---- -->
+      <div class="filters" id="filterRow">
+        <label class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg>
+          <input type="search" id="q" placeholder="Search" aria-label="Search vulnerabilities">
+        </label>
+        <button class="sel" data-fkey="source">Source <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <button class="sel" data-fkey="cvss">CVSS <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <button class="sel" data-fkey="severity">Severity <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <button class="sel" data-fkey="age">Age <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
+      </div>
+
+      <!-- ---- table view ---- -->
+      <section class="tablewrap" id="tableView">
+        <div class="tscroll">
+          <table>
+            <thead>
+              <tr>
+                <th><button class="sort">Vulnerability</button></th>
+                <th><button class="sort">CVE</button></th>
+                <th><button class="sort">Asset <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10 12 6l4 4M8 14l4 4 4-4"/></svg></button></th>
+                <th><button class="sort">Source <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10 12 6l4 4M8 14l4 4 4-4"/></svg></button></th>
+                <th><button class="sort">CVSS <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10 12 6l4 4M8 14l4 4 4-4"/></svg></button></th>
+                <th><button class="sort">Severity <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10 12 6l4 4M8 14l4 4 4-4"/></svg></button></th>
+                <th><button class="sort">Age <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10 12 6l4 4M8 14l4 4 4-4"/></svg></button></th>
+                <th>Remediation plan</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ---- plans view ---- -->
+      <section class="rlist hidden" id="plansView"></section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ======== drawer ======== -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" tabindex="-1">
+  <div class="dhead">
+    <div class="dtitle">
+      <span class="rcard-ic" id="dIcon" aria-hidden="true"></span>
+      <h2 id="dTitle"></h2>
+      <button class="askai" style="margin:0">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.1L19 9.8l-4.2 3.2.6 5.3-4.4-2.6-4.4 2.6.6-5.3L3 9.8l5.3-1.7z"/></svg>
+        Ask AI
+      </button>
+      <button class="dclose" id="dClose" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="dchips" id="dChips"></div>
+    <div class="dtabs" role="tablist" aria-label="Detail sections">
+      <button class="dtab" role="tab" aria-selected="true">Overview</button>
+      <button class="dtab" role="tab" aria-selected="false">Graph</button>
+      <button class="dtab" role="tab" aria-selected="false">Properties</button>
+      <button class="dtab" role="tab" aria-selected="false">Tags</button>
+      <button class="dtab" role="tab" aria-selected="false">Metadata</button>
+      <button class="dtab" role="tab" aria-selected="false">Raw data</button>
+    </div>
+  </div>
+  <div class="dbody" id="dBody"></div>
+</aside>
+
+<script>
+/* ---------------- source marks ---------------- */
+const SRC = {
+  CrowdStrike:{c:"#e34a3a",d:"M3 15.5c2.6 2.6 6.3 3.4 9.8 3.4-1.6-1-2.6-2-3.4-3.2 1.9 1 4.2 1.5 6.6 1.5-2-1.1-3.4-2.4-4.4-4 1.9.9 4 1.3 6.2 1.3C13.6 12.4 9.7 9 7 4.6c-.5 3.4-2 6.6-4 10.9"},
+  SentinelOne:{c:"#8b5cf6",d:"M6 3.5v11c0 3 2.7 6 6 6s6-3 6-6v-11M9.4 3.5v10.8M14.6 3.5v10.8"},
+  "Tenable.io":{c:"#7dd3fc",d:"M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8m0 3.6a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6"},
+  Wiz:{c:"#60a5fa",d:"M3 7.5h4.4l2.2 6 2.2-6h4.4M12.6 16.5H21"},
+  "qualys-demo-jp":{c:"#ef4444",d:"M12 3.6c-3 0-5.4 2.4-5.4 5.4 0 4 5.4 11.4 5.4 11.4s5.4-7.4 5.4-11.4c0-3-2.4-5.4-5.4-5.4m0 3a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8"},
+};
+function srcMark(name,size){
+  const s=SRC[name]||SRC.Wiz, px=size||16;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="${s.c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.d}"/></svg>`;
+}
+function cvssClass(v){ return v>=9 ? "c-crit" : v>=7.5 ? "c-high" : "c-med"; }
+function sevPill(s){
+  if(s==="Critical") return `<span class="pill s-crit"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 22 20H2z"/><path d="M12 9.5v4M12 16.6h.01"/></svg>Critical</span>`;
+  const cls={High:"s-high",Medium:"s-med",Low:"s-low"}[s];
+  return `<span class="pill ${cls}">${s}</span>`;
+}
+
+/* ---------------- data ---------------- */
+const V = [
+  ["​.NET and Visual Studio Remote Code Execution Vulnerability","CVE-2025-21172","J1-JKINSER","qualys-demo-jp",7.5,"Medium","",1],
+  ["Atlassian has been made aware of an issue in Confluence Data Center","CVE-2023-22515","prod-risk-engine-17","SentinelOne",9.8,"Critical","Patch Confluence broken access control",0],
+  ["Windows MSHTML Platform Spoofing Vulnerability","CVE-2024-43461","prod-build-agent-15","CrowdStrike",8.8,"High","",0],
+  ["Out of bounds write in ANGLE in Google Chrome","CVE-2024-7971","prod-settlement-01","SentinelOne",8.8,"High","",0],
+  ["An issue was discovered in OpenSSH server (sshd)","CVE-2024-6387","prod-ci-runner-02","CrowdStrike",8.1,"High","",0],
+  ["In Progress MOVEit Transfer before 2021.0.6","CVE-2023-34362","dev-reference-data-02","CrowdStrike",9.8,"Critical","Patch MOVEit Transfer SQL Injection",0],
+  ["An attacker can manipulate Struts file upload parameters","CVE-2023-50164","prod-kafka-broker-16","CrowdStrike",9.8,"Critical","Patch Apache Struts Path Traversal",0],
+  ["This flaw makes curl overflow a heap based buffer in SOCKS5","CVE-2023-38545","prod-analyst-laptop-12","Tenable.io",9.8,"Critical","Patch libcurl SOCKS5 heap overflow",0],
+  ["Microsoft/Muzic Remote Code Execution Vulnerability","CVE-2024-49063","prod-wire-validator-09","Tenable.io",8.4,"High","",0],
+  ["The Server service in Microsoft Windows allows remote code execution","CVE-2008-4250","prod-trade-blotter-04","Tenable.io",9.8,"Critical","Patch MS08-067 Server Service RCE",0],
+  ["NTLM Hash Disclosure Spoofing Vulnerability","CVE-2024-43451","J1-RTORRES","qualys-demo-jp",6.5,"High","Patch CVE-2024-43451 on Windows",1],
+  ["The Java OpenWire protocol marshaller is vulnerable to RCE","CVE-2023-46604","uat-settlement-01","SentinelOne",9.8,"Critical","Upgrade Apache ActiveMQ to 5.18.3",0],
+  ["Issue summary: Applications performing certificate name checks","CVE-2024-6119","prod-settlement-04","SentinelOne",7.5,"Low","",0],
+  ["Applications that use UriComponentsBuilder to parse an externally","CVE-2024-22243","uat-etl-worker-03","CrowdStrike",8.1,"Medium","",0],
+  ["In PHP versions 8.1.* before 8.1.29, 8.2.* before 8.2.20","CVE-2024-4577","prod-web-frontend-04","CrowdStrike",9.8,"Critical","Patch PHP CGI Argument Injection",0],
+  ["In Progress MOVEit Transfer before 2023.0.1","CVE-2023-34362","prod-trade-blotter-14","CrowdStrike",9.8,"Critical","Patch MOVEit Transfer SQL Injection",0],
+  ["The Server service in Microsoft Windows allows remote code execution","CVE-2008-4250","prod-redis-cache-16","Wiz",9.8,"Critical","Patch MS08-067 Server Service RCE",0],
+  ["A Spring MVC or WebFlux application running on JDK 9+ may be vulnerable","CVE-2022-22965","prod-market-data-feed-01","Wiz",9.8,"Critical","Patch Spring4Shell RCE",0],
+  ["Deserialization of untrusted data in Apache Log4j2","CVE-2021-44228","prod-online-banking-app-02","Tenable.io",9.8,"Critical","Upgrade Log4j2 to 2.17.1",0],
+  ["Improper input validation in Ivanti Connect Secure","CVE-2024-21887","uat-vpn-gateway-03","Wiz",9.1,"Critical","Patch Ivanti command injection",0],
+];
+
+const PLANS = [
+  {t:"Patch Spring4Shell RCE (CVE-2022-22965)",sev:"Critical",match:"Matched by product name",cov:"100%",
+   teams:["core-services","data-platform","integrations","platform-engineering","sre"],
+   risk:176,cves:1,cvss:9.8,epss:"94.4%",assets:310,cases:5,hot:true,
+   summary:"This plan addresses CVE-2022-22965 (Spring4Shell), a critical remote code execution vulnerability in Spring Framework with a CVSS score of 9.8. This vulnerability is actively exploited in the wild (CISA KEV listed) with public exploit code available (EPSS 94.4%), affecting 215 devices across production, UAT, and development environments. Immediate patching is required by upgrading Spring Framework to a non-vulnerable version or applying vendor-provided mitigations."},
+  {t:"Patch MOVEit Transfer SQL Injection (CVE-2023-34362)",sev:"Critical",match:"Matched by product name",cov:"100%",
+   teams:["data-platform","integrations","sre"],
+   risk:148,cves:1,cvss:9.8,epss:"97.1%",assets:184,cases:4,
+   summary:"CVE-2023-34362 is a SQL injection in Progress MOVEit Transfer that allows an unauthenticated attacker to access and alter the managed-file-transfer database. Actively exploited by ransomware operators and CISA KEV listed. Upgrade every MOVEit Transfer instance to a patched release and rotate any credentials the service stored."},
+  {t:"Upgrade Apache ActiveMQ to 5.18.3 (CVE-2023-46604)",sev:"Critical",match:"Matched by CPE",cov:"92%",
+   teams:["core-services","platform-engineering"],
+   risk:131,cves:1,cvss:9.8,epss:"96.8%",assets:96,cases:3,
+   summary:"The Java OpenWire protocol marshaller in Apache ActiveMQ permits remote code execution by a client able to reach the broker port. Public exploit code is widely available and the flaw is CISA KEV listed. Upgrade brokers to 5.18.3 or later and restrict broker ports to known internal ranges."},
+  {t:"Patch PHP CGI Argument Injection (CVE-2024-4577)",sev:"Critical",match:"Matched by product name",cov:"88%",
+   teams:["platform-engineering","sre"],
+   risk:117,cves:1,cvss:9.8,epss:"93.2%",assets:74,cases:3,
+   summary:"CVE-2024-4577 lets an attacker inject arguments into PHP running in CGI mode on Windows, reaching remote code execution. Upgrade PHP to 8.1.29, 8.2.20, or 8.3.8, and disable CGI mode where FastCGI or FPM can serve instead."},
+  {t:"Patch libcurl SOCKS5 heap overflow (CVE-2023-38545)",sev:"High",match:"Matched by CPE",cov:"100%",
+   teams:["core-services","sre"],
+   risk:88,cves:1,cvss:9.8,epss:"41.6%",assets:212,cases:2,
+   summary:"A heap buffer overflow in libcurl's SOCKS5 proxy handshake can be triggered when a hostname longer than 255 bytes is passed through a slow proxy handshake. Upgrade curl and libcurl to 8.4.0 or later across build agents and analyst endpoints."},
+  {t:"Patch MS08-067 Server Service RCE (CVE-2008-4250)",sev:"Critical",match:"Matched by product name",cov:"76%",
+   teams:["platform-engineering"],
+   risk:64,cves:1,cvss:9.8,epss:"97.5%",assets:41,cases:2,
+   summary:"MS08-067 remains present on legacy Windows hosts in this estate. The flaw allows unauthenticated remote code execution over SMB and is the basis of long-standing worm families. These hosts should be isolated from routable networks and rebuilt on a supported Windows release."},
+];
+
+/* ---------------- render table ---------------- */
+const rows=document.getElementById("rows");
+function renderRows(list){
+  if(!list.length){
+    rows.innerHTML=`<tr><td colspan="8" class="empty">No vulnerabilities match these filters. Clear the search to see all 6.5K findings.</td></tr>`;
+    return;
+  }
+  rows.innerHTML=list.map(([name,cve,asset,src,cvss,sev,plan,alt])=>`
+    <tr tabindex="0" data-cve="${cve}">
+      <td><div class="vname">
+        <span class="vicon ${alt?"vi-slate":"vi-pink"}" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+            ${alt?'<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5 17.5 17.5"/>':'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/>'}
+          </svg>
+        </span>
+        <span title="${name}">${name}</span>
+      </div></td>
+      <td class="cve">${cve}</td>
+      <td><span class="asset">${asset}</span></td>
+      <td><span class="src">${srcMark(src)}${src}</span></td>
+      <td><span class="pill cvss ${cvssClass(cvss)}">${cvss.toFixed(1)}</span></td>
+      <td>${sevPill(sev)}</td>
+      <td class="age">2 months ago</td>
+      <td>${plan?`<span class="plan" title="${plan}">${plan}</span>`:`<span class="dash">—</span>`}</td>
+    </tr>`).join("");
+}
+renderRows(V);
+
+/* ---------------- render plans ---------------- */
+const plansView=document.getElementById("plansView");
+plansView.innerHTML=PLANS.map((p,i)=>`
+  <button class="rcard ${p.hot?"hot":""}" data-plan="${i}">
+    <div class="rcard-top">
+      <span class="rcard-ic" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M9 3.5h6v3H9z"/><path d="M8.6 12.4l2.3 2.3 4.5-4.5" stroke-linecap="round"/></svg>
+      </span>
+      <div style="flex:1;min-width:0">
+        <h3>${p.t}</h3>
+        <div class="owners">Owned by ${p.teams.map(t=>`<span class="team"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6"/></svg>@${t}</span>`).join(" ")}</div>
+      </div>
+    </div>
+    <div class="badges">
+      ${sevPill(p.sev)}
+      <span class="tagline t-warn">${p.match}</span>
+      <span class="tagline t-ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>Case coverage: ${p.cov}</span>
+    </div>
+    <div class="stats">
+      <span class="stat"><b>${p.risk}</b> Risk reduction</span>
+      <span class="stat"><b>${p.cves}</b> CVEs covered</span>
+      <span class="stat"><b>${p.cvss}</b> Highest CVSS</span>
+    </div>
+  </button>`).join("");
+
+/* ---------------- tabs ---------------- */
+const tableView=document.getElementById("tableView");
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener("click",()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.setAttribute("aria-selected", x===t));
+    const isPlans = t.dataset.view==="plans";
+    plansView.classList.toggle("hidden",!isPlans);
+    tableView.classList.toggle("hidden",isPlans);
+    document.getElementById("filterRow").querySelectorAll(".sel").forEach(s=>{
+      const k=s.dataset.fkey;
+      s.classList.toggle("hidden", isPlans && k==="source");
+      if(isPlans && k==="cvss") s.firstChild.textContent="Highest CVSS ";
+      if(!isPlans && k==="cvss") s.firstChild.textContent="CVSS ";
+    });
+    const v=t.dataset.view;
+    renderRows(v==="prioritized" ? V.filter(r=>r[4]>=8.1) : v==="unified" ? V.filter((r,i)=>i%1===0) : V);
+  });
+});
+
+/* ---------------- search ---------------- */
+document.getElementById("q").addEventListener("input",e=>{
+  const s=e.target.value.trim().toLowerCase();
+  renderRows(!s?V:V.filter(r=>(r[0]+r[1]+r[2]+r[3]+r[5]).toLowerCase().includes(s)));
+});
+
+/* ---------------- funnel collapse ---------------- */
+const fT=document.getElementById("funnelToggle"), fB=document.getElementById("funnelBody");
+fT.addEventListener("click",()=>{
+  const open=fT.getAttribute("aria-expanded")==="true";
+  fT.setAttribute("aria-expanded",!open);
+  fB.classList.toggle("hidden",open);
+  fT.style.transform=open?"rotate(-90deg)":"";
+});
+
+/* ---------------- drawer ---------------- */
+const scrim=document.getElementById("scrim"), drawer=document.getElementById("drawer");
+const dTitle=document.getElementById("dTitle"), dChips=document.getElementById("dChips"),
+      dBody=document.getElementById("dBody"), dIcon=document.getElementById("dIcon");
+let lastFocus=null;
+
+function openDrawer(){ lastFocus=document.activeElement; scrim.classList.add("on"); drawer.classList.add("on"); drawer.focus(); }
+function closeDrawer(){ scrim.classList.remove("on"); drawer.classList.remove("on"); if(lastFocus) lastFocus.focus(); }
+scrim.addEventListener("click",closeDrawer);
+document.getElementById("dClose").addEventListener("click",closeDrawer);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && drawer.classList.contains("on")) closeDrawer(); });
+document.querySelectorAll('.dtab').forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll('.dtab').forEach(x=>x.setAttribute("aria-selected",x===t));
+}));
+
+/* plan detail */
+plansView.addEventListener("click",e=>{
+  const card=e.target.closest("[data-plan]"); if(!card) return;
+  const p=PLANS[+card.dataset.plan];
+  dIcon.style.cssText="background:rgba(236,72,153,.16);color:#f472b6";
+  dIcon.innerHTML=`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M9 3.5h6v3H9z"/><path d="M8.6 12.4l2.3 2.3 4.5-4.5" stroke-linecap="round"/></svg>`;
+  dTitle.textContent=p.t;
+  dChips.innerHTML=`<span class="chip ch-pink">RemediationPlan</span><span class="chip ch-gray">remediation_plan</span>`;
+  dBody.innerHTML=`
+    <div class="aipanel">
+      <div class="h"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.1L19 9.8l-4.2 3.2.6 5.3-4.4-2.6-4.4 2.6.6-5.3L3 9.8l5.3-1.7z"/></svg>Remediation summary</div>
+      <p>${p.summary}</p>
+      <div class="fine">AI can make mistakes. Your workspace data is not used to train models.</div>
+      <button class="linkish">Show less</button>
+    </div>
+    <div class="badges">${sevPill(p.sev)}<span class="tagline t-warn">${p.match}</span><span class="tagline t-ok">Case coverage: ${p.cov}</span></div>
+    <div class="bigstats">
+      <div class="bigstat"><div class="v">${p.risk}</div><div class="k">Risk reduction</div></div>
+      <div class="bigstat"><div class="v">${p.cves}</div><div class="k">CVEs in KEV</div></div>
+      <div class="bigstat"><div class="v">${p.epss}</div><div class="k">Highest EPSS</div></div>
+    </div>
+    <div class="subtabs" role="tablist">
+      <button class="stab" role="tab" aria-selected="true">Assets <span class="n">${p.assets}</span></button>
+      <button class="stab" role="tab" aria-selected="false">Cases <span class="n">${p.cases}</span></button>
+      <button class="stab" role="tab" aria-selected="false">CVEs <span class="n">${p.cves}</span></button>
+    </div>
+    <div>
+      ${["prod-market-data-feed-01","prod-ach-batch-01","prod-online-banking-app-02","uat-settlement-01","dev-reference-data-02"].map(a=>`
+        <button class="arow">
+          <span class="ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M9.5 21h5"/></svg></span>
+          <span class="nm">${a}</span>
+          <span class="pill cvss c-high">7.5</span>
+          <span class="srcstack">${srcMark("Wiz",15)}${srcMark("SentinelOne",15)}${srcMark("Tenable.io",15)}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#767c85" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>
+        </button>`).join("")}
+    </div>`;
+  wireSubtabs(); openDrawer();
+});
+
+/* unified vulnerability detail */
+rows.addEventListener("click",e=>{
+  const tr=e.target.closest("tr[data-cve]"); if(!tr) return;
+  const row=V.find(r=>r[1]===tr.dataset.cve); if(!row) return;
+  const [name,cve,,src,cvss,sev]=row;
+  dIcon.style.cssText="background:rgba(148,163,184,.14);color:#cbd5e1";
+  dIcon.innerHTML=`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M6.2 6.2 17.8 17.8"/></svg>`;
+  dTitle.textContent=cve;
+  dChips.innerHTML=`<span class="chip ch-purple">UnifiedVulnerability</span><span class="chip ch-gray">unified_entity</span>
+    <span class="srcstack" style="margin-left:2px">${srcMark("Wiz",16)}${srcMark("CrowdStrike",16)}${srcMark("Tenable.io",16)}</span>
+    <span style="color:var(--fg-3);font-size:12px">Wiz, CrowdStrike, Tenable.io and 1 more</span>`;
+  const epss = cvss>=9.5?100:cvss>=8.5?86:54;
+  dBody.innerHTML=`
+    <div><span class="pill s-crit" style="background:#7f1d1d;color:#fca5a5">weaponized</span></div>
+    <div class="risk">
+      <div class="cap">RISK SCORE</div>
+      <div class="rrow"><span class="k">CVSS</span><span class="bar"><i style="width:${cvss*10}%"></i></span><span class="v">${cvss.toFixed(1)}</span></div>
+      <div class="rrow"><span class="k">EPSS</span><span class="bar"><i style="width:${epss}%"></i></span><span class="v">${epss}%</span></div>
+      <div class="rrow"><span class="k">KEV</span><span></span><span class="yes">Yes</span></div>
+    </div>
+    <div class="desc">
+      <div class="cap">Description</div>
+      <p>${name}. Exploitation requires the affected service to be reachable from an untrusted network; where the component is deployed behind an authenticated gateway the practical severity is lower, but the finding still counts toward the asset's risk score.</p>
+      <button class="linkish">Show more</button>
+    </div>
+    <div class="subtabs" role="tablist">
+      <button class="stab" role="tab" aria-selected="true">Assets</button>
+      <button class="stab" role="tab" aria-selected="false">Sources</button>
+    </div>
+    <div>
+      ${["prod-market-data-feed-01","prod-market-data-feed-02","prod-ach-batch-01","prod-online-banking-app-02","uat-vpn-gateway-03"].map(a=>`
+        <button class="arow">
+          <span class="ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M9.5 21h5"/></svg></span>
+          <span class="nm">${a}</span>
+          <span class="pill cvss c-high">7.5</span>
+          <span class="srcstack">${srcMark(src,15)}${srcMark("Tenable.io",15)}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#767c85" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>
+        </button>`).join("")}
+    </div>`;
+  wireSubtabs(); openDrawer();
+});
+rows.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.matches("tr[data-cve]")) e.target.click(); });
+
+function wireSubtabs(){
+  dBody.querySelectorAll('.stab').forEach(t=>t.addEventListener("click",()=>{
+    t.parentElement.querySelectorAll('.stab').forEach(x=>x.setAttribute("aria-selected",x===t));
+  }));
+}
+</script>
+</body>
+</html>

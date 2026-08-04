@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Query results — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .resultstage{padding:16px 20px 64px;display:flex;flex-direction:column;gap:14px}
+  /* The result grid keeps its own height so the empty space below the last row
+     reads as "this is the whole answer", not as a truncated page. */
+  .tscroll{min-height:420px}
+</style>
+</head>
+<body data-page="results" data-title="Search">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="resultstage">
+      <!-- ---- query bar, executed ---- -->
+      <div class="qbar">
+        <button class="qbadge">&lt;/&gt; J1QL <span style="color:var(--fg-3)">▾</span></button>
+        <div class="qcode"><span class="k">FIND</span> <span class="ent">Host</span> <span class="k">WITH</span> <span class="ent">public</span> <span class="op">=</span> <span class="lit">true</span> <span class="k">AND</span> <span class="ent">tag.Production</span> <span class="op">!=</span> <span class="lit">undefined</span> <span class="k">THAT</span> <span class="op">!</span><span class="k">HAS</span> <span class="ent">HostAgent</span> <span class="k">LIMIT</span> <span class="lit">10</span></div>
+        <span class="qact">
+          <button class="iconbtn" id="up" aria-label="Good result"></button>
+          <button class="iconbtn" id="down" aria-label="Bad result"></button>
+          <button class="iconbtn" id="cog" aria-label="Query settings"></button>
+        </span>
+      </div>
+
+      <!-- ---- result grid ---- -->
+      <section class="tablewrap">
+        <div class="tbar">
+          <button class="sel" id="viewsel">Table</button>
+          <button class="iconbtn" id="kebab" style="margin-left:auto" aria-label="Grid options"></button>
+        </div>
+        <div class="tscroll">
+          <table>
+            <thead><tr id="head"></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="tfoot">
+          <span>1–3 of 3</span>
+          <span class="r">
+            <span style="margin-right:8px">Page 1 of 1</span>
+            <button class="pgbtn" aria-label="First page" id="p1"></button>
+            <button class="pgbtn" aria-label="Previous page" id="p2"></button>
+            <button class="pgbtn" aria-label="Next page" id="p3"></button>
+            <button class="pgbtn" aria-label="Last page" id="p4"></button>
+          </span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+/* Raw entity properties, shown as the graph stores them: _class and _type are
+   platform columns, everything after is whatever the integration supplied.
+   Column names stay in the graph's own casing — renaming them in the UI would
+   break the mental link to the query that produced them. */
+const COLS = ["displayName","_class","_type","secretsDetected","ownerId","instanceOptions.h…",
+              "deviceId","hostname","secretsDetectedIn…","rootDeviceName"];
+
+const ROWS = [
+  {n:"pritunl-vpn",  secrets:"false", owner:"564077667165", opt:"false", dev:"arn:aws:ec2:us-…", host:"ec2-107-20-208…", sIn:"false", root:"/dev/xvda"},
+  {n:"test-efs",     secrets:"false", owner:"142398712004", opt:"false", dev:"arn:aws:ec2:us-…", host:"ec2-3-82-194-62", sIn:"false", root:"/dev/xvda"},
+  {n:"SamP-Halo-Test",secrets:"",     owner:"564077667165", opt:"false", dev:"arn:aws:ec2:us-…", host:"ec2-54-81-252-…", sIn:"",      root:"/dev/sda1"},
+];
+
+document.getElementById("head").innerHTML = COLS.map((c,i)=>
+  `<th><button class="sort">${c}${i>2?" "+ic("sortv",12,2):""}</button></th>`).join("");
+
+document.getElementById("rows").innerHTML = ROWS.map(r=>`
+  <tr class="clickable" onclick="location.href='asset.html'">
+    <td><div class="cellname">
+      <span class="cb" aria-hidden="true"></span>
+      ${srcMark("AWS",15)}
+      <span class="t">${r.n}</span>
+    </div></td>
+    <td><span class="chip c-host">Host</span></td>
+    <td><span class="chip chip-out">aws_instance</span></td>
+    <td class="muted">${r.secrets || '<span class="dash">—</span>'}</td>
+    <td class="muted">${r.owner}</td>
+    <td class="muted">${r.opt}</td>
+    <td class="muted">${r.dev}</td>
+    <td class="muted">${r.host}</td>
+    <td class="muted">${r.sIn || '<span class="dash">—</span>'}</td>
+    <td class="muted">${r.root}</td>
+  </tr>`).join("");
+
+document.getElementById("up").innerHTML=ic("thumbup",16);
+document.getElementById("down").innerHTML=ic("thumbdown",16);
+document.getElementById("cog").innerHTML=ic("gear",17);
+document.getElementById("kebab").innerHTML=ic("kebab",17,2);
+document.getElementById("viewsel").innerHTML=ic("table",15)+" Table "+ic("chevD",14,1.9);
+document.getElementById("p1").innerHTML=ic("chevR",14,2)+"";
+document.getElementById("p1").style.transform="scaleX(-1)";
+document.getElementById("p2").innerHTML=ic("chevR",14,2);
+document.getElementById("p2").style.transform="scaleX(-1)";
+document.getElementById("p3").innerHTML=ic("chevR",14,2);
+document.getElementById("p4").innerHTML=ic("chevR",14,2);
+</script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.config import settings
+from app.db.session import SessionLocal
+from app.ingestion.inventory_matcher import run_inventory_match
+from app.ingestion.inventory_parser import parse_inventory
+from app.models.finding import RawFinding
+from app.models.host_asset import HostAsset
+from app.models.inventory_import import InventoryImport, InventoryRecord
+from app.models.line_of_business import LineOfBusiness
+from app.models.scan_import import ScanImport
+from app.schemas.inventory import (
+    ColumnMappingIn,
+    InventoryImportOut,
+    InventoryRecordOut,
+    InventoryUploadOut,
+    UnmatchedScanHostOut,
+)
+from app.vulnerability_groups.queries import get_severity_counts_by_host
+
+router = APIRouter(prefix="/api", tags=["inventory"])
+
+_SUPPORTED_EXTENSIONS = {".csv": "csv", ".xlsx": "xlsx"}
+_SAMPLE_ROWS = 5
+
+
+@router.post("/lobs/{lob_id}/inventory/upload", response_model=InventoryUploadOut)
+async def upload_inventory(
+    lob_id: uuid.UUID,
+    file: UploadFile,
+    db: Session = Depends(get_db),
+) -> InventoryUploadOut:
+    lob = db.get(LineOfBusiness, lob_id)
+    if lob is None:
+        raise HTTPException(status_code=404, detail="LOB not found")
+
+    suffix = Path(file.filename or "").suffix.lower()
+    file_format = _SUPPORTED_EXTENSIONS.get(suffix)
+    if file_format is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{suffix}'. Upload a .csv or .xlsx inventory.",
+        )
+
+    upload_dir = Path(settings.upload_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    inv_id = uuid.uuid4()
+    storage_path = upload_dir / f"inventory_{inv_id}{suffix}"
+    contents = await file.read()
+    storage_path.write_bytes(contents)
+
+    try:
+        columns, rows = parse_inventory(contents, file_format)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"Could not parse inventory: {exc}")
+
+    if not columns:
+        raise HTTPException(status_code=400, detail="Inventory file has no header row")
+
+    inv = InventoryImport(
+        id=inv_id,
+        lob_id=lob_id,
+        filename=file.filename or "unknown",
+        file_format=file_format,
+        storage_path=str(storage_path),
+        status="awaiting_mapping",
+        detected_columns=columns,
+        row_count=len(rows),
+    )
+    db.add(inv)
+    db.commit()
+    db.refresh(inv)
+
+    out = InventoryUploadOut.model_validate(inv)
+    out.sample_rows = rows[:_SAMPLE_ROWS]
+    return out
+
+
+@router.get("/lobs/{lob_id}/inventory", response_model=list[InventoryImportOut])
+def list_inventory(lob_id: uuid.UUID, db: Session = Depends(get_db)) -> list[InventoryImportOut]:
+    imports = (
+        db.query(InventoryImport)
+        .filter(InventoryImport.lob_id == lob_id)
+        .order_by(InventoryImport.uploaded_at.desc())
+        .all()
+    )
+    return [InventoryImportOut.model_validate(i) for i in imports]
+
+
+@router.get(
+    "/lobs/{lob_id}/inventory/unmatched-scan-hosts",
+    response_model=list[UnmatchedScanHostOut],
+)
+def list_unmatched_scan_hosts(
+    lob_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[UnmatchedScanHostOut]:
+    """The reverse of the inventory record matched/unmatched view: hosts that showed up in
+    this LOB's SCANS but were not claimed by any inventory row. These carry vulnerabilities
+    yet have no inventory classification (node_type/owner), so they'd otherwise be invisible
+    in inventory-driven workflows. Empty until at least one inventory mapping has been
+    applied (before that, "unmatched" would just mean "no inventory yet")."""
+    lob = db.get(LineOfBusiness, lob_id)
+    if lob is None:
+        raise HTTPException(status_code=404, detail="LOB not found")
+
+    has_any_records = db.query(InventoryRecord.id).first() is not None
+    if not has_any_records:
+        return []
+
+    scanned_host_ids = (
+        db.query(RawFinding.host_asset_id)
+        .join(ScanImport, RawFinding.scan_import_id == ScanImport.id)
+        .filter(ScanImport.lob_id == lob_id)
+        .distinct()
+    )
+    inventoried_host_ids = db.query(InventoryRecord.matched_host_asset_id).filter(
+        InventoryRecord.matched_host_asset_id.isnot(None)
+    )
+    hosts = (
+        db.query(HostAsset)
+        .filter(HostAsset.id.in_(scanned_host_ids))
+        .filter(~HostAsset.id.in_(inventoried_host_ids))
+        .order_by(HostAsset.host_ip.nullslast())
+        .all()
+    )
+
+    counts_by_host = get_severity_counts_by_host(db, [h.id for h in hosts])
+    items = []
+    for h in hosts:
+        out = UnmatchedScanHostOut.model_validate(h)
+        out.severity_counts = counts_by_host.get(h.id, [])
+        items.append(out)
+    return items
+
+
+@router.post("/inventory/{inventory_id}/apply-mapping", response_model=InventoryImportOut)
+def apply_mapping(
+    inventory_id: uuid.UUID,
+    payload: ColumnMappingIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> InventoryImportOut:
+    inv = db.get(InventoryImport, inventory_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Inventory import not found")
+
+    if payload.host_id_column not in inv.detected_columns:
+        raise HTTPException(
+            status_code=400, detail="host_id_column is not one of the detected columns"
+        )
+
+    inv.column_mapping = payload.model_dump()
+    inv.status = "matching"
+    # Clear any records from a prior mapping attempt so re-applying is idempotent.
+    db.query(InventoryRecord).filter(
+        InventoryRecord.inventory_import_id == inv.id
+    ).delete(synchronize_session=False)
+    db.commit()
+    db.refresh(inv)
+
+    background_tasks.add_task(run_inventory_match, inv.id, SessionLocal)
+    return InventoryImportOut.model_validate(inv)
+
+
+@router.get("/inventory/{inventory_id}", response_model=InventoryImportOut)
+def get_inventory(inventory_id: uuid.UUID, db: Session = Depends(get_db)) -> InventoryImportOut:
+    inv = db.get(InventoryImport, inventory_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Inventory import not found")
+    return InventoryImportOut.model_validate(inv)
+
+
+@router.delete("/inventory/{inventory_id}", status_code=204)
+def delete_inventory(inventory_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
+    """Deletes an inventory import and its row-level match history.
+
+    Does NOT revert node_type/owner/custom_fields already written onto matched hosts - with
+    no per-field provenance tracking there's no reliable way to know which import contributed
+    which value if a host was touched by more than one import, so hosts are left as currently
+    classified.
+    """
+    inv = db.get(InventoryImport, inventory_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Inventory import not found")
+
+    storage_path = inv.storage_path
+    db.delete(inv)
+    db.commit()
+
+    Path(storage_path).unlink(missing_ok=True)
+
+
+@router.get("/inventory/{inventory_id}/records", response_model=list[InventoryRecordOut])
+def list_records(
+    inventory_id: uuid.UUID,
+    matched: bool | None = None,
+    limit: int = 200,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+) -> list[InventoryRecordOut]:
+    query = db.query(InventoryRecord).filter(
+        InventoryRecord.inventory_import_id == inventory_id
+    )
+    if matched is True:
+        query = query.filter(InventoryRecord.matched_host_asset_id.isnot(None))
+    elif matched is False:
+        query = query.filter(InventoryRecord.matched_host_asset_id.is_(None))
+    records = query.limit(min(limit, 1000)).offset(offset).all()
+
+    host_ids = [r.matched_host_asset_id for r in records if r.matched_host_asset_id is not None]
+    counts_by_host = get_severity_counts_by_host(db, host_ids)
+
+    items = []
+    for r in records:
+        out = InventoryRecordOut.model_validate(r)
+        if r.matched_host_asset_id is not None:
+            out.severity_counts = counts_by_host.get(r.matched_host_asset_id, [])
+        items.append(out)
+    return items

@@ -1,0 +1,66 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict
+
+
+class FindingOut(BaseModel):
+    """One raw scan finding, carrying every field the canonical scan template names.
+
+    The 19 `source="scan"` template fields are all represented here (see
+    app/models/template.py). Some come from real raw_finding/normalized_finding columns,
+    the rest are read back out of raw_finding.raw_row - no schema migration was needed to
+    surface them, because the CSV parser already stores the whole source row.
+
+    Inventory-sourced values are NOT enumerated: they arrive as `host_custom_fields`
+    verbatim from host_asset.custom_fields so a field added in Template Settings shows up
+    without a backend change.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    host_ip: str | None
+    host_fqdn: str | None
+    mac_address: str | None = None
+    vulnerability_name: str
+    normalized_severity: str
+    cvss_v3_score: float | None
+    cvss_v2_score: float | None
+    vpr_score: float | None = None
+    exploit_available: bool | None = None
+    primary_cve: str | None
+    oem_vendor: str | None
+    software_product: str | None
+    software_version: str | None
+
+    # --- remaining default scan-template fields -----------------------------------------
+    plugin_id: str | None = None
+    plugin_name: str | None = None
+    protocol: str | None = None
+    port: str | None = None
+    plugin_output: str | None = None
+    description: str | None = None
+    # "Steps to Remediate" in the scan template == raw_finding.solution.
+    solution: str | None = None
+    cpe: str | None = None
+    cve_list: list[str] = []
+    exploit_ease: str | None = None
+    cvss_v2_temporal_score: float | None = None
+    cvss_v3_temporal_score: float | None = None
+    cvss_v2_vector: str | None = None
+    cvss_v3_vector: str | None = None
+
+    # --- inventory-sourced classification attached by the inventory match ---------------
+    # node_type/owner are promoted to real host_asset columns; every other inventory
+    # template field stays in host_asset.custom_fields (app/ingestion/inventory_matcher.py).
+    node_type: str | None = None
+    owner: str | None = None
+    lob: str | None = None
+    host_custom_fields: dict = {}
+
+    raw_row: dict = {}
+
+
+class FindingListResponse(BaseModel):
+    total: int
+    items: list[FindingOut]

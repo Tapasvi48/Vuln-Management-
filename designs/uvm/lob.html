@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lines of business — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* A LOB is an ownership boundary, so the card leads with who is accountable
+     and how much is unresolved — not with a chart. The meter is the one visual:
+     it answers "is this getting better" faster than three numbers can. */
+  .lobstage{padding:16px 20px 64px;display:flex;flex-direction:column;gap:14px}
+  .nospoc{box-shadow:inset 0 0 0 1px #6b5307}
+</style>
+</head>
+<body data-page="lob" data-title="Lines of business">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="lobstage">
+
+      <!-- ---- portfolio totals ---- -->
+      <section class="kpis" aria-label="Portfolio summary">
+        <article class="kpi">
+          <div class="num">6</div><div class="lab">Lines of business</div>
+          <div class="sub">1 with no contact configured</div>
+          <span class="badge b-blue" id="k1"></span>
+        </article>
+        <article class="kpi">
+          <div class="num">5,027</div><div class="lab">Unresolved across all LOBs</div>
+          <span class="badge b-red" id="k2"></span>
+        </article>
+        <article class="kpi">
+          <div class="num">9.5</div><div class="lab">Highest LOB risk score</div>
+          <div class="sub">Capital Markets</div>
+          <span class="badge b-pink" id="k3"></span>
+        </article>
+        <article class="kpi">
+          <div class="num">17</div><div class="lab">Contacts on file</div>
+          <div class="sub">11 LOB · 6 OEM</div>
+          <span class="badge b-emerald" id="k4"></span>
+        </article>
+      </section>
+
+      <!-- ---- controls ---- -->
+      <div class="filters">
+        <label class="search">
+          <span id="si"></span>
+          <input type="search" id="q" placeholder="Search lines of business" aria-label="Search lines of business">
+        </label>
+        <button class="sel">Sort: risk score <span id="c1"></span></button>
+        <button class="sel">Contacts <span id="c2"></span></button>
+        <button class="btn btn-primary" style="margin-left:auto" id="addlob"></button>
+      </div>
+
+      <!-- ---- cards ---- -->
+      <section class="lobgrid" id="grid"></section>
+    </div>
+  </div>
+</div>
+
+<!-- ---- detail drawer ---- -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" tabindex="-1">
+  <div class="dhead">
+    <div class="dtitle">
+      <span class="lobmark" id="dMark"></span>
+      <h2 id="dTitle"></h2>
+      <button class="dclose" id="dClose" aria-label="Close"></button>
+    </div>
+    <div class="dchips" id="dChips"></div>
+    <div class="dtabs" role="tablist" data-group="lobd" aria-label="LOB sections" style="margin-top:16px">
+      <button class="dtab" role="tab" aria-selected="true"  data-panel="ov">Overview</button>
+      <button class="dtab" role="tab" aria-selected="false" data-panel="vu">Vulnerabilities</button>
+      <button class="dtab" role="tab" aria-selected="false" data-panel="inv">Inventory</button>
+      <button class="dtab" role="tab" aria-selected="false" data-panel="cx">Contacts</button>
+    </div>
+  </div>
+  <div class="dbody" id="dBody"></div>
+</aside>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+/* solution_status is the platform's single status axis:
+   solution_available | solution_not_available | resolved.
+   The meter shows those three in that order so the eye reads
+   "fixable / stuck / done" left to right on every card. */
+const LOBS = [
+  {n:"Capital Markets", ab:"CM", tone:"#ec4899", risk:9.5, unres:1284, crit:612, assets:"41.8K",
+   spocs:3, oems:["Cisco","Tenable","Red Hat"], avail:512, na:772, done:1840,
+   owner:"Priya Raghavan", updated:"4 min ago"},
+  {n:"Payments", ab:"PA", tone:"#f59e0b", risk:8.9, unres:1102, crit:498, assets:"28.4K",
+   spocs:2, oems:["Oracle","F5"], avail:430, na:672, done:1512,
+   owner:"Daniel Osei", updated:"11 min ago"},
+  {n:"Retail Banking", ab:"RB", tone:"#60a5fa", risk:7.6, unres:918, crit:341, assets:"36.1K",
+   spocs:3, oems:["Microsoft","VMware"], avail:512, na:406, done:2204,
+   owner:"Anika Sharma", updated:"27 min ago"},
+  {n:"Core Platform", ab:"CP", tone:"#a78bfa", risk:7.1, unres:806, crit:288, assets:"19.7K",
+   spocs:2, oems:["Red Hat","Apache"], avail:388, na:418, done:1908,
+   owner:"Marcus Lindqvist", updated:"1 hr ago"},
+  {n:"Digital Channels", ab:"DC", tone:"#34d399", risk:6.4, unres:604, crit:196, assets:"12.9K",
+   spocs:1, oems:["Akamai"], avail:301, na:303, done:1122,
+   owner:"Sofia Marchetti", updated:"2 hr ago"},
+  {n:"Data Platform", ab:"DP", tone:"#5eead4", risk:5.8, unres:313, crit:260, assets:"6.3K",
+   spocs:0, oems:[], avail:104, na:209, done:640,
+   owner:"Unassigned", updated:"3 hr ago"},
+];
+
+function meter(l){
+  const t=l.avail+l.na+l.done;
+  return `<div class="meter">
+    <i style="width:${l.avail/t*100}%;background:#22c55e"></i>
+    <i style="width:${l.na/t*100}%;background:#e0402a"></i>
+    <i style="width:${l.done/t*100}%;background:#3f4650"></i>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#22c55e"></i>${l.avail} solution available</span>
+    <span><i class="dot" style="background:#e0402a"></i>${l.na} not available</span>
+    <span><i class="dot" style="background:#3f4650"></i>${l.done} resolved</span>
+  </div>`;
+}
+
+function cards(list){
+  if(!list.length) return `<div class="empty" style="grid-column:1/-1">No line of business matches that search.</div>`;
+  return list.map((l,i)=>`
+    <button class="lobcard" data-lob="${LOBS.indexOf(l)}">
+      <div class="lobtop">
+        <span class="lobmark" style="background:${l.tone}22;color:${l.tone};box-shadow:inset 0 0 0 1px ${l.tone}44">${l.ab}</span>
+        <div style="flex:1;min-width:0">
+          <h3>${l.n}</h3>
+          <div class="sub">${l.owner} · updated ${l.updated}</div>
+        </div>
+        ${l.spocs===0
+          ? `<span class="tagline t-warn">No contact</span>`
+          : `<span class="tagline t-off">${l.spocs} contact${l.spocs>1?"s":""}</span>`}
+      </div>
+
+      <div class="lobstats">
+        <div class="lobstat"><div class="v">${l.risk}</div><div class="k2">Risk score</div></div>
+        <div class="lobstat"><div class="v">${l.unres.toLocaleString()}</div><div class="k2">Unresolved</div></div>
+        <div class="lobstat"><div class="v">${l.assets}</div><div class="k2">Assets</div></div>
+      </div>
+
+      ${meter(l)}
+    </button>`).join("");
+}
+const grid=document.getElementById("grid");
+grid.innerHTML=cards(LOBS);
+
+document.getElementById("q").addEventListener("input",e=>{
+  const s=e.target.value.trim().toLowerCase();
+  grid.innerHTML=cards(!s?LOBS:LOBS.filter(l=>(l.n+l.owner).toLowerCase().includes(s)));
+});
+
+/* ---------- drawer ---------- */
+grid.addEventListener("click",e=>{
+  const c=e.target.closest("[data-lob]"); if(!c) return;
+  const l=LOBS[+c.dataset.lob];
+
+  const mark=document.getElementById("dMark");
+  mark.textContent=l.ab;
+  mark.style.cssText=`background:${l.tone}22;color:${l.tone};box-shadow:inset 0 0 0 1px ${l.tone}44`;
+  document.getElementById("dTitle").textContent=l.n;
+  document.getElementById("dChips").innerHTML=`
+    <span class="chip chip-out">${l.owner}</span>
+    ${l.spocs===0?`<span class="tagline t-warn">No contact configured</span>`
+                 :`<span class="tagline t-ok">${l.spocs} contacts</span>`}
+    <span class="tagline t-info">${l.oems.length} OEM${l.oems.length===1?"":"s"} in scope</span>`;
+
+  document.getElementById("dBody").innerHTML=`
+    <div data-panel-for="lobd" data-panel-id="ov">
+      <div class="bigstats" style="margin-bottom:16px">
+        <div class="bigstat"><div class="v">${l.risk}</div><div class="k2">Risk score</div></div>
+        <div class="bigstat"><div class="v">${l.crit.toLocaleString()}</div><div class="k2">Critical findings</div></div>
+        <div class="bigstat"><div class="v">${l.assets}</div><div class="k2">Assets in inventory</div></div>
+      </div>
+      <div class="panel panel-p">
+        <span class="cap" style="display:block;margin-bottom:14px">Solution status</span>
+        ${meter(l)}
+      </div>
+      ${l.spocs===0?`<div class="panel panel-p" style="margin-top:14px;box-shadow:inset 0 0 0 1px #6b5307">
+        <b style="font-size:13.5px">Nobody would receive a digest for this LOB</b>
+        <p class="hint" style="margin-top:6px">A notification run addressed to ${l.n} resolves to zero recipients and will be rejected before sending. Add a contact of a To-type to fix it.</p>
+        <button class="btn btn-primary" style="margin-top:12px">Add contact</button>
+      </div>`:""}
+    </div>
+
+    <div data-panel-for="lobd" data-panel-id="vu" class="hidden">
+      <section class="tablewrap">
+        <div class="tscroll"><table>
+          <thead><tr><th>Vulnerability</th><th>CVSS</th><th>Severity</th><th>Solution status</th></tr></thead>
+          <tbody>
+            ${[["Spring4Shell RCE",9.8,"Critical","solution available"],
+               ["MOVEit Transfer SQL injection",9.8,"Critical","solution available"],
+               ["Apache ActiveMQ OpenWire RCE",9.8,"Critical","not available"],
+               ["libcurl SOCKS5 heap overflow",9.8,"High","solution available"],
+               ["OpenSSH regreSSHion",8.1,"High","not available"],
+               ["Windows MSHTML spoofing",8.8,"High","resolved"]]
+              .map(([n,c,s,st])=>`<tr class="clickable">
+                <td>${n}</td>
+                <td><span class="pill cvss ${cvssClass(c)}">${c.toFixed(1)}</span></td>
+                <td>${sevPill(s)}</td>
+                <td class="muted">${st}</td></tr>`).join("")}
+          </tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <div data-panel-for="lobd" data-panel-id="inv" class="hidden">
+      <div class="panel panel-p" style="margin-bottom:14px">
+        <span class="cap" style="display:block;margin-bottom:10px">Latest import</span>
+        <p class="hint"><span class="mono">${l.ab.toLowerCase()}-inventory-2026-07.xlsx</span> · 4,812 rows · 4,780 matched · 32 unmatched · mapped 6 fields</p>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn" id="up-${l.ab}">Upload inventory</button>
+          <button class="btn btn-ghost">View column mapping</button>
+        </div>
+      </div>
+      <span class="cap" style="display:block;margin:4px 0 10px">OEMs found in this inventory</span>
+      ${l.oems.length? l.oems.map(o=>`
+        <button class="arow">
+          <span class="ic">${ic("building",14,1.7)}</span>
+          <span class="nm">${o}</span>
+          <span class="tagline t-ok">In registry</span>
+          ${ic("chevR",15,1.9)}
+        </button>`).join("")
+        : `<div class="empty">No OEM names found in this LOB's inventory yet.</div>`}
+    </div>
+
+    <div data-panel-for="lobd" data-panel-id="cx" class="hidden">
+      ${l.spocs===0
+        ? `<div class="empty">No contacts for ${l.n}. A digest to this LOB would reach nobody.</div>`
+        : [["Primary","Asha Menon","asha.menon@example.com"],
+           ["Secondary","Ravi Iyer","ravi.iyer@example.com"],
+           ["Escalation","Dev Kapoor","dev.kapoor@example.com"]].slice(0,l.spocs).map(([t,n,e])=>`
+          <button class="arow">
+            <span class="ic">${ic("user",14,1.7)}</span>
+            <span class="nm">${n}<br><span style="color:var(--fg-3);font-size:12px">${e}</span></span>
+            <span class="chip chip-out">${t}</span>
+            ${ic("chevR",15,1.9)}
+          </button>`).join("")}
+      <button class="btn btn-primary" style="margin-top:12px">Add contact</button>
+    </div>`;
+
+  wireTablists(document.getElementById("dBody").parentElement);
+  openDrawer();
+});
+
+document.getElementById("si").innerHTML=ic("search",16,1.8);
+document.getElementById("c1").innerHTML=ic("chevD",14,1.9);
+document.getElementById("c2").innerHTML=ic("chevD",14,1.9);
+document.getElementById("addlob").innerHTML=ic("plus",15,2)+" Add line of business";
+document.getElementById("dClose").innerHTML=ic("x",18,1.9);
+document.getElementById("k1").innerHTML=ic("nodes",17,1.7);
+document.getElementById("k2").innerHTML=ic("bell",17,1.7);
+document.getElementById("k3").innerHTML=ic("scale",17,1.8);
+document.getElementById("k4").innerHTML=ic("user",17,1.7);
+</script>
+</body>
+</html>

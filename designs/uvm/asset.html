@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SamP-Halo-Test — UVM console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* An asset detail is a full page here, not a drawer: the graph needs the room.
+     Header identity, then tabs, then the canvas fills what is left. */
+  .assetstage{padding:18px 20px 64px;display:flex;flex-direction:column;gap:16px}
+  .ahead{display:flex;align-items:flex-start;gap:12px}
+  .ahead h1{font-size:19px;font-weight:600;letter-spacing:-.02em}
+  .amark{width:34px;height:34px;border-radius:9px;background:rgba(167,139,250,.15);color:#c4b5fd;display:grid;place-items:center;flex:none}
+  .aidentity{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:9px}
+  .gnodegroup{cursor:pointer}
+  .gnodegroup:hover .nodebox{stroke:#5b636d}
+  .nodebox{fill:#181a1e;stroke:#33383f;stroke-width:1;rx:7}
+  .badgecount{font:600 9.5px/1 -apple-system,"Segoe UI",system-ui,sans-serif;fill:#0a0b0d}
+</style>
+</head>
+<body data-page="asset" data-title="All assets">
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Primary"></nav>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <div class="assetstage">
+
+      <!-- ---- identity ---- -->
+      <div class="ahead">
+        <span class="amark" id="amark"></span>
+        <div style="flex:1;min-width:0">
+          <h1>SamP-Halo-Test</h1>
+          <div class="aidentity">
+            <span class="chip c-host">Host</span>
+            <span class="chip chip-out">aws_instance</span>
+            <span style="display:flex;align-items:center;gap:7px;color:var(--fg-2);font-size:12px" id="srcline"></span>
+          </div>
+        </div>
+        <button class="askai" style="margin:0" id="aska"></button>
+      </div>
+
+      <!-- ---- tabs ---- -->
+      <div class="dtabs" role="tablist" data-group="asset" aria-label="Asset sections">
+        <button class="dtab" role="tab" aria-selected="false" data-panel="overview">Overview</button>
+        <button class="dtab" role="tab" aria-selected="true"  data-panel="graph">Graph</button>
+        <button class="dtab" role="tab" aria-selected="false" data-panel="props">Properties</button>
+        <button class="dtab" role="tab" aria-selected="false" data-panel="tags">Tags</button>
+        <button class="dtab" role="tab" aria-selected="false" data-panel="meta">Metadata</button>
+        <button class="dtab" role="tab" aria-selected="false" data-panel="raw">Raw data</button>
+        <button class="iconbtn" style="margin-left:auto" id="tsearch" aria-label="Search in asset"></button>
+      </div>
+
+      <!-- ---- graph panel ---- -->
+      <div data-panel-for="asset" data-panel-id="graph">
+        <div class="graphwrap">
+          <svg class="canvas" viewBox="0 0 1000 620" role="img"
+               aria-label="Relationship graph for SamP-Halo-Test: connected to two control tests, a subnet, alerts, problems, an access key and the EC2 service">
+            <g id="edges"></g>
+            <g id="nodes"></g>
+          </svg>
+
+          <a class="btn btn-ghost explore" href="results.html" id="explore"></a>
+
+          <div class="zoomers">
+            <button id="zi" aria-label="Zoom in"></button>
+            <button id="zo" aria-label="Zoom out"></button>
+            <button id="zf" aria-label="Fit to view"></button>
+            <button id="zl" aria-label="Change layout"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- overview panel ---- -->
+      <div data-panel-for="asset" data-panel-id="overview" class="hidden">
+        <div class="bigstats" style="margin-bottom:14px">
+          <div class="bigstat"><div class="v">9.8</div><div class="k2">Highest CVSS on this host</div></div>
+          <div class="bigstat"><div class="v">64</div><div class="k2">Open problems</div></div>
+          <div class="bigstat"><div class="v">16</div><div class="k2">Open alerts</div></div>
+        </div>
+        <div class="panel panel-p">
+          <span class="cap" style="display:block;margin-bottom:12px">Exposure</span>
+          <div class="togline"><div class="tx"><b>Reachable from the internet</b><p>Public IP assigned and the attached security group allows 0.0.0.0/0 on port 443.</p></div><span class="tagline t-warn">Yes</span></div>
+          <div class="togline"><div class="tx"><b>Endpoint agent present</b><p>No HostAgent entity is related to this host. It is not covered by EDR.</p></div><span class="tagline t-warn">No</span></div>
+          <div class="togline"><div class="tx"><b>Production tagged</b><p>tag.Production is set, so SLA and escalation rules apply.</p></div><span class="tagline t-ok">Yes</span></div>
+        </div>
+      </div>
+
+      <!-- ---- properties panel ---- -->
+      <div data-panel-for="asset" data-panel-id="props" class="hidden">
+        <section class="tablewrap">
+          <div class="tscroll">
+            <table>
+              <thead><tr><th>Property</th><th>Value</th></tr></thead>
+              <tbody id="props"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ---- remaining tabs ---- -->
+      <div data-panel-for="asset" data-panel-id="tags" class="hidden">
+        <div class="panel panel-p" style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="chip chip-out">Production = true</span>
+          <span class="chip chip-out">Owner = platform-engineering</span>
+          <span class="chip chip-out">CostCentre = 4192</span>
+          <span class="chip chip-out">DataClass = restricted</span>
+        </div>
+      </div>
+      <div data-panel-for="asset" data-panel-id="meta" class="hidden">
+        <div class="panel panel-p hint">First seen 12 Mar 2024 · last ingested 4 min ago · integration <span class="mono">aws-prod-564077667165</span> · entity id <span class="mono">c7e1f0b4-9a2d-4c81-b6ee-2f0a55d3ab19</span></div>
+      </div>
+      <div data-panel-for="asset" data-panel-id="raw" class="hidden">
+        <div class="panel panel-p"><pre class="mono" style="font-size:12px;color:#cbd5e1;overflow-x:auto">{
+  "_class": ["Host"],
+  "_type": "aws_instance",
+  "displayName": "SamP-Halo-Test",
+  "instanceId": "i-0a7c31f9e4b2d5c68",
+  "public": true,
+  "rootDeviceName": "/dev/sda1",
+  "tag.Production": true
+}</pre></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<nav class="pageswitch" id="switch" aria-label="Mock pages"></nav>
+
+<script src="shell.js"></script>
+<script>
+/* Hand-placed layout rather than a live force simulation: a mock needs a
+   legible arrangement every reload, and a settling simulation gives a
+   different (often worse) one each time. */
+const N = [
+  {id:"vpn",   x:425, y:295, ic:"link",   tone:"#5eead4", label:"",                       chips:[]},
+  {id:"cfg",   x:575, y:335, ic:"grid",   tone:"#f59e0b", label:"",                       chips:[]},
+  {id:"ct64",  x:255, y:430, ic:"chip",   tone:"#a78bfa", label:"ccm_control_test",       chips:[["ControlTest","c-resource"]], badge:64, badgeTone:"#ec4899"},
+  {id:"prob",  x:378, y:400, ic:"alertc", tone:"#ec4899", label:"",                       chips:[]},
+  {id:"ct5",   x:688, y:438, ic:"chip",   tone:"#a78bfa", label:"ccm_control_test",       chips:[["ControlTest","c-resource"]], badge:5,  badgeTone:"#94a3b8"},
+  {id:"subnet",x:733, y:532, ic:"net",    tone:"#34d399", label:"subnet-c7228b9b (172.31.3…", chips:[["Network","c-net"]]},
+  {id:"orb",   x:274, y:561, ic:"compass",tone:"#a78bfa", label:"",                       chips:[]},
+  {id:"self",  x:505, y:586, ic:"server", tone:"#c4b5fd", label:"SamP-Halo-Test",         chips:[["Host","c-host"]], self:true},
+  {id:"iface", x:224, y:673, ic:"net",    tone:"#60a5fa", label:"",                       chips:[]},
+  {id:"al12",  x:739, y:676, ic:"bell",   tone:"#ec4899", label:"jupiterone_rule_alert",  chips:[["Alert","c-alert"],["Problem","c-finding"]], badge:12, badgeTone:"#94a3b8"},
+  {id:"key",   x:324, y:772, ic:"key",    tone:"#f59e0b", label:"Sam-key-collector",      chips:[["AccessKey","c-role"],["Key","c-key"]]},
+  {id:"al4",   x:671, y:772, ic:"bell",   tone:"#ec4899", label:"jupiterone_rule_alert",  chips:[["Alert","c-alert"]], badge:4, badgeTone:"#94a3b8"},
+  {id:"ec2",   x:435, y:849, ic:"nodes",  tone:"#5eead4", label:"EC2",                    chips:[["Service","c-svc"]]},
+  {id:"lnk",   x:535, y:829, ic:"link",   tone:"#60a5fa", label:"",                       chips:[]},
+];
+const E = [
+  ["self","vpn"],["self","cfg"],["self","ct64"],["self","prob"],["self","ct5"],
+  ["self","subnet"],["self","orb"],["self","iface"],["self","al12"],["self","key"],
+  ["self","al4"],["self","ec2"],["self","lnk"],["ct64","prob"],["al12","al4"],["key","ec2"],
+];
+
+/* The viewBox is 1000x620 but the coordinates above are in a 1000x900 space —
+   scale y so the whole arrangement fits without re-typing every node. */
+const SY = 0.66, OY = -140;
+const pos = id => { const n=N.find(x=>x.id===id); return {x:n.x, y:n.y*SY+OY}; };
+
+document.getElementById("edges").innerHTML = E.map(([a,b])=>{
+  const p=pos(a), q=pos(b);
+  return `<line class="gedge" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
+}).join("");
+
+document.getElementById("nodes").innerHTML = N.map(n=>{
+  const p=pos(n.id), s=n.self?21:17, box=n.self?46:38;
+  const chips = n.chips.length ? n.chips.map((c,i)=>
+      `<tspan x="${p.x}" dy="${i===0?0:14}">${c[0]}</tspan>`).join("") : "";
+  return `<g class="gnodegroup">
+    <rect class="nodebox" x="${p.x-box/2}" y="${p.y-box/2}" width="${box}" height="${box}" rx="8"/>
+    <g transform="translate(${p.x-s/2},${p.y-s/2})" color="${n.tone}">
+      <svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${n.tone}"
+        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${I[n.ic]}</svg>
+    </g>
+    ${n.badge?`<circle cx="${p.x+box/2-3}" cy="${p.y-box/2+3}" r="9" fill="${n.badgeTone}"/>
+      <text class="badgecount" x="${p.x+box/2-3}" y="${p.y-box/2+6.5}" text-anchor="middle">${n.badge}</text>`:""}
+    ${n.label?`<text class="gnode-label" x="${p.x}" y="${p.y+box/2+16}" text-anchor="middle">${n.label}</text>`:""}
+    ${chips?`<text class="gnode-label" x="${p.x}" y="${p.y+box/2+(n.label?32:16)}" text-anchor="middle"
+      fill="#9aa1a9" font-size="10.5">${chips}</text>`:""}
+  </g>`;
+}).join("");
+
+/* properties tab */
+document.getElementById("props").innerHTML = [
+  ["instanceId","i-0a7c31f9e4b2d5c68"],["public","true"],["rootDeviceName","/dev/sda1"],
+  ["hostname","ec2-54-81-252-140.compute-1.amazonaws.com"],["ownerId","564077667165"],
+  ["secretsDetected","—"],["region","us-east-1"],["state","running"],
+].map(([k,v])=>`<tr><td class="muted">${k}</td><td class="mono" style="font-size:12px">${v}</td></tr>`).join("");
+
+document.getElementById("amark").innerHTML=ic("server",18,1.7);
+document.getElementById("srcline").innerHTML=srcMark("AWS",16)+" AWS";
+document.getElementById("aska").innerHTML=ic("spark",15,1.7)+" Ask AI";
+document.getElementById("tsearch").innerHTML=ic("search",16,1.8);
+document.getElementById("explore").innerHTML=ic("ext",15)+" Explore in search";
+document.getElementById("zi").innerHTML=ic("zin",16,2);
+document.getElementById("zo").innerHTML=ic("zout",16,2);
+document.getElementById("zf").innerHTML=ic("fit",16,1.8);
+document.getElementById("zl").innerHTML=ic("share",16,1.8);
+</script>
+</body>
+</html>

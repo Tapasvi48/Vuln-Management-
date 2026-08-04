@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Telecom Security - Vulnerabilities</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-container-highest": "#e1e3e4",
+                      "primary-container": "#141b2b",
+                      "tertiary-container": "#261906",
+                      "on-background": "#191c1d",
+                      "surface": "#f8f9fa",
+                      "surface-container-high": "#e7e8e9",
+                      "on-error-container": "#93000a",
+                      "on-tertiary": "#ffffff",
+                      "surface-container": "#edeeef",
+                      "secondary": "#555f6d",
+                      "surface-tint": "#575e70",
+                      "surface-variant": "#e1e3e4",
+                      "surface-dim": "#d9dadb",
+                      "on-surface-variant": "#45464c",
+                      "secondary-fixed": "#d9e3f4",
+                      "inverse-primary": "#c0c6db",
+                      "inverse-on-surface": "#f0f1f2",
+                      "primary": "#000000",
+                      "surface-container-low": "#f3f4f5",
+                      "on-tertiary-container": "#968065",
+                      "on-secondary-container": "#596372",
+                      "background": "#f8f9fa",
+                      "tertiary-fixed-dim": "#dcc2a4",
+                      "on-secondary": "#ffffff",
+                      "on-secondary-fixed-variant": "#3e4755",
+                      "primary-fixed-dim": "#c0c6db",
+                      "outline": "#76777d",
+                      "error-container": "#ffdad6",
+                      "on-primary-container": "#7d8497",
+                      "error": "#ba1a1a",
+                      "secondary-fixed-dim": "#bdc7d8",
+                      "on-primary": "#ffffff",
+                      "on-tertiary-fixed-variant": "#55442d",
+                      "inverse-surface": "#2e3132",
+                      "surface-bright": "#f8f9fa",
+                      "on-error": "#ffffff",
+                      "on-primary-fixed-variant": "#404758",
+                      "primary-fixed": "#dce2f7",
+                      "surface-container-lowest": "#ffffff",
+                      "on-primary-fixed": "#141b2b",
+                      "on-surface": "#191c1d",
+                      "on-tertiary-fixed": "#261906",
+                      "on-secondary-fixed": "#121c28",
+                      "tertiary-fixed": "#f9debf",
+                      "secondary-container": "#d6e0f1",
+                      "tertiary": "#000000",
+                      "outline-variant": "#c6c6cd"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "md": "0.75rem",
+                      "lg": "1rem",
+                      "gutter": "0.75rem",
+                      "xs": "0.25rem",
+                      "sm": "0.5rem",
+                      "xl": "1.5rem",
+                      "edge-margin": "1rem"
+              },
+              "fontFamily": {
+                      "headline-sm": [
+                              "Inter"
+                      ],
+                      "display-sm": [
+                              "Inter"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "data-mono-bold": [
+                              "JetBrains Mono"
+                      ],
+                      "label-caps": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "data-mono": [
+                              "JetBrains Mono"
+                      ]
+              },
+              "fontSize": {
+                      "headline-sm": [
+                              "18px",
+                              {
+                                      "lineHeight": "24px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-sm": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "13px",
+                              {
+                                      "lineHeight": "18px",
+                                      "letterSpacing": "0em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "data-mono-bold": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "label-caps": [
+                              "11px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "letterSpacing": "0em",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "data-mono": [
+                              "13px",
+                              {
+                                      "lineHeight": "18px",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+            }
+          }
+        }
+    </script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface h-screen flex flex-col overflow-hidden">
+<!-- TopNavBar -->
+<nav class="bg-surface-container-lowest dark:bg-primary-container border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-edge-margin h-12 z-50 flex-shrink-0">
+<div class="flex items-center gap-6">
+<span class="font-headline-sm text-headline-sm font-bold text-primary dark:text-primary-fixed">TELECOMSEC</span>
+<div class="hidden md:flex gap-4 h-full items-end pt-2">
+<a class="text-secondary dark:text-secondary-fixed-dim hover:text-primary dark:hover:text-primary-fixed transition-colors font-body-md text-body-md pb-2 hover:bg-surface-container-low dark:hover:bg-on-primary-container px-2 cursor-pointer transition-all duration-150 rounded-t-sm" href="#">Dashboard</a>
+<a class="text-secondary dark:text-secondary-fixed-dim hover:text-primary dark:hover:text-primary-fixed transition-colors font-body-md text-body-md pb-2 hover:bg-surface-container-low dark:hover:bg-on-primary-container px-2 cursor-pointer transition-all duration-150 rounded-t-sm" href="#">Lines of Business</a>
+<a class="text-primary dark:text-primary-fixed font-bold border-b-2 border-primary dark:border-primary-fixed pb-2 font-body-md text-body-md px-2 cursor-pointer transition-all duration-150" href="#">Vulnerabilities</a>
+<a class="text-secondary dark:text-secondary-fixed-dim hover:text-primary dark:hover:text-primary-fixed transition-colors font-body-md text-body-md pb-2 hover:bg-surface-container-low dark:hover:bg-on-primary-container px-2 cursor-pointer transition-all duration-150 rounded-t-sm" href="#">Settings</a>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="relative hidden sm:block">
+<span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-secondary text-sm">search</span>
+<input class="bg-surface-container-low border border-outline-variant rounded-sm pl-8 pr-3 py-1 text-body-sm font-body-sm focus:outline-none focus:border-outline w-64 text-on-surface" placeholder="Search..." type="text"/>
+</div>
+<button class="text-secondary hover:text-primary p-1"><span class="material-symbols-outlined">notifications</span></button>
+<button class="text-secondary hover:text-primary p-1"><span class="material-symbols-outlined">help</span></button>
+<button class="text-secondary hover:text-primary p-1"><span class="material-symbols-outlined">account_circle</span></button>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col overflow-hidden">
+<!-- Header & Filters -->
+<div class="px-edge-margin py-md border-b border-outline-variant bg-surface-container-lowest flex-shrink-0">
+<div class="flex justify-between items-end mb-4">
+<div>
+<h1 class="font-display-sm text-display-sm text-primary m-0">Vulnerabilities</h1>
+<p class="font-body-sm text-body-sm text-secondary mt-1">3,976 groups</p>
+</div>
+<div class="flex gap-2">
+<button class="flex items-center gap-1 border border-outline-variant rounded-sm px-3 py-1.5 font-body-sm text-body-sm hover:bg-surface-container-low text-on-surface">
+<span class="material-symbols-outlined text-[16px]">download</span> Export
+                    </button>
+<button class="bg-primary text-on-primary rounded-sm px-4 py-1.5 font-body-sm text-body-sm font-bold hover:opacity-90">
+                        Create Report
+                    </button>
+</div>
+</div>
+<!-- Filter Bar -->
+<div class="flex items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-2 flex-1">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-secondary text-[16px]">filter_list</span>
+<input class="border border-outline-variant rounded-sm pl-8 pr-3 py-1 h-8 text-body-sm font-body-sm w-48 focus:border-outline focus:ring-0 text-on-surface bg-surface-container-lowest" placeholder="Filter vulnerabilities..." type="text"/>
+</div>
+<select class="border border-outline-variant rounded-sm px-2 py-1 h-8 text-body-sm font-body-sm bg-surface-container-lowest focus:border-outline focus:ring-0 text-on-surface">
+<option>Severity</option>
+</select>
+<select class="border border-outline-variant rounded-sm px-2 py-1 h-8 text-body-sm font-body-sm bg-surface-container-lowest focus:border-outline focus:ring-0 text-on-surface">
+<option>Priority</option>
+</select>
+<select class="border border-outline-variant rounded-sm px-2 py-1 h-8 text-body-sm font-body-sm bg-surface-container-lowest focus:border-outline focus:ring-0 text-on-surface">
+<option>Node Type</option>
+</select>
+<!-- Active Filters -->
+<div class="h-6 w-px bg-outline-variant mx-1"></div>
+<div class="flex items-center bg-surface-container-low border border-outline-variant rounded-sm px-2 py-0.5 gap-1">
+<span class="font-label-caps text-label-caps text-on-surface">Severity:</span>
+<span class="font-body-sm text-body-sm text-primary font-medium">High</span>
+<button class="material-symbols-outlined text-[14px] text-secondary hover:text-primary ml-1">close</button>
+</div>
+<button class="text-secondary hover:text-primary font-body-sm text-body-sm underline ml-2">Clear all</button>
+</div>
+<button class="border border-outline-variant rounded-sm p-1 h-8 w-8 flex items-center justify-center hover:bg-surface-container-low text-secondary" title="Columns">
+<span class="material-symbols-outlined text-[18px]">view_column</span>
+</button>
+</div>
+</div>
+<!-- Data Table Wrapper -->
+<div class="flex-1 overflow-auto bg-surface-container-lowest">
+<table class="w-full text-left border-collapse min-w-[1200px]">
+<thead class="sticky top-0 bg-surface-container-lowest z-10 border-b border-outline-variant shadow-[0_1px_0_0_#e1e3e4]">
+<tr>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-24">Priority</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-28">Risk Score</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold min-w-[250px]">Vulnerability Name</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-32">Node Type</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-32">Hardware OEM</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-24 text-right">Hosts</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-36">CVE</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-24">EPSS</th>
+<th class="py-2 px-sm font-label-caps text-label-caps text-secondary font-semibold w-48">Source</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm divide-y divide-outline-variant">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low transition-colors group cursor-pointer">
+<td class="py-2 px-sm">
+<span class="inline-block bg-[#4B0000] text-white font-label-caps text-label-caps px-2 py-0.5 rounded-sm">CRITICAL</span>
+</td>
+<td class="py-2 px-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono-bold text-data-mono-bold text-error">98</span>
+<div class="h-1.5 w-12 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-error w-[98%]"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-sm text-primary font-medium flex items-center gap-2">
+                            Cisco IOS XE Software Web UI Privilege Escalation
+                            <span class="bg-surface-container-high text-on-surface-variant font-label-caps text-[9px] px-1 rounded-sm border border-outline-variant">KEV</span>
+<span class="bg-error-container text-on-error-container font-label-caps text-[9px] px-1 rounded-sm border border-error/20">EXPLOIT</span>
+</td>
+<td class="py-2 px-sm text-on-surface-variant">Core Switch</td>
+<td class="py-2 px-sm text-on-surface-variant">Cisco</td>
+<td class="py-2 px-sm text-right font-data-mono text-data-mono text-on-surface-variant">142</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-primary">CVE-2023-20198</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-on-surface-variant">0.96</td>
+<td class="py-2 px-sm text-secondary text-[11px] font-mono leading-tight">weighted score /<br/>sop adjusted</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low transition-colors group cursor-pointer">
+<td class="py-2 px-sm">
+<span class="inline-block bg-[#93000A] text-white font-label-caps text-label-caps px-2 py-0.5 rounded-sm">HIGH</span>
+</td>
+<td class="py-2 px-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono-bold text-data-mono-bold text-[#93000A]">85</span>
+<div class="h-1.5 w-12 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-[#93000A] w-[85%]"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-sm text-primary font-medium flex items-center gap-2">
+                            Juniper Junos OS J-Web Unauthenticated RCE
+                            <span class="bg-surface-container-high text-on-surface-variant font-label-caps text-[9px] px-1 rounded-sm border border-outline-variant">KEV</span>
+</td>
+<td class="py-2 px-sm text-on-surface-variant">Edge Router</td>
+<td class="py-2 px-sm text-on-surface-variant">Juniper</td>
+<td class="py-2 px-sm text-right font-data-mono text-data-mono text-on-surface-variant">87</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-primary">CVE-2023-36845</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-on-surface-variant">0.82</td>
+<td class="py-2 px-sm text-secondary text-[11px] font-mono leading-tight">public exploit /<br/>weighted score</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low transition-colors group cursor-pointer">
+<td class="py-2 px-sm">
+<span class="inline-block bg-on-secondary-container text-white font-label-caps text-label-caps px-2 py-0.5 rounded-sm">MEDIUM</span>
+</td>
+<td class="py-2 px-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono-bold text-data-mono-bold text-on-secondary-container">54</span>
+<div class="h-1.5 w-12 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-on-secondary-container w-[54%]"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-sm text-primary font-medium">
+                            Nokia SR OS BGP Route Processing DoS
+                        </td>
+<td class="py-2 px-sm text-on-surface-variant">Peering Router</td>
+<td class="py-2 px-sm text-on-surface-variant">Nokia</td>
+<td class="py-2 px-sm text-right font-data-mono text-data-mono text-on-surface-variant">24</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-primary">CVE-2022-42918</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-on-surface-variant">0.14</td>
+<td class="py-2 px-sm text-secondary text-[11px] font-mono leading-tight">sop adjusted</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-low transition-colors group cursor-pointer">
+<td class="py-2 px-sm">
+<span class="inline-block bg-outline text-white font-label-caps text-label-caps px-2 py-0.5 rounded-sm">LOW</span>
+</td>
+<td class="py-2 px-sm">
+<div class="flex items-center gap-2">
+<span class="font-data-mono-bold text-data-mono-bold text-outline">21</span>
+<div class="h-1.5 w-12 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-outline w-[21%]"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-sm text-primary font-medium">
+                            Ericsson SGSN-MME Information Disclosure
+                        </td>
+<td class="py-2 px-sm text-on-surface-variant">Mobility Mgmt</td>
+<td class="py-2 px-sm text-on-surface-variant">Ericsson</td>
+<td class="py-2 px-sm text-right font-data-mono text-data-mono text-on-surface-variant">8</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-primary">CVE-2021-38294</td>
+<td class="py-2 px-sm font-data-mono text-data-mono text-on-surface-variant">0.02</td>
+<td class="py-2 px-sm text-secondary text-[11px] font-mono leading-tight">weighted score</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Footer Pagination -->
+<div class="border-t border-outline-variant bg-surface-container-lowest px-edge-margin py-2 flex items-center justify-between flex-shrink-0">
+<div class="font-body-sm text-body-sm text-secondary">
+                Showing 1-100 of 3,976 groups
+            </div>
+<div class="flex items-center gap-1">
+<button class="p-1 border border-outline-variant rounded-sm text-secondary hover:bg-surface-container-low disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<div class="flex gap-1">
+<button class="w-8 h-8 flex items-center justify-center font-data-mono text-data-mono bg-surface-container-high border border-outline text-primary rounded-sm">1</button>
+<button class="w-8 h-8 flex items-center justify-center font-data-mono text-data-mono hover:bg-surface-container-low text-secondary border border-transparent hover:border-outline-variant rounded-sm">2</button>
+<button class="w-8 h-8 flex items-center justify-center font-data-mono text-data-mono hover:bg-surface-container-low text-secondary border border-transparent hover:border-outline-variant rounded-sm">3</button>
+<span class="w-8 h-8 flex items-center justify-center text-secondary">...</span>
+<button class="w-8 h-8 flex items-center justify-center font-data-mono text-data-mono hover:bg-surface-container-low text-secondary border border-transparent hover:border-outline-variant rounded-sm">40</button>
+</div>
+<button class="p-1 border border-outline-variant rounded-sm text-secondary hover:bg-surface-container-low">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+</main>
+</body></html>

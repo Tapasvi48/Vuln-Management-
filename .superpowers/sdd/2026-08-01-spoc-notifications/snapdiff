@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Produce the review package a task reviewer reads: a unified diff between two
+# snapshots, plus a changed-file summary, in one file.
+#
+# Replaces the skill's git-based `review-package` for this git-free project.
+#
+# Usage: snapdiff BASE_LABEL HEAD_LABEL OUTFILE
+set -euo pipefail
+
+if [ $# -ne 3 ]; then
+  echo "usage: snapdiff BASE_LABEL HEAD_LABEL OUTFILE" >&2
+  exit 2
+fi
+
+here=$(cd "$(dirname "$0")" && pwd)
+base="$here/snapshots/$1"
+head="$here/snapshots/$2"
+out=$3
+
+[ -d "$base" ] || { echo "no such snapshot: $1" >&2; exit 2; }
+[ -d "$head" ] || { echo "no such snapshot: $2" >&2; exit 2; }
+
+{
+  echo "# Review package: $1 -> $2"
+  echo
+  echo "## Changed files"
+  echo '```'
+  # --brief lists only what differs; -r recurses, -N treats absent files as empty
+  # so added and deleted files both show up.
+  diff -rqN "$base" "$head" | sed "s|$base/||g; s|$head/||g" || true
+  echo '```'
+  echo
+  echo "## Full diff (10 lines of context)"
+  echo '```diff'
+  diff -ruN -U10 "$base" "$head" | sed "s|$base/|a/|g; s|$head/|b/|g" || true
+  echo '```'
+} > "$out"
+
+lines=$(wc -l < "$out")
+echo "wrote $out: $lines lines"

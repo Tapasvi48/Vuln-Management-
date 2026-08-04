@@ -1,0 +1,82 @@
+"""Per-feed lookup telemetry for the intel-feed table.
+
+The scoring pipeline checks every CVE it sees against each intel source (KEV, EPSS, the
+bulk exploit feeds, GreyNoise). This module records one row per (source, CVE) - did that
+feed have a match or not - so the settings page can show "unique CVEs searched / hits /
+misses" per feed. Rows accumulate: an upsert on every scoring run, hit flips if the source
+later starts matching a CVE it previously missed.
+"""
+
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models.threat_intel import IntelLookup
+from app.settings_store import get_secret
+
+# Which bulk/KEV/EPSS checks are always run against a CVE, and the per-CVE signal that
+# counts as "found" for each. GreyNoise is handled separately because a per-CVE lookup
+# only happens (and only counts as searched) when an API key is configured.
+_BULK_SOURCES = (
+    ("cisa_kev", lambda cve, kev_set, _epss, i: cve in kev_set),
+    ("epss", lambda cve, _kev, epss, _i: cve in epss),
+    ("exploitdb", lambda _cve, _kev, _epss, i: bool(i and "exploitdb" in i.exploit_sources)),
+    ("metasploit", lambda _cve, _kev, _epss, i: bool(i and "metasploit" in i.exploit_sources)),
+    ("vulncheck_kev", lambda _cve, _kev, _epss, i: bool(i and i.in_vulncheck_kev)),
+)
+
+
+def record_intel_lookups(
+    db: Session,
+    cve_list: list[str],
+    *,
+    kev_set: set[str],
+    epss_scores: dict,
+    intel: dict,
+) -> None:
+    """Upsert per-source hit/miss rows for every CVE the pipeline just consulted.
+
+    Call once per scoring run, after the EPSS/KEV/exploit-intel lookups have happened.
+    """
+    unique = sorted({c.strip().upper() for c in cve_list if c and c.strip()})
+    if not unique:
+        return
+
+    rows: list[dict] = []
+    for cve in unique:
+        i = intel.get(cve)
+        for source_id, predicate in _BULK_SOURCES:
+            rows.append(
+                {
+                    "source_id": source_id,
+                    "cve_id": cve,
+                    "hit": predicate(cve, kev_set, epss_scores, i),
+                }
+            )
+
+    # GreyNoise lookups only happen when a key is configured; without one the feed is
+    # skipped at scoring time, so there is no search to count.
+    if get_secret(db, "greynoise_api_key"):
+        for cve in unique:
+            i = intel.get(cve)
+            rows.append(
+                {
+                    "source_id": "greynoise",
+                    "cve_id": cve,
+                    "hit": bool(i and i.active_exploitation),
+                }
+            )
+
+    if not rows:
+        return
+
+    stmt = insert(IntelLookup).values(rows)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["source_id", "cve_id"],
+        set_={
+            "hit": stmt.excluded.hit,
+            "last_seen_at": func.now(),
+        },
+    )
+    db.execute(stmt)
+    db.commit()

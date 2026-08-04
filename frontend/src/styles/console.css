@@ -1,0 +1,521 @@
+/* ============================================================
+   UVM console — component stylesheet.
+
+   Copied from designs/uvm/theme.css so the app matches the approved
+   mocks exactly rather than through a hand translation into MUI sx.
+
+   Removed on the way in: the global resets (MUI CssBaseline owns those)
+   and the shell + page-switcher rules (AppShell renders the rail and
+   top bar). Everything else is byte-for-byte the mock.
+
+   Class names here are intentionally unprefixed to match the mocks.
+   They do not collide with MUI, which emits .Mui* and .css-* only.
+   ============================================================ */
+
+/* ============================================================
+   UVM console — shared dark theme
+   One stylesheet for every mock page so the set reads as one
+   product. Tokens first, then shell, then components.
+   ============================================================ */
+
+:root{
+  --bg:#0a0b0d;
+  --rail:#0d0e11;
+  --panel:#131417;
+  --panel-2:#181a1e;
+  --panel-3:#1e2126;
+  --line:#242629;
+  --line-2:#2e3238;
+
+  --fg:#f2f3f5;
+  --fg-2:#a4a9b0;
+  --fg-3:#767c85;
+  --fg-4:#4b5057;
+
+  --green:#34d399;
+  --blue:#60a5fa;
+  --pink:#ec4899;
+  --purple:#a78bfa;
+  --teal:#5eead4;
+  --amber:#f59e0b;
+  --yellow:#eab308;
+  --red:#dc2626;
+
+  --crit:#e0402a;
+  --high:#f59e0b;
+  --med:#eab308;
+  --low:#22c55e;
+
+  --rail-w:56px;
+  --r-sm:6px;
+  --r-md:10px;
+  --r-lg:13.5px;
+
+  --mono:"SF Mono",ui-monospace,"Cascadia Mono","Segoe UI Mono",Menlo,Consolas,monospace;
+}
+
+/* ============================================================
+   Restored element defaults.
+
+   The mock relies on these: every console control (.sort, .tab, .sel,
+   .btn, .chev) is a <button>, and the design assumes it inherits the
+   surrounding font and colour. Stripping them made table headers fall
+   back to the browser's default button font — smaller, lighter, and
+   reading as washed-out grey against the intended 12px/500.
+
+   Scoped away from MUI so its own buttons and links keep their styling:
+   MUI always emits a class containing "Mui" on these elements.
+
+   The exclusion is wrapped in :where() so it contributes no specificity. Written as
+   `button:not([class*="Mui"])` it scores (0,1,1) and outranks every single-class
+   component rule below — and .lobcard, .arow, .sel, .btn and .tab are all <button>,
+   so the reset stripped their background and border and the LOB cards rendered as
+   bare text on the page background.
+   ============================================================ */
+button:not(:where([class*="Mui"])),
+input:not(:where([class*="Mui"])),
+select:not(:where([class*="Mui"])) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button:not(:where([class*="Mui"])) {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+a:not(:where([class*="Mui"])) {
+  color: inherit;
+  text-decoration: none;
+}
+/* The mock sets this globally; console layouts depend on svg being a block-level,
+   non-shrinking flex child. Excluding MUI keeps its icon sizing intact. */
+svg:not([class*="Mui"]) {
+  display: block;
+  flex: none;
+}
+
+
+html,body{height:100%}
+
+input,select{font:inherit;color:inherit}
+svg{display:block;flex:none}
+
+.hidden{display:none !important}
+.mono{font-family:var(--mono)}
+
+/* ---------------- shell ---------------- */
+
+/* ---------------- panel ---------------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg)}
+.panel-p{padding:18px}
+.phead{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.phead h2{font-size:13.5px;font-weight:600;letter-spacing:-.005em}
+.phead .r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.cap{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--fg-3);text-transform:uppercase}
+.empty{padding:44px 20px;text-align:center;color:var(--fg-3);font-size:13.5px}
+.sect-title{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.hint{color:var(--fg-3);font-size:12px;line-height:1.6;max-width:70ch}
+
+/* ---------------- query bar ---------------- */
+.qbar{
+  display:flex;align-items:center;gap:14px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:11px 16px;
+}
+.qbadge{
+  display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;
+  background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line-2);
+  font-family:var(--mono);font-size:12px;font-weight:600;color:var(--fg);flex:none;
+}
+.qbadge svg{color:var(--fg-3)}
+.qinput{
+  flex:1;min-width:0;background:none;border:0;outline:none;
+  font-family:var(--mono);font-size:13.5px;color:var(--fg);
+}
+.qinput::placeholder{color:var(--fg-3)}
+.qcode{flex:1;min-width:0;font-family:var(--mono);font-size:13.5px;overflow-x:auto;white-space:nowrap}
+.qact{display:flex;align-items:center;gap:6px;flex:none;color:var(--fg-3)}
+.qact button{padding:5px;border-radius:6px;color:var(--fg-3)}
+.qact button:hover{color:var(--fg);background:var(--panel-2)}
+/* J1QL-ish syntax colours */
+.k{color:#60a5fa;font-weight:600}
+.lit{color:#fbbf24}
+.op{color:var(--fg-2)}
+.ent{color:var(--fg)}
+
+/* ---------------- stat rows (what's changed) ---------------- */
+.statrow{display:flex;align-items:center;gap:14px;padding:14px 2px}
+.sq{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;flex:none}
+.sq-pink{background:#ec4899;color:#3b0a25}
+.sq-purple{background:#8b7cf6;color:#140b3a}
+.sq-teal{background:#5eead4;color:#0b302a}
+.sq-amber{background:#f59e0b;color:#301f02}
+.statrow .v{font-size:26px;font-weight:600;letter-spacing:-.025em;line-height:1.1}
+.statrow .k2{color:var(--fg-2);font-size:13.5px;margin-top:2px}
+.statrow .brk{color:var(--fg-3);font-size:12px;margin-top:3px}
+
+/* ---------------- kpi ---------------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;min-height:118px;transition:border-color .15s ease}
+.kpi:hover{border-color:var(--line-2)}
+.kpi .num{font-size:38px;line-height:1.05;font-weight:600;letter-spacing:-.03em}
+.kpi .lab{margin-top:9px;color:var(--fg-2);font-size:13.5px}
+.kpi .sub{margin-top:7px;color:var(--fg-3);font-size:12px}
+.kpi .badge{position:absolute;top:18px;right:18px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
+.b-green{background:rgba(52,211,153,.11);color:#34d399}
+.b-red{background:rgba(220,38,38,.13);color:#f87171}
+.b-pink{background:rgba(236,72,153,.13);color:#f472b6}
+.b-emerald{background:rgba(34,197,94,.12);color:#4ade80}
+.b-blue{background:rgba(96,165,250,.12);color:#93c5fd}
+
+/* ---------------- controls ---------------- */
+.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{
+  display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--r-md);padding:0 12px;height:38px;width:250px;transition:border-color .15s ease
+}
+.search:focus-within{border-color:#3a4048}
+.search svg{color:var(--fg-3)}
+.search input{background:none;border:0;width:100%;height:100%;outline:none}
+.search input::placeholder{color:var(--fg-3)}
+.sel{
+  display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-md);font-size:13.5px;color:var(--fg-2);
+  transition:border-color .15s ease,color .15s ease
+}
+.sel:hover{border-color:#3a4048;color:var(--fg)}
+.sel svg{color:var(--fg-3)}
+select.sel{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:30px}
+select.sel option{color:var(--fg);background:var(--panel-2)}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:var(--r-md);
+  font-size:13.5px;font-weight:500;background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line-2);
+  transition:background .15s ease
+}
+.btn:hover{background:#262a30}
+.btn-primary{background:#e7f2c6;color:#1c2408;box-shadow:none;font-weight:600}
+.btn-primary:hover{background:#eff7d8}
+.btn-ghost{background:none;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--fg-2)}
+.btn-ghost:hover{color:var(--fg);background:var(--panel-2)}
+.iconbtn{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--fg-3)}
+.iconbtn:hover{color:var(--fg);background:var(--panel-2)}
+
+.tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:13.5px;color:var(--fg-2);transition:background .15s ease,color .15s ease}
+.tab:hover{background:var(--panel-2);color:var(--fg)}
+.tab[aria-selected="true"]{background:var(--panel-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:500}
+.tab .n{font-size:12px;color:var(--fg-3);background:rgba(255,255,255,.055);padding:2px 7px;border-radius:999px}
+.tab[aria-selected="true"] .n{color:var(--fg-2)}
+
+/* segmented tabs used in detail views */
+.dtabs{display:flex;gap:2px;align-items:center;border-bottom:1px solid var(--line)}
+.dtab{padding:9px 14px;border-radius:8px 8px 0 0;font-size:13.5px;color:var(--fg-3);position:relative;top:1px}
+.dtab:hover{color:var(--fg-2)}
+.dtab[aria-selected="true"]{color:var(--fg);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);border-bottom-color:var(--panel-2)}
+
+/* ---------------- table ---------------- */
+.tablewrap{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);overflow:hidden;display:flex;flex-direction:column}
+.tbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tscroll{overflow:auto;max-height:600px}
+table{width:100%;border-collapse:collapse}
+thead th{
+  position:sticky;top:0;z-index:2;background:var(--panel-2);text-align:left;
+  font-size:12px;font-weight:500;color:var(--fg-2);padding:11px 14px;
+  border-bottom:1px solid var(--line);border-right:1px solid #1c1e22;white-space:nowrap;
+}
+thead th:last-child{border-right:0}
+thead th .sort{display:inline-flex;align-items:center;gap:6px;color:inherit}
+thead th .sort:hover{color:var(--fg)}
+tbody td{padding:11px 14px;border-bottom:1px solid #1c1e22;font-size:13.5px;vertical-align:middle;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s ease}
+tbody tr.clickable:hover{background:#171a1e;cursor:pointer}
+.tfoot{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg-3)}
+.tfoot .r{margin-left:auto;display:flex;align-items:center;gap:4px}
+.pgbtn{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--fg-3)}
+.pgbtn:hover{color:var(--fg);background:var(--panel-2)}
+.cellname{display:flex;align-items:center;gap:9px;max-width:340px}
+.cellname .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb{width:15px;height:15px;border-radius:4px;box-shadow:inset 0 0 0 1.5px #3d434a;flex:none}
+.link{color:var(--teal)}
+tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2px}
+.muted{color:var(--fg-2)}
+.dash{color:var(--fg-4)}
+
+/* ---------------- chips & pills ---------------- */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.chip-out{box-shadow:inset 0 0 0 1px var(--line-2);color:var(--fg-2);font-family:var(--mono);font-size:12px}
+.c-host{background:rgba(129,140,248,.16);color:#a5b4fc}
+.c-finding{background:rgba(236,72,153,.16);color:#f9a8d4}
+.c-issue{background:rgba(244,114,182,.14);color:#f9a8d4}
+.c-record{background:rgba(234,179,8,.16);color:#fde047}
+.c-resource{background:rgba(167,139,250,.16);color:#c4b5fd}
+.c-user{background:rgba(96,165,250,.16);color:#93c5fd}
+.c-image{background:rgba(167,139,250,.16);color:#c4b5fd}
+.c-backup{background:rgba(234,179,8,.16);color:#fde047}
+.c-role{background:rgba(167,139,250,.16);color:#c4b5fd}
+.c-net{background:rgba(52,211,153,.15);color:#6ee7b7}
+.c-alert{background:rgba(236,72,153,.16);color:#f9a8d4}
+.c-svc{background:rgba(94,234,212,.15);color:#5eead4}
+.c-key{background:rgba(251,191,36,.16);color:#fcd34d}
+
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.cvss{min-width:44px;justify-content:center;color:#fff}
+.c-crit{background:#d13b22}
+.c-high{background:#f97316;color:#1b1206}
+.c-med{background:#eab308;color:#1c1704}
+.s-crit{background:#e0402a;color:#fff}
+.s-high{background:#f59e0b;color:#1b1206}
+.s-med{background:#eab308;color:#1c1704}
+.s-low{background:#22c55e;color:#062b13}
+.s-info{background:#3f4650;color:#cbd5e1}
+.tagline{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500}
+.t-warn{color:#facc15;box-shadow:inset 0 0 0 1px #6b5307}
+.t-ok{color:#4ade80;box-shadow:inset 0 0 0 1px #206b3c}
+.t-info{color:#93c5fd;box-shadow:inset 0 0 0 1px #1e4272}
+.t-off{color:var(--fg-3);box-shadow:inset 0 0 0 1px var(--line-2)}
+
+/* ---------------- class tree (all assets) ---------------- */
+.split{display:grid;grid-template-columns:264px 1fr;gap:14px;align-items:start}
+.tree{display:flex;flex-direction:column}
+.trow{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;color:var(--fg);font-size:13.5px;width:100%;text-align:left;transition:background .12s ease}
+.trow:hover{background:var(--panel-2)}
+.trow[aria-current="true"]{background:var(--panel-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:500}
+.trow .chev{color:var(--fg-3)}
+.tico{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none}
+.ti-teal{background:#5eead4;color:#08302a}
+.ti-purple{background:#a78bfa;color:#160c38}
+.ti-amber{background:#f59e0b;color:#2e1d02}
+.ti-blue{background:#60a5fa;color:#07203f}
+.ti-green{background:#34d399;color:#07291d}
+.ti-pink{background:#ec4899;color:#3b0a25}
+.ti-slate{background:#94a3b8;color:#111827}
+.ti-gray{background:#3f4650;color:#e2e8f0}
+
+/* ---------------- graph ---------------- */
+.graphwrap{position:relative;border:1px solid var(--line);border-radius:var(--r-lg);background:#0c0d10;overflow:hidden;min-height:520px}
+.graphwrap svg.canvas{width:100%;height:auto;display:block}
+.gnode-label{font:500 12px/1 -apple-system,"Segoe UI",system-ui,sans-serif;fill:#e4e7ea}
+.gedge{stroke:#3a4048;stroke-width:1}
+.zoomers{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:1px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:9px;overflow:hidden}
+.zoomers button{width:34px;height:34px;display:grid;place-items:center;color:var(--fg-2)}
+.zoomers button:hover{background:var(--panel-3);color:var(--fg)}
+.explore{position:absolute;left:14px;bottom:14px}
+
+/* ---------------- settings ---------------- */
+.setnav{display:flex;flex-direction:column;gap:2px}
+.snav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;font-size:13.5px;color:var(--fg-2);width:100%;text-align:left;transition:background .12s ease,color .12s ease}
+.snav:hover{background:var(--panel-2);color:var(--fg)}
+.snav[aria-current="true"]{background:var(--panel-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:500}
+.snav small{margin-left:auto;color:var(--fg-4);font-size:11px}
+
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{font-size:12px;color:var(--fg-2)}
+.input,select.input{
+  height:38px;padding:0 12px;background:var(--panel-2);border:1px solid var(--line-2);
+  border-radius:var(--r-md);outline:none;width:100%;
+}
+.input:focus{border-color:#4a5158}
+.rowfields{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+
+.slider{display:grid;grid-template-columns:1fr 56px;gap:14px;align-items:center}
+.slider input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:#2a2e34;outline:none}
+.slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.18);cursor:pointer}
+.slider .val{font-family:var(--mono);font-size:13.5px;text-align:right;color:var(--fg)}
+
+.toggle{width:38px;height:22px;border-radius:999px;background:#2a2e34;position:relative;flex:none;transition:background .18s ease}
+.toggle i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#767c85;transition:transform .18s ease,background .18s ease}
+/* The mock's toggles were aria-pressed buttons. A control that turns a setting on or off is
+   a switch, so newer callers use role="switch" + aria-checked; both spellings drive the same
+   visual state rather than the newer one silently rendering as permanently off. */
+.toggle[aria-pressed="true"],.toggle[aria-checked="true"]{background:rgba(52,211,153,.28)}
+.toggle[aria-pressed="true"] i,.toggle[aria-checked="true"] i{transform:translateX(16px);background:var(--green)}
+.togline{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid #1c1e22}
+.togline:last-child{border-bottom:0}
+.togline .tx{flex:1;min-width:0}
+.togline .tx b{font-weight:500;font-size:13.5px}
+.togline .tx p{color:var(--fg-3);font-size:12px;margin-top:3px;line-height:1.55;max-width:64ch}
+
+/* ---------------- lob ---------------- */
+.lobgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.lobcard{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;
+  display:flex;flex-direction:column;gap:14px;text-align:left;width:100%;
+  transition:border-color .15s ease,background .15s ease;
+}
+.lobcard:hover{border-color:#3a4048;background:var(--panel-2)}
+.lobtop{display:flex;align-items:flex-start;gap:12px}
+.lobmark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13.5px;flex:none}
+.lobcard h3{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.lobcard .sub{color:var(--fg-3);font-size:12px;margin-top:3px}
+.lobstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lobstat .v{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.lobstat .k2{color:var(--fg-3);font-size:12px;margin-top:2px}
+.meter{height:5px;border-radius:3px;background:#26292e;overflow:hidden;display:flex}
+.meter i{height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--fg-3);font-size:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+
+/* ---------------- drawer ---------------- */
+.scrim{position:fixed;inset:0;background:rgba(4,5,6,.66);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;height:100vh;width:min(860px,94vw);z-index:50;
+  background:#101115;border-left:1px solid var(--line-2);
+  box-shadow:-26px 0 60px -20px rgba(0,0,0,.72);display:flex;flex-direction:column;
+  transform:translateX(102%);transition:transform .3s cubic-bezier(.16,1,.3,1);
+}
+.drawer.on{transform:translateX(0)}
+.dhead{padding:18px 20px 0;flex:none}
+.dtitle{display:flex;align-items:flex-start;gap:12px}
+.dtitle h2{font-size:19px;font-weight:600;letter-spacing:-.015em;flex:1;min-width:0}
+.dchips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dbody{flex:1;overflow-y:auto;padding:18px 20px 40px;display:flex;flex-direction:column;gap:16px}
+.dclose{color:var(--fg-3);padding:6px;border-radius:8px;flex:none}
+.dclose:hover{color:var(--fg);background:var(--panel-2)}
+
+.bigstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.bigstat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.bigstat .v{font-size:26px;font-weight:600;letter-spacing:-.025em}
+.bigstat .k2{color:var(--fg-2);font-size:12px;margin-top:5px}
+
+.arow{
+  display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:8px;width:100%;text-align:left;
+  transition:border-color .15s ease,background .15s ease;
+}
+.arow:hover{border-color:#3a4048;background:var(--panel-2)}
+.arow .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;flex:none;background:rgba(167,139,250,.15);color:#c4b5fd}
+.arow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+
+/* ---------------- page switcher (mock-set only) ---------------- */
+
+/* ---------------- responsive ---------------- */
+@media (max-width:1180px){
+  .split{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .bigstats{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .kpis,.rowfields{grid-template-columns:1fr}
+  .content{padding:14px 12px 64px}
+  .search{width:100%}
+  .pageswitch{overflow-x:auto;max-width:94vw}
+}
+
+
+/* ============================================================
+   Page-local rules, lifted from the <style> blocks of the mock
+   pages in designs/uvm/. Same reason as above: copied, not
+   re-derived, so the app cannot drift from the approved design.
+   ============================================================ */
+
+/* --- from vulnerabilities.html --- */
+.funnel-head{display:flex;align-items:center;gap:8px;padding:14px 18px;font-size:13.5px;color:var(--fg-3);flex-wrap:wrap}
+.funnel-head b{color:var(--fg);font-weight:600}
+.funnel-head .sep{color:#4b5057}
+.funnel-head .chev{margin-left:auto;color:var(--fg-3);padding:4px;border-radius:6px}
+.funnel-head .chev:hover{color:var(--fg)}
+.funnel-body{padding:0 10px 12px}
+.funnel-body svg{width:100%;height:auto}
+.fl{font:500 12px/1 -apple-system,"Segoe UI",system-ui,sans-serif;fill:#dfe2e6}
+.rlist{display:flex;flex-direction:column;gap:12px}
+.rcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;
+    display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;transition:border-color .15s ease,background .15s ease}
+.rcard:hover{border-color:#3a4048;background:var(--panel-2)}
+.rcard.hot{border-color:#b3441f;box-shadow:0 2px 10px -4px rgba(0,0,0,.55)}
+.rcard h3{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.owners{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;color:var(--fg-3);font-size:12px}
+.team{display:inline-flex;align-items:center;gap:5px;color:var(--fg-2)}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{display:inline-flex;align-items:baseline;gap:7px;padding:5px 11px;border-radius:999px;background:var(--panel-3);font-size:12px;color:var(--fg-3)}
+.stat b{color:var(--fg);font-weight:600;font-size:13.5px}
+.rcard-ic{width:30px;height:30px;border-radius:8px;background:rgba(236,72,153,.16);color:#f472b6;display:grid;place-items:center;flex:none}
+.aipanel{border:1px solid #6d2648;border-radius:var(--r-md);padding:16px;background:rgba(236,72,153,.04)}
+.aipanel .h{display:flex;align-items:center;gap:8px;color:#f9a8d4;font-size:13.5px;font-weight:600;margin-bottom:10px}
+.aipanel p{color:#d5d8dd;font-size:13.5px;line-height:1.62;max-width:72ch}
+.aipanel .fine{margin-top:12px;color:var(--fg-3);font-size:12px}
+.risk{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.rrow{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:12px;margin-bottom:12px}
+.rrow:last-child{margin-bottom:0}
+.bar{height:5px;border-radius:3px;background:#26292e;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:#e0402a}
+.desc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.desc p{color:#d5d8dd;font-size:13.5px;line-height:1.62;max-width:74ch}
+.linkish{color:var(--fg-2);font-size:12px;margin-top:8px;text-decoration:underline;text-underline-offset:2px}
+.linkish:hover{color:var(--fg)}
+.vname{display:flex;align-items:center;gap:10px;max-width:330px}
+.vname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vicon{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;flex:none;background:rgba(236,72,153,.15);color:#f472b6}
+.plan{color:var(--fg-2);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.srcstack{display:flex;align-items:center}
+.srcstack>*{margin-left:-5px;box-shadow:0 0 0 2px var(--panel);border-radius:5px}
+.srcstack>*:first-child{margin-left:0}
+
+/* --- from lob.html --- */
+/* A LOB is an ownership boundary, so the card leads with who is accountable
+     and how much is unresolved — not with a chart. The meter is the one visual:
+     it answers "is this getting better" faster than three numbers can. */
+.nospoc{box-shadow:inset 0 0 0 1px #6b5307}
+
+/* --- from settings.html --- */
+/* Settings is a two-column form, not a dashboard: the section list stays put
+     and the pane scrolls, so you never lose your place mid-change. Every pane
+     ends with an explicit save — nothing here writes on blur. */
+.savebar{display:flex;align-items:center;gap:10px;padding-top:4px}
+.savebar .hint{margin-right:auto}
+
+/* --- from search.html --- */
+/* The query bar owns the fold; "what's changed" sits below it, centred,
+     the way it does before a query has been run. */
+/* Bottom padding clears the fixed page switcher so the last stat row is never
+     hidden behind it at narrow widths. */
+
+/* --- from results.html --- */
+/* The result grid keeps its own height so the empty space below the last row
+     reads as "this is the whole answer", not as a truncated page. */
+.tscroll{min-height:420px}
+
+/* --- from assets.html --- */
+/* Class tree left, query + grid right. The tree is the filter; the FIND box
+     is the same filter written out, so changing one has to change the other. */
+
+/* --- from asset.html --- */
+/* An asset detail is a full page here, not a drawer: the graph needs the room.
+     Header identity, then tabs, then the canvas fills what is left. */
+.ahead{display:flex;align-items:flex-start;gap:12px}
+.ahead h1{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.amark{width:34px;height:34px;border-radius:9px;background:rgba(167,139,250,.15);color:#c4b5fd;display:grid;place-items:center;flex:none}
+.aidentity{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:9px}
+.gnodegroup{cursor:pointer}
+.gnodegroup:hover .nodebox{stroke:#5b636d}
+.nodebox{fill:#181a1e;stroke:#33383f;stroke-width:1;rx:7}
+.badgecount{font:600 9.5px/1 -apple-system,"Segoe UI",system-ui,sans-serif;fill:#0a0b0d}
+
+/* Sankey link hover. Done here rather than with component state because recharts calls
+   its link renderer as a plain function, where hooks are illegal. */
+.uvm-sankey-link {
+  stroke-opacity: 0.42;
+  transition: stroke-opacity 150ms ease;
+}
+.uvm-sankey-link:hover {
+  stroke-opacity: 0.78;
+}
+
+/* ============================================================
+   Overlay stacking.
+
+   The mock's drawer sat at z-index 50 because its page had no fixed
+   chrome. The app's top bar is a sticky MUI AppBar at 1100 and the rail
+   at 1101, so the mock's value put the drawer UNDER both — the panel's
+   header was hidden behind the top bar. Both overlays now sit above the
+   shell.
+   ============================================================ */
+.scrim {
+  z-index: 1200;
+}
+.drawer {
+  z-index: 1300;
+}

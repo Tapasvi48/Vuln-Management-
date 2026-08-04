@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Snapshot the project's source trees under a label, so a later `snapdiff` can
+# produce the unified diff a reviewer would normally get from `git diff`.
+#
+# This project is deliberately not a git repository, so there is no commit range
+# to review. A labelled snapshot is the substitute rollback point and the
+# substitute review base.
+#
+# Usage: snapshot LABEL
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "usage: snapshot LABEL" >&2
+  exit 2
+fi
+
+label=$1
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+dest="$here/snapshots/$label"
+
+PATHS=(
+  "backend/app"
+  "backend/alembic/versions"
+  "backend/tests"
+  "backend/requirements.txt"
+  "backend/pyproject.toml"
+  "backend/pytest.ini"
+  "frontend/src"
+  "frontend/package.json"
+  "docker-compose.yml"
+)
+
+rm -rf "$dest"
+mkdir -p "$dest"
+
+for path in "${PATHS[@]}"; do
+  src="$root/$path"
+  [ -e "$src" ] || continue
+  mkdir -p "$dest/$(dirname "$path")"
+  cp -r "$src" "$dest/$path"
+done
+
+# Prune build and cache noise after the copy - rsync is not available in Git
+# Bash on Windows, so exclusion happens here rather than during the copy.
+find "$dest" -type d \( -name '__pycache__' -o -name 'node_modules' -o -name '.vite' \) \
+  -prune -exec rm -rf {} + 2>/dev/null || true
+find "$dest" -type f -name '*.pyc' -delete 2>/dev/null || true
+
+echo "snapshot: $dest"
