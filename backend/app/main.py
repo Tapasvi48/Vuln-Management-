@@ -19,14 +19,17 @@ from app.api.routes import (
     inventory,
     lobs,
     prioritization,
+    remediation,
     scans,
     scoring_weights,
     sop_rules,
     system,
     templates,
+    ticket_status_options,
     vulnerability_groups,
 )
 from app.db.session import SessionLocal
+from app.remediation.scheduler import start_scheduler, stop_scheduler
 from app.settings_store import (
     PRIORITIZATION_TEST_RESULT_KEY,
     REPRIORITIZE_PROGRESS_KEY,
@@ -86,7 +89,11 @@ def _fail_interrupted_jobs() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
-    yield
+    start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler()
 
 
 app = FastAPI(title="Vulnerability Management Platform", version="0.1.0", lifespan=lifespan)
@@ -118,6 +125,8 @@ app.include_router(contact_types.router)
 app.include_router(email_templates.router)
 app.include_router(system.router)
 app.include_router(prioritization.router)
+app.include_router(remediation.router)
+app.include_router(ticket_status_options.router)
 
 
 @app.get("/api/health")

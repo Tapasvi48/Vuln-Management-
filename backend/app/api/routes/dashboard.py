@@ -5,6 +5,9 @@ from sqlalchemy import and_, case, func, text, true
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.models.contact import Contact
+from app.models.remediation import RemediationTicket
+from app.remediation.aging import SLA_THRESHOLD_DAYS, is_overdue, ticket_age_days
 from app.models.finding import RawFinding
 from app.models.host_asset import HostAsset
 from app.models.line_of_business import LineOfBusiness
@@ -589,3 +592,36 @@ def get_net_prioritization(
     ]
 
     return NetPrioritization(lobs=lobs, top_vulnerabilities=top_vulns)
+
+
+@router.get("/aging")
+def remediation_aging(db: Session = Depends(get_db)) -> dict:
+    now = datetime.now(timezone.utc)
+    buckets = {"on_time": 0, "due_soon": 0, "overdue": 0}
+    tickets_out: list[dict] = []
+    contacts = {c.id: c for c in db.query(Contact).all()}
+    for ticket in db.query(RemediationTicket).all():
+        vuln = db.get(VulnerabilityGroup, ticket.vulnerability_group_id)
+        if vuln is None:
+            continue
+        age = ticket_age_days(ticket, now)
+        overdue = is_overdue(ticket, vuln, now)
+        threshold = SLA_THRESHOLD_DAYS.get(vuln.priority_bucket or "low", 30)
+        if overdue:
+            buckets["overdue"] += 1
+        elif age is not None and age >= 0.75 * threshold:
+            buckets["due_soon"] += 1
+        else:
+            buckets["on_time"] += 1
+        recommendation = None
+        if overdue and isinstance(vuln.remediation, dict):
+            recommendation = vuln.remediation.get("summary") or vuln.remediation.get("recommendation")
+        contact = contacts.get(ticket.contact_id)
+        tickets_out.append({
+            "ticket_id": str(ticket.id), "contact_name": contact.name if contact else None,
+            "vulnerability_name": vuln.vulnerability_name, "priority_bucket": vuln.priority_bucket,
+            "age_days": round(age, 1) if age is not None else None,
+            "status_key": ticket.current_status_key, "reminder_count": ticket.reminder_count,
+            "overdue": overdue, "recommendation": recommendation})
+    tickets_out.sort(key=lambda t: (not t["overdue"], -(t["age_days"] or 0)))
+    return {"buckets": buckets, "tickets": tickets_out}

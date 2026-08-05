@@ -71,5 +71,22 @@ class Settings(BaseSettings):
     smtp_from_address: str = ""
     smtp_use_tls: bool = True
 
+    # --- Remediation ticketing --------------------------------------------
+    remediation_channel: str = "email"
+    remediation_token_secret: str = "change-me-in-env"
+    remediation_reply_to: str = ""
+    remediation_token_ttl_days: int = 30
+    remediation_mailbox_kind: str = "imap"
+    remediation_imap_host: str = ""
+    remediation_imap_user: str = ""
+    remediation_imap_password: str = ""
+    remediation_graph_tenant_id: str = ""
+    remediation_graph_client_id: str = ""
+    remediation_graph_client_secret: str = ""
+    remediation_graph_mailbox: str = ""
+    remediation_ingest_interval_seconds: int = 600
+    remediation_sweep_interval_seconds: int = 3600
+    remediation_reminders_before_escalation: int = 2
+
 
 settings = Settings()

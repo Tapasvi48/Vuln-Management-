@@ -18,6 +18,7 @@ from app.models.app_setting import AppSetting
 from app.models.contact import Contact
 from app.models.contact_type import ContactType
 from app.models.email_template import EmailTemplate
+from app.models.remediation import RemediationTicket, TicketStatusOption, TicketStatusHistory, MailIngest
 
 __all__ = [
     "ScanImport",
@@ -41,4 +42,8 @@ __all__ = [
     "Contact",
     "ContactType",
     "EmailTemplate",
+    "RemediationTicket",
+    "TicketStatusOption",
+    "TicketStatusHistory",
+    "MailIngest",
 ]
