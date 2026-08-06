@@ -20,6 +20,7 @@ from app.api.routes import (
     lobs,
     prioritization,
     remediation,
+    sandbox,
     scans,
     scoring_weights,
     sop_rules,
@@ -127,6 +128,7 @@ app.include_router(system.router)
 app.include_router(prioritization.router)
 app.include_router(remediation.router)
 app.include_router(ticket_status_options.router)
+app.include_router(sandbox.router)
 
 
 @app.get("/api/health")

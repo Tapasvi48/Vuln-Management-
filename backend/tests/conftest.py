@@ -77,3 +77,17 @@ def client(db: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _sandbox_background_threads(monkeypatch):
+    """Sandbox upload/prioritize fire background threads that would otherwise open their own
+    SessionLocal (pointed at a live DB) and hit the network in tests. No-op them so route tests
+    stay deterministic and hermetic. Unit tests that exercise enrich/prioritize directly call
+    the assess module functions (unaffected by these helpers)."""
+    try:
+        import app.api.routes.sandbox as _routes
+    except Exception:  # pragma: no cover - routes always importable when app is
+        return
+    monkeypatch.setattr(_routes, "_run_enrich", lambda batch_id: None)
+    monkeypatch.setattr(_routes, "_run_prioritize", lambda batch_id: None)

@@ -22,6 +22,7 @@ import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
 import MergeTypeOutlinedIcon from "@mui/icons-material/MergeTypeOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
+import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COLOR, RADIUS, SPACE } from "../../theme/stitch";
 import { SETTINGS_ROOT } from "./navConfig";
@@ -55,6 +56,7 @@ const RAIL: RailItem[] = [
   { label: "Unified", path: "/unified", Icon: MergeTypeOutlinedIcon },
   { label: "Template fields", path: "/template-fields", Icon: TableChartOutlinedIcon },
   { label: "Contact types", path: "/contact-types", Icon: LabelOutlinedIcon },
+  { label: "Sandbox", path: "/sandbox", Icon: ScienceOutlinedIcon },
 ];
 
 /** Longest matching path wins, so /lobs/:id highlights "Lines of business" and "/" only

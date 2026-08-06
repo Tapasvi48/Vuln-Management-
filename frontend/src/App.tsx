@@ -21,6 +21,8 @@ import { NodeCriticalityPage } from "./pages/NodeCriticalityPage";
 import { RankedResultsPage } from "./pages/RankedResultsPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { EmailTemplatesPage } from "./pages/EmailTemplatesPage";
+import { SandboxUploadPage } from "./pages/SandboxUploadPage";
+import { SandboxResultsPage } from "./pages/SandboxResultsPage";
 
 /**
  * Settings is the presentational console (scoring / AI & feeds). The data-model and
@@ -38,6 +40,8 @@ export function App() {
         <Route path="/assets" element={<AssetsPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/email-templates" element={<EmailTemplatesPage />} />
+        <Route path="/sandbox" element={<SandboxUploadPage />} />
+        <Route path="/sandbox/:batchId" element={<SandboxResultsPage />} />
         <Route path="/sop-rules" element={<SopRulesPage />} />
         <Route path="/unified" element={<UnifiedPage />} />
         <Route path="/template-fields" element={<TemplateSettingsPage />} />

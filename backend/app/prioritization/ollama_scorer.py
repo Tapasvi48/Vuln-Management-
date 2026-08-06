@@ -29,6 +29,16 @@ EXPLOITATION_ASSESSMENTS = [
     "unknown",
 ]
 
+# Numeric "how likely can this be exploited" (0-100). The model is asked for it directly; if it
+# omits the field we fall back to a value aligned with its categorical exploitation_assessment so
+# the score is always populated rather than silently null.
+_EXPLOITABILITY_FALLBACK = {
+    "known_exploited": 90.0,
+    "poc_or_exploit_likely": 70.0,
+    "no_known_exploit": 30.0,
+    "unknown": 50.0,
+}
+
 # A single llama3.1:8b scoring call measured ~96s on the on-prem host, so 120s left almost
 # no headroom - longer descriptions were timing out into the heuristic fallback.
 _TIMEOUT = httpx.Timeout(300.0, connect=10.0)
@@ -108,6 +118,10 @@ class AiResult:
     # Fine-grained 0-100 estimate, independent of the coarse 4-value bucket - used to rank
     # groups within the same bucket (see app/prioritization/pipeline.py ranking).
     risk_score: int = 50
+    # 0-100 likelihood the model believes this is exploitable in practice. The categorical
+    # exploitation_assessment above is its coarse form; the sandbox surfaces this number as the
+    # AI exploitability score.
+    exploitability_score: float | None = None
 
 
 def _build_prompt(
@@ -191,8 +205,17 @@ Your rationale must always explain your reasoning about real-world exploitabilit
 the rationale must explicitly say no public exploit is known AND justify, in your own words,
 why you still chose this bucket (or explain why it's appropriately low).
 
+Finally, give an exploitability_score from 0-100: your independent estimate, based on your own
+training knowledge, of how likely this specific finding is to be practically exploitable right
+now by an attacker (concrete path to remote code / data exposure / foothold), holding scanner
+severity constant. 90+ means you believe weaponized exploitation is available or trivial; 70s
+means a public exploit/PoC plausibly exists or the path is easy; 30s means exploitable only
+with unusual conditions or not known; near 0 means effectively unexploitable as found. If you
+have no basis, return 50. This is the model's exploitability opinion, used only when external
+feeds have nothing, and is deliberately scored below confirmed feed evidence downstream.
+
 Respond with ONLY a JSON object of exactly this shape, no prose:
-{{"priority_bucket": "critical|high|medium|low", "risk_score": 0, "exploitation_assessment": "known_exploited|poc_or_exploit_likely|no_known_exploit|unknown", "rationale": "one short paragraph, per the rules above"}}"""
+{{"priority_bucket": "critical|high|medium|low", "risk_score": 0, "exploitation_assessment": "known_exploited|poc_or_exploit_likely|no_known_exploit|unknown", "exploitability_score": 0, "rationale": "one short paragraph, per the rules above"}}"""
 
 
 def score_with_ollama(
@@ -276,8 +299,19 @@ def score_with_ollama(
         risk_score = max(0, min(100, int(parsed.get("risk_score", 50))))
     except (TypeError, ValueError):
         risk_score = 50
+    try:
+        exploitability_score = float(parsed.get("exploitability_score"))
+        exploitability_score = max(0.0, min(100.0, exploitability_score))
+    except (TypeError, ValueError):
+        exploitability_score = None
+    if exploitability_score is None:
+        exploitability_score = _EXPLOITABILITY_FALLBACK.get(assessment, 50.0)
     return AiResult(
-        bucket=bucket, rationale=rationale, exploitation_assessment=assessment, risk_score=risk_score
+        bucket=bucket,
+        rationale=rationale,
+        exploitation_assessment=assessment,
+        risk_score=risk_score,
+        exploitability_score=exploitability_score,
     )
 
 

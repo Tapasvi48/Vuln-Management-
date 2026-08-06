@@ -40,6 +40,7 @@ class Settings(BaseSettings):
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     )
     kev_cache_ttl_hours: float = 24.0
+    osv_api_base: str = "https://api.osv.dev/v1/vulns"
 
     # --- Exploit intelligence feeds ---------------------------------------
     # Bulk, keyless "a public exploit/PoC exists" sources.

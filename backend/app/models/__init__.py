@@ -19,6 +19,7 @@ from app.models.contact import Contact
 from app.models.contact_type import ContactType
 from app.models.email_template import EmailTemplate
 from app.models.remediation import RemediationTicket, TicketStatusOption, TicketStatusHistory, MailIngest
+from app.models.sandbox import SandboxBatch, SandboxVuln, RlsaCveCache
 
 __all__ = [
     "ScanImport",
@@ -46,4 +47,7 @@ __all__ = [
     "TicketStatusOption",
     "TicketStatusHistory",
     "MailIngest",
+    "SandboxBatch",
+    "SandboxVuln",
+    "RlsaCveCache",
 ]
