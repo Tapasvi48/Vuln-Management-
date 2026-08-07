@@ -14,7 +14,7 @@ class _AiResult:
 
 def _patch_common(monkeypatch, *, cves, is_kev=False, active=False):
     monkeypatch.setattr(az, "resolve_cves", lambda db, name: (cves, "osv" if cves else "unresolved"))
-    monkeypatch.setattr(az, "enrich_cves", lambda db, c: az.EnrichResult(
+    monkeypatch.setattr(az, "enrich_cves", lambda db, c, **k: az.EnrichResult(
         max_cvss_v3=9.8 if c else None, epss_score=0.9 if c else None, is_kev=is_kev,
         exploit_sources=(["exploitdb"] if c else []),
         exploit_links=({"exploitdb": ["u"]} if c else {}), active_exploitation=active))

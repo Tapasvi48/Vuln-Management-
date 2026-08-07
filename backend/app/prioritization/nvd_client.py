@@ -9,7 +9,9 @@ its own module rather than another entry in exploit_intel:
     a free key, ~50. We throttle to stay under the keyless limit and pass the key when set.
   * It is enrichment, not evidence. CWE does not say a vulnerability is being exploited, so it
     never touches the exploit-evidence tier. Its payoff is weakness clustering and a canonical
-    CVSS to cross-check the scanner's number against.
+    CVSS to cross-check the scanner's number against. The one exception is the "Exploit" tag on
+    NVD reference URLs: it only means "a PoC write-up is linked", so it feeds the weak nvd_poc
+    tier (0.3) rather than the confirmed public_poc tier.
 
 Everything is cached in cve_enrichment on a TTL and every call degrades gracefully: on a
 failure or a throttle we log and return whatever is cached, so ingestion never blocks on NVD.
@@ -60,8 +62,8 @@ def _fetch_one(client: httpx.Client, api_base: str, cve_id: str) -> dict | None:
     return vulns[0].get("cve") if vulns else None
 
 
-def _parse(cve: dict) -> tuple[float | None, str | None, list[str]]:
-    """(cvss_v3_score, cvss_v3_vector, cwe_ids) from an NVD 2.0 `cve` object."""
+def _parse(cve: dict) -> tuple[float | None, str | None, list[str], list[str]]:
+    """(cvss_v3_score, cvss_v3_vector, cwe_ids, exploit_references) from an NVD 2.0 `cve` object."""
     score = vector = None
     metrics = cve.get("metrics", {})
     # Prefer 3.1, fall back to 3.0. Both live under differently-named keys in NVD 2.0.
@@ -80,7 +82,16 @@ def _parse(cve: dict) -> tuple[float | None, str | None, list[str]]:
             # NVD uses sentinels like "NVD-CWE-noinfo"/"NVD-CWE-Other" for "no CWE assigned".
             if value.startswith("CWE-") and value not in cwe_ids:
                 cwe_ids.append(value)
-    return score, vector, cwe_ids
+
+    # References whose tags include "Exploit" point at a public PoC/exploit write-up. Kept as
+    # URLs so the evidence can be linked from the UI; they feed the weak nvd_poc tier only.
+    exploit_references: list[str] = []
+    for ref in cve.get("references", []) or []:
+        if "Exploit" in (ref.get("tags") or []):
+            url = ref.get("url", "")
+            if url and url not in exploit_references:
+                exploit_references.append(url)
+    return score, vector, cwe_ids, exploit_references
 
 
 def get_cve_enrichment(
@@ -89,6 +100,7 @@ def get_cve_enrichment(
     *,
     fetch_missing: bool = True,
     max_fetch: int | None = None,
+    force: bool = False,
 ) -> dict[str, CveEnrichment]:
     """Return {cve_id: CveEnrichment} for the given CVEs, using and refreshing cve_enrichment.
 
@@ -99,6 +111,8 @@ def get_cve_enrichment(
       * The pre-warm phase (before the worker pool starts) calls with fetch_missing=True and a
         max_fetch cap, so each run enriches a bounded batch of new CVEs at NVD's pace and the
         rest fill in over subsequent runs. A free NVD key makes this ~10x faster.
+      * The sandbox (force=True) always hits the live NVD feed for every CVE and writes
+        through - it is a live view, never a cached one.
 
     A fetch failure leaves any stale row in place rather than dropping the data. Rows for CVEs
     NVD has nothing on are still written (empty CWE) so they are not re-requested every run.
@@ -111,8 +125,11 @@ def get_cve_enrichment(
     cutoff = datetime.now(timezone.utc) - timedelta(hours=ttl)
     cached = {row.cve_id: row for row in db.query(CveEnrichment).filter(CveEnrichment.cve_id.in_(unique)).all()}
 
-    result = {cve: row for cve, row in cached.items() if row.fetched_at >= cutoff}
-    missing = [cve for cve in unique if cve not in result]
+    if force:
+        missing, result = list(unique), {}
+    else:
+        result = {cve: row for cve, row in cached.items() if row.fetched_at >= cutoff}
+        missing = [cve for cve in unique if cve not in result]
     if not missing or not fetch_missing:
         # Cache-only mode still returns any stale rows we have - stale CWE is fine, it does
         # not change. Only freshness of CVSS would lag, and NVD CVSS rarely moves.
@@ -138,11 +155,12 @@ def get_cve_enrichment(
                 if cve in cached:
                     result[cve] = cached[cve]  # keep the stale row rather than losing it
                 continue
-            score, vector, cwe_ids = _parse(raw) if raw else (None, None, [])
+            score, vector, cwe_ids, exploit_references = _parse(raw) if raw else (None, None, [], [])
             row = cached.get(cve) or CveEnrichment(cve_id=cve)
             row.cvss_v3_score = score
             row.cvss_v3_vector = vector
             row.cwe_ids = cwe_ids
+            row.exploit_references = exploit_references
             db.add(row)
             result[cve] = row
     db.commit()

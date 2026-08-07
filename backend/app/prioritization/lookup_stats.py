@@ -22,7 +22,10 @@ _BULK_SOURCES = (
     ("epss", lambda cve, _kev, epss, _i: cve in epss),
     ("exploitdb", lambda _cve, _kev, _epss, i: bool(i and "exploitdb" in i.exploit_sources)),
     ("metasploit", lambda _cve, _kev, _epss, i: bool(i and "metasploit" in i.exploit_sources)),
+    ("nuclei", lambda _cve, _kev, _epss, i: bool(i and "nuclei" in i.exploit_sources)),
+    ("github_poc", lambda _cve, _kev, _epss, i: bool(i and "github_poc" in i.exploit_sources)),
     ("vulncheck_kev", lambda _cve, _kev, _epss, i: bool(i and i.in_vulncheck_kev)),
+    ("nvd_poc", lambda _cve, _kev, _epss, i: bool(i and i.nvd_poc)),
 )
 
 

@@ -41,7 +41,11 @@ from app.models.finding import NormalizedFinding, RawFinding
 from app.models.host_asset import CRITICALITY_RANK, HostAsset
 from app.models.vulnerability_group import VulnerabilityGroup, VulnerabilityGroupInstance
 from app.prioritization.epss_client import get_epss_scores
-from app.prioritization.exploit_intel import get_exploit_intel
+from app.prioritization.exploit_intel import (
+    classify_sources,
+    get_exploit_intel,
+    has_weaponized_exploit,
+)
 from app.prioritization.kev_client import get_kev_cve_set
 from app.prioritization.nvd_client import get_cve_enrichment
 from app.prioritization.lookup_stats import record_intel_lookups
@@ -73,6 +77,9 @@ DEFAULT_NODE_CRITICALITY = 5
 TAG_EXPLOITED = "exploited_in_wild"  # CISA KEV
 TAG_VULNCHECK_KEV = "vulncheck_kev"
 TAG_EXPLOIT_AVAILABLE = "exploit_available"  # ExploitDB / Metasploit PoC exists
+# NVD links an "Exploit"-tagged reference for one of the group's CVEs - a public PoC write-up
+# is linked, which is weak evidence (the nvd_poc tier) and never floors a bucket.
+TAG_NVD_POC = "nvd_poc"
 TAG_ACTIVE_EXPLOITATION = "active_internet_exploitation"  # GreyNoise
 TAG_HIGH_EPSS = "high_epss_score"
 TAG_HIGH_CVSS = "high_cvss_score"
@@ -92,6 +99,15 @@ class Signals:
     exploit_available: bool = False
     exploit_sources: list[str] | None = None
     active_exploitation: bool = False
+    # NVD links an "Exploit"-tagged reference (weak evidence: a PoC write-up exists, but it is
+    # not confirmed like an ExploitDB/Metasploit/nuclei entry). Feeds the nvd_poc tier; it must
+    # not floor the bucket, so it deliberately stays out of has_feed_exploitation.
+    nvd_poc_available: bool = False
+    # How many distinct CVEs behind this finding carry exploitation evidence at all (KEV,
+    # exploit feeds, PoC references). 0 when none do, 1 in the common single-CVE case, >1 when
+    # the finding spans several independently-evidenced CVEs. Feeds the
+    # evidence_cluster_boost_max scoring option.
+    evidence_cve_count: int = 0
     epss_score: float | None = None
     cvss_v3: float | None = None
 
@@ -108,10 +124,19 @@ class Signals:
 
 def _bucket_floor(signals: Signals) -> str | None:
     """Only confirmed exploit evidence floors a bucket. CVSS/EPSS are informational only -
-    see the module docstring - so a high score alone never forces an escalation here."""
+    see the module docstring - so a high score alone never forces an escalation here.
+
+    A proof-of-concept alone (a Nuclei template or a GitHub PoC repo) does NOT floor: a PoC is
+    weaker evidence than a ready-to-run public exploit, and letting every PoC force "high" is
+    exactly what made unremarkable findings look exploited. Only in-the-wild exploitation, a KEV
+    listing, or a weaponized exploit (Metasploit/ExploitDB) raises the floor."""
     if signals.active_exploitation:
         return "critical"
-    if signals.is_kev or signals.in_vulncheck_kev or signals.exploit_available:
+    if (
+        signals.is_kev
+        or signals.in_vulncheck_kev
+        or has_weaponized_exploit(signals.exploit_sources)
+    ):
         return "high"
     return None
 
@@ -132,6 +157,8 @@ def _tags_for(signals: Signals) -> list[str]:
         tags.append(TAG_EXPLOIT_AVAILABLE)
     if signals.active_exploitation:
         tags.append(TAG_ACTIVE_EXPLOITATION)
+    if signals.nvd_poc_available:
+        tags.append(TAG_NVD_POC)
     if signals.epss_score is not None and signals.epss_score >= settings.epss_threshold:
         tags.append(TAG_HIGH_EPSS)
     if signals.cvss_v3 is not None and signals.cvss_v3 >= settings.cvss_threshold:
@@ -281,8 +308,18 @@ def _evidence_set(
             evidence.add("cisa_kev")
         if signals.in_vulncheck_kev:
             evidence.add("vulncheck_kev")
-        if signals.exploit_available:
+        # A weaponized exploit (Metasploit/ExploitDB) and a proof-of-concept (Nuclei/GitHub/
+        # trickest/Sploitus) are separate tiers - the former scores higher. classify_sources is
+        # the single place that decides which named source is which.
+        classified = classify_sources(signals.exploit_sources)
+        if classified["weaponized"]:
+            evidence.add("weaponized_exploit")
+        if classified["poc"]:
             evidence.add("public_poc")
+        # NVD's "Exploit" reference tag is weaker than a confirmed feed entry: it only links a
+        # write-up. It feeds the nvd_poc tier (0.3), below the confirmed public_poc tier (0.6).
+        if signals.nvd_poc_available:
+            evidence.add("nvd_poc")
     if ai_result is not None:
         if ai_result.exploitation_assessment == "known_exploited":
             evidence.add("llm_known_exploited")
@@ -291,13 +328,16 @@ def _evidence_set(
     return evidence
 
 
-def _breakdown_dict(scored: scoring.ScoreBreakdown) -> dict:
+def _breakdown_dict(
+    scored: scoring.ScoreBreakdown, *, evidence_cve_count: int = 0
+) -> dict:
     """JSONB-safe form of a ScoreBreakdown, as persisted on the group and shown in the UI."""
     return {
         "score": scored.score,
         "bucket": scored.bucket,
         "evidence_tier": scored.evidence_tier,
         "evidence_strength": round(scored.evidence_strength, 3),
+        "evidence_cve_count": evidence_cve_count,
         "contributions": [
             {
                 "key": c.key,
@@ -472,7 +512,17 @@ def score_dedup_key(
             vulncheck_kev=any(i.in_vulncheck_kev for i in intel.values()),
             exploit_available=any(i.exploit_available for i in intel.values()),
             active_exploitation=any(i.active_exploitation for i in intel.values()),
+            nvd_poc=any(i.nvd_poc for i in intel.values()),
         )
+
+    # CVEs in the KEV set come from the catalog, not the per-CVE intel rows, so the two are
+    # unioned to count how many distinct CVEs behind this finding carry any evidence. 0 means
+    # "nothing is evidenced"; 1 is the common single-CVE case; >1 (a cluster of independently
+    # evidenced CVEs) earns the evidence_cluster_boost bump on top of the strongest tier.
+    evidence_cve_count = len(
+        {cve for cve, i in intel.items() if i.has_evidence}
+        | {cve.upper() for cve in cve_list if cve.upper() in kev_set}
+    )
 
     # CWE from NVD, cache-only: never fetch in the scoring path (rate-limited, would stall the
     # worker pool). The pre-warm phase populates the cache. Union across the group's CVEs.
@@ -486,6 +536,8 @@ def score_dedup_key(
         exploit_available=any(i.exploit_available for i in intel.values()),
         exploit_sources=exploit_sources,
         active_exploitation=any(i.active_exploitation for i in intel.values()),
+        nvd_poc_available=any(i.nvd_poc for i in intel.values()),
+        evidence_cve_count=evidence_cve_count,
         epss_score=epss_score,
         cvss_v3=max_cvss_v3,
     )
@@ -506,7 +558,9 @@ def score_dedup_key(
 
     # Merge per-source exploit URLs across every CVE in this dedup_key, plus a universal
     # NVD reference link per CVE - available even when no scanner-specific link exists,
-    # and needs no extra network call since it's just a well-known URL pattern.
+    # and needs no extra network call since it's just a well-known URL pattern. When NVD
+    # actually links an "Exploit"-tagged reference, _layer_nvd_pocs already put those URLs
+    # under "nvd" and they win over the synthetic detail-page link.
     exploit_links: dict[str, list[str]] = {}
     for i in intel.values():
         for src, urls in i.exploit_links.items():
@@ -514,7 +568,7 @@ def score_dedup_key(
             for url in urls:
                 if url not in bucket_urls:
                     bucket_urls.append(url)
-    if cve_list:
+    if cve_list and "nvd" not in exploit_links:
         exploit_links["nvd"] = [f"https://nvd.nist.gov/vuln/detail/{cve}" for cve in cve_list]
 
     # Blast radius across every group sharing this dedup_key: the same vulnerability on the same
@@ -570,6 +624,17 @@ def score_dedup_key(
                     software_product=software_product,
                     normalized_severity=normalized_severity,
                     environment_context=ai_config.get("environment_context", ""),
+                    # Hand the model the feed-confirmed exploit facts so it grounds its
+                    # assessment on real evidence instead of guessing - but only when the
+                    # public_exploit tier is enabled (disabled means feeds don't inform scoring,
+                    # so the model stays a purely independent opinion). None => guess as before.
+                    exploit_available=signals.exploit_available if public_exploit_enabled else None,
+                    exploit_sources=exploit_sources if public_exploit_enabled else None,
+                    in_vulncheck_kev=signals.in_vulncheck_kev if public_exploit_enabled else None,
+                    active_exploitation=signals.active_exploitation if public_exploit_enabled else None,
+                    nvd_poc=signals.nvd_poc_available if public_exploit_enabled else None,
+                    cwe_ids=cwe_ids or None,
+                    epss_percentile=epss_percentile,
                     on_error=lambda msg: _record_ollama_error(db, msg),
                     on_trace=lambda d: _s.update(d),
                 )
@@ -607,7 +672,11 @@ def score_dedup_key(
                     node_criticality=node_criticality,
                     host_count=host_count,
                     ai_risk_score=ai_risk_score,
+                    ai_exploitability_score=(
+                        ai_result.exploitability_score if ai_result is not None else None
+                    ),
                     evidence=evidence,
+                    evidence_cve_count=signals.evidence_cve_count,
                 ),
                 weights=config["weights"],
                 no_evidence_weights=config["no_evidence_weights"],
@@ -618,7 +687,7 @@ def score_dedup_key(
             _s.update(score=round(scored.score, 1), bucket=scored.bucket,
                       evidence_tier=scored.evidence_tier)
         risk_score = scored.score
-        breakdown = _breakdown_dict(scored)
+        breakdown = _breakdown_dict(scored, evidence_cve_count=signals.evidence_cve_count)
         score_bucket = scored.bucket
         bucket = score_bucket
 

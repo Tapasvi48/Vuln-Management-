@@ -13,6 +13,21 @@ export interface SandboxBatch {
 }
 
 /** One assessed sandbox row (backend SandboxVulnOut). */
+/** One evidence source for a CVE: the feed/reference name and its links. */
+export interface EvidenceEntry {
+  source: string;
+  links: string[];
+}
+
+/** Per-CVE exploitation evidence, split into the three tiers (backend _build_cve_evidence). */
+export interface CveEvidence {
+  cvss_v3: number | null;
+  cwe_ids: string[];
+  in_the_wild: EvidenceEntry[];
+  weaponized: EvidenceEntry[];
+  poc: EvidenceEntry[];
+}
+
 export interface SandboxVuln {
   id: string;
   batch_id: string;
@@ -32,8 +47,18 @@ export interface SandboxVuln {
   is_kev: boolean;
   exploit_sources: string[];
   exploit_links: Record<string, string[]>;
+  // Per-CVE evidence: each CVE -> the feeds/references it was found in, split into three tiers.
+  cve_evidence: Record<string, CveEvidence>;
   in_vulncheck_kev: boolean;
   active_exploitation: boolean;
+  nvd_poc: boolean;
+  // Derived three-tier classification (backend classify_sources). exploited_in_wild = KEV /
+  // VulnCheck / GreyNoise; weaponized = Metasploit / ExploitDB; poc = Nuclei / GitHub / trickest
+  // / Sploitus / AttackerKB. A PoC is never counted as a public exploit.
+  exploited_in_wild: boolean;
+  weaponized_exploit_sources: string[];
+  poc_sources: string[];
+  evidence_cve_count: number;
   risk_score: number | null;
   score_breakdown: Record<string, unknown>;
   priority_bucket: string | null;

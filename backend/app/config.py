@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     nvd_api_base: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     nvd_api_key: str = ""
     nvd_cache_ttl_hours: float = 168.0
+    # CIRCL CVE lookup (cve.circl.lu): keyless, fast per-CVE JSON with a full reference list
+    # (advisories, GHSA, GitHub, go.dev issue trackers, ...). Supplements NVD references when
+    # surfacing PoC/advisory links for a CVE.
+    circl_api_base: str = "https://cve.circl.lu/api/cve"
+    circl_cache_ttl_hours: float = 168.0
     epss_cache_ttl_hours: float = 24.0
     kev_feed_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -56,6 +61,11 @@ class Settings(BaseSettings):
     nuclei_templates_url: str = (
         "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json"
     )
+    # PoC-in-GitHub (nomi-sec): per-CVE JSON listing public PoC repositories, fetched lazily
+    # for CVEs the bulk feeds missed. {year}/{cve} come from the CVE id itself.
+    github_poc_url: str = (
+        "https://raw.githubusercontent.com/nomi-sec/PoC-in-GitHub/master/{year}/{cve}.json"
+    )
     exploit_ref_cache_ttl_hours: float = 24.0
     # VulnCheck KEV (superset of CISA KEV) - requires an API token to enable.
     vulncheck_api_key: str = ""
@@ -64,6 +74,20 @@ class Settings(BaseSettings):
     greynoise_api_key: str = ""
     greynoise_api_base: str = "https://api.greynoise.io/v2/cve"
     greynoise_cache_ttl_hours: float = 12.0
+    github_poc_cache_ttl_hours: float = 168.0
+    # trickest/cve: keyless per-CVE markdown listing public PoC repositories. Same signal as
+    # PoC-in-GitHub, different index, so it catches repos nomi-sec misses. {year}/{cve} from the id.
+    trickest_cve_url: str = (
+        "https://raw.githubusercontent.com/trickest/cve/main/{year}/{cve}.md"
+    )
+    # Sploitus: aggregator of public exploits/PoCs. Keyless JSON search endpoint; best-effort
+    # (rate-limited), a failure never fails scoring.
+    sploitus_search_url: str = "https://sploitus.com/search"
+    # AttackerKB (Rapid7): assessment/exploitability data - requires an API key to enable, inert
+    # without one (like VulnCheck). Contributes weak PoC-level evidence.
+    attackerkb_api_key: str = ""
+    attackerkb_api_base: str = "https://api.attackerkb.com/v1/topics"
+    poc_ref_cache_ttl_hours: float = 168.0
 
     smtp_host: str = ""
     smtp_port: int = 587

@@ -102,6 +102,62 @@ class CveEnrichment(Base):
     # e.g. ["CWE-89", "CWE-20"] - the weakness classes NVD assigns. Empty when NVD lists none
     # (some CVEs carry only NVD-CWE-noinfo).
     cwe_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    # URLs of NVD references tagged "Exploit" - a public PoC/exploit write-up exists. Distinct
+    # from the exploit feeds: NVD only links it, so it feeds the weak nvd_poc evidence tier,
+    # never the strong public_poc tier or the bucket floor.
+    exploit_references: Mapped[list] = mapped_column(JSONB, default=list)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PocGithubCache(Base):
+    """Per-CVE PoC-in-GitHub (nomi-sec) check results, cached on a TTL.
+
+    One row per CVE ever looked up: whether any public PoC repository is listed for it and the
+    repo URLs. Negatives (found=False) are cached too so a CVE with no PoC repo is not
+    re-fetched every scoring run - the 404 is the common case.
+    """
+
+    __tablename__ = "poc_github_cache"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    found: Mapped[bool] = mapped_column(Boolean, default=False)
+    urls: Mapped[list] = mapped_column(JSONB, default=list)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PocRefCache(Base):
+    """Per-(CVE, source) PoC-reference cache shared by the trickest/cve, Sploitus and AttackerKB
+    layers - one table rather than one per source. Same TTL + negative-caching contract as
+    PocGithubCache; `source` is the named exploit_sources tag (trickest/sploitus/attackerkb)."""
+
+    __tablename__ = "poc_ref_cache"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    source: Mapped[str] = mapped_column(String(32), primary_key=True)
+    found: Mapped[bool] = mapped_column(Boolean, default=False)
+    urls: Mapped[list] = mapped_column(JSONB, default=list)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CirclCache(Base):
+    """Per-CVE reference-list cache from CIRCL's keyless CVE lookup (cve.circl.lu).
+
+    Holds the full advisory/reference URL list for a CVE (vendor advisories, GitHub repos,
+    GHSA, go.dev issue trackers, ...). Used to surface PoC/advisory links for CVEs the bulk
+    feeds never see. Negatives (no references at all) are cached too - CIRCL 404s on CVEs it
+    has no record for.
+    """
+
+    __tablename__ = "circl_cache"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    references: Mapped[list] = mapped_column(JSONB, default=list)
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

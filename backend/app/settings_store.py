@@ -20,20 +20,29 @@ _DEFAULTS = {
     # Exploitability / threat-intel feeds - see EXPLOIT_INTEL_KEYS below.
     "vulncheck_api_key": "vulncheck_api_key",
     "greynoise_api_key": "greynoise_api_key",
+    "attackerkb_api_key": "attackerkb_api_key",
     "exploitdb_csv_url": "exploitdb_csv_url",
     "metasploit_modules_url": "metasploit_modules_url",
     "nuclei_templates_url": "nuclei_templates_url",
+    "github_poc_url": "github_poc_url",
+    "trickest_cve_url": "trickest_cve_url",
+    "sploitus_search_url": "sploitus_search_url",
+    "attackerkb_api_base": "attackerkb_api_base",
     "vulncheck_kev_url": "vulncheck_kev_url",
     "greynoise_api_base": "greynoise_api_base",
     "kev_feed_url": "kev_feed_url",
     "epss_api_base": "epss_api_base",
     "nvd_api_base": "nvd_api_base",
+    "circl_api_base": "circl_api_base",
     "nvd_api_key": "nvd_api_key",
     "nvd_cache_ttl_hours": "nvd_cache_ttl_hours",
+    "circl_cache_ttl_hours": "circl_cache_ttl_hours",
     "epss_cache_ttl_hours": "epss_cache_ttl_hours",
     "kev_cache_ttl_hours": "kev_cache_ttl_hours",
     "exploit_ref_cache_ttl_hours": "exploit_ref_cache_ttl_hours",
     "greynoise_cache_ttl_hours": "greynoise_cache_ttl_hours",
+    "github_poc_cache_ttl_hours": "github_poc_cache_ttl_hours",
+    "poc_ref_cache_ttl_hours": "poc_ref_cache_ttl_hours",
 }
 
 DEDUP_FIELDS_KEY = "dedup_fields"
@@ -252,20 +261,33 @@ EXPLOIT_INTEL_URL_KEYS = (
     "exploitdb_csv_url",
     "metasploit_modules_url",
     "nuclei_templates_url",
+    "github_poc_url",
+    "trickest_cve_url",
+    "sploitus_search_url",
+    "attackerkb_api_base",
     "vulncheck_kev_url",
     "greynoise_api_base",
     "kev_feed_url",
     "epss_api_base",
     "nvd_api_base",
+    "circl_api_base",
 )
 EXPLOIT_INTEL_TTL_KEYS = (
     "epss_cache_ttl_hours",
     "kev_cache_ttl_hours",
     "exploit_ref_cache_ttl_hours",
     "greynoise_cache_ttl_hours",
+    "github_poc_cache_ttl_hours",
+    "poc_ref_cache_ttl_hours",
     "nvd_cache_ttl_hours",
+    "circl_cache_ttl_hours",
 )
-EXPLOIT_INTEL_SECRET_KEYS = ("vulncheck_api_key", "greynoise_api_key", "nvd_api_key")
+EXPLOIT_INTEL_SECRET_KEYS = (
+    "vulncheck_api_key",
+    "greynoise_api_key",
+    "attackerkb_api_key",
+    "nvd_api_key",
+)
 
 
 def get_secret(db: Session, key: str) -> str:

@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -30,7 +31,9 @@ from app.api.routes import (
     vulnerability_groups,
 )
 from app.db.session import SessionLocal
+from app.models.sandbox import SandboxBatch
 from app.remediation.scheduler import start_scheduler, stop_scheduler
+from app.sandbox import assess as sandbox_assess
 from app.settings_store import (
     PRIORITIZATION_TEST_RESULT_KEY,
     REPRIORITIZE_PROGRESS_KEY,
@@ -87,9 +90,59 @@ def _fail_interrupted_jobs() -> None:
         db.close()
 
 
+_INTERRUPTED_SANDBOX_STATUSES = ("enriching", "prioritizing", "running")
+
+
+def _find_interrupted_sandbox_batches(db) -> list[SandboxBatch]:
+    """Batches whose phase thread died with the worker (uvicorn --reload kills background
+    threads on file save), stranding them at a running status with no worker to finish them."""
+    return (
+        db.query(SandboxBatch)
+        .filter(SandboxBatch.status.in_(_INTERRUPTED_SANDBOX_STATUSES))
+        .all()
+    )
+
+
+def _resume_interrupted_sandbox_batches() -> None:
+    """Restart the phase for any orphaned sandbox batch found at startup so it finishes
+    instead of hanging in the UI. The phases are idempotent (enrich re-resolves/re-fetches,
+    prioritize re-scores), so a resumed run just overwrites the partially-persisted rows."""
+    db = SessionLocal()
+    try:
+        stuck = _find_interrupted_sandbox_batches(db)
+    except Exception:
+        logger.exception("Sandbox orphan scan failed")
+        return
+    finally:
+        db.close()
+    phase_for = {
+        "enriching": sandbox_assess.enrich_batch,
+        "prioritizing": sandbox_assess.prioritize_batch,
+        "running": sandbox_assess.assess_batch,
+    }
+    for batch in stuck:
+        logger.warning(
+            "Resuming sandbox batch %s interrupted at status=%s", batch.id, batch.status
+        )
+        threading.Thread(
+            target=_run_sandbox_phase, args=(batch.id, phase_for[batch.status]), daemon=True
+        ).start()
+
+
+def _run_sandbox_phase(batch_id, phase) -> None:
+    session = SessionLocal()
+    try:
+        phase(session, batch_id)
+    except Exception:  # noqa: BLE001 - background thread, must not raise
+        logger.exception("Resumed sandbox phase failed for batch %r", batch_id)
+    finally:
+        session.close()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
+    _resume_interrupted_sandbox_batches()
     start_scheduler()
     try:
         yield

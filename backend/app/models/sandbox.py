@@ -47,10 +47,22 @@ class SandboxVuln(Base):
     is_kev: Mapped[bool] = mapped_column(Boolean, default=False)
     exploit_sources: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     exploit_links: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Per-CVE evidence so the UI can say "this CVE was found in feeds X, Y (with links)" instead
+    # of one union across a multi-CVE finding. Shape per CVE: {cvss_v3, cwe_ids, in_the_wild,
+    # weaponized, poc} where each tier is a list of {source, links}. Built in app/sandbox/enrich.py.
+    cve_evidence: Mapped[dict] = mapped_column(JSONB, default=dict)
     # Cached so prioritization can be run as a second phase without re-hitting feeds. These are
     # fed into the same Signals/floor logic the main pipeline uses.
     in_vulncheck_kev: Mapped[bool] = mapped_column(Boolean, default=False)
     active_exploitation: Mapped[bool] = mapped_column(Boolean, default=False)
+    # NVD lists an "Exploit"-tagged reference for a resolved CVE (weak evidence, no bucket
+    # floor - see app/prioritization/pipeline.py::_evidence_set).
+    nvd_poc: Mapped[bool] = mapped_column(Boolean, default=False)
+    # How many distinct CVEs behind this finding carry any exploitation evidence at all
+    # (KEV/exploit feeds/PoC references). 0 when no resolved CVE has evidence, 1 in the common
+    # single-CVE case, >1 when the finding spans several independently-evidenced CVEs. Used to
+    # apply the evidence_cluster_boost scoring option.
+    evidence_cve_count: Mapped[int] = mapped_column(Integer, default=0)
     risk_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     score_breakdown: Mapped[dict] = mapped_column(JSONB, default=dict)
     priority_bucket: Mapped[str | None] = mapped_column(String(16), nullable=True)

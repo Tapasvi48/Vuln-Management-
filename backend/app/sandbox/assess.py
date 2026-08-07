@@ -36,7 +36,7 @@ from app.prioritization.pipeline import (
     _raise_to_floor,
 )
 from app.sandbox.ai_cve import extract_cves_via_ai
-from app.sandbox.enrich import EnrichResult, enrich_cves
+from app.sandbox.enrich import EnrichResult, LiveFeedCache, enrich_cves
 from app.sandbox.rocky_resolver import resolve_cves
 from app.settings_store import get_ai_config, get_criticality_rules, get_scoring_config
 
@@ -78,17 +78,21 @@ def _copy_enrichment(vuln: SandboxVuln, enr: EnrichResult) -> None:
     # without re-hitting the feeds (the two phases are decoupled on the UI timeline).
     vuln.in_vulncheck_kev = enr.in_vulncheck_kev
     vuln.active_exploitation = enr.active_exploitation
+    vuln.nvd_poc = enr.nvd_poc
+    vuln.evidence_cve_count = enr.evidence_cve_count
+    vuln.cve_evidence = enr.cve_evidence
 
 
-def enrich_row(db: Session, vuln: SandboxVuln) -> None:
+def enrich_row(db: Session, vuln: SandboxVuln, *, live: LiveFeedCache | None = None) -> None:
     """Phase one: resolve CVEs and fetch feed signals (CVSS/EPSS/KEV/exploit intel) onto the
     row. No AI and no scoring - this is the "fetch CVE + exploit score from feeds" step that
     runs automatically on upload so the user can inspect signals before prioritizing. Does not
-    commit; callers own the transaction."""
+    commit; callers own the transaction. A shared LiveFeedCache makes a whole batch's live
+    feed lookups happen once instead of once per row."""
     cves, source = resolve_cves(db, vuln.vulnerability_name)
     vuln.cve_list = cves
     vuln.resolution_source = source
-    _copy_enrichment(vuln, enrich_cves(db, cves))
+    _copy_enrichment(vuln, enrich_cves(db, cves, live=live))
 
 
 def _signals_from_vuln(vuln: SandboxVuln) -> Signals:
@@ -98,12 +102,14 @@ def _signals_from_vuln(vuln: SandboxVuln) -> Signals:
         exploit_available=bool(vuln.exploit_sources),
         exploit_sources=vuln.exploit_sources,
         active_exploitation=vuln.active_exploitation or False,
+        nvd_poc_available=vuln.nvd_poc or False,
+        evidence_cve_count=vuln.evidence_cve_count or 0,
         epss_score=vuln.epss_score,
         cvss_v3=vuln.max_cvss_v3,
     )
 
 
-def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
+def prioritize_row(db: Session, vuln: SandboxVuln, *, live: LiveFeedCache | None = None) -> None:
     """Phase two: consult Ollama and run the weighted scorer against the signals persisted by
     enrich_row. Sets the bucket, risk_score, AI opinion fields (including the numeric
     ai_exploitability_score) and the ai_only flag. Does not commit - callers own the
@@ -118,7 +124,7 @@ def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
     if not vuln.cve_list:
         ai_cves = extract_cves_via_ai(vuln.vulnerability_name, ai_config)
         if ai_cves:
-            enr = enrich_cves(db, ai_cves)
+            enr = enrich_cves(db, ai_cves, live=live)
             if enr.max_cvss_v3 is not None:
                 vuln.cve_list = ai_cves
                 vuln.resolution_source = "ai"
@@ -140,6 +146,15 @@ def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
         software_product=None,
         normalized_severity=_normalize_severity(vuln.reporter_severity),
         environment_context=ai_config.get("environment_context", ""),
+        # Ground the model on the feed facts the enrich phase already resolved onto this row,
+        # instead of asking it to guess whether an exploit exists. Only meaningful once the CVE
+        # resolved (cve_list non-empty); an unresolved row has no feed evidence to hand over.
+        exploit_available=bool(vuln.exploit_sources) if vuln.cve_list else None,
+        exploit_sources=vuln.exploit_sources if vuln.cve_list else None,
+        in_vulncheck_kev=vuln.in_vulncheck_kev if vuln.cve_list else None,
+        active_exploitation=vuln.active_exploitation if vuln.cve_list else None,
+        nvd_poc=vuln.nvd_poc if vuln.cve_list else None,
+        cwe_ids=vuln.cwe_ids if vuln.cve_list else None,
         on_error=lambda msg: setattr(vuln, "assess_error", msg),
     )
 
@@ -155,7 +170,9 @@ def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
             node_criticality=node_crit,
             host_count=1,
             ai_risk_score=(ai_result.risk_score if ai_result else None),
+            ai_exploitability_score=(ai_result.exploitability_score if ai_result else None),
             evidence=evidence,
+            evidence_cve_count=vuln.evidence_cve_count or 0,
         ),
         weights=config["weights"],
         no_evidence_weights=config["no_evidence_weights"],
@@ -164,7 +181,7 @@ def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
         options=config["options"],
     )
     vuln.risk_score = scored.score
-    vuln.score_breakdown = _breakdown_dict(scored)
+    vuln.score_breakdown = _breakdown_dict(scored, evidence_cve_count=vuln.evidence_cve_count or 0)
 
     base_bucket = ai_result.bucket if ai_result else scored.bucket
     vuln.priority_bucket = _raise_to_floor(base_bucket, _bucket_floor(signals))
@@ -177,10 +194,11 @@ def prioritize_row(db: Session, vuln: SandboxVuln) -> None:
 
 
 
-def assess_row(db: Session, vuln: SandboxVuln) -> None:
-    """Enrich then prioritize one row in a single pass. Does not commit."""
-    enrich_row(db, vuln)
-    prioritize_row(db, vuln)
+def assess_row(db: Session, vuln: SandboxVuln, *, live: LiveFeedCache | None = None) -> None:
+    """Enrich then prioritize one row in a single pass. Does not commit. A shared
+    LiveFeedCache makes a whole batch's live feed lookups happen once."""
+    enrich_row(db, vuln, live=live)
+    prioritize_row(db, vuln, live=live)
 
 
 def _iter_rows(db: Session, batch_id):
@@ -201,17 +219,27 @@ def _finalize_failure(db: Session, batch_id: object, exc: BaseException, phase: 
 def enrich_batch(db: Session, batch_id) -> None:
     """Phase one over a whole batch: resolve + fetch feeds for every row, committing after each
     row so a crash leaves completed rows persisted and the in-flight status reflects reality.
-    Leaves the batch in "ready" so the user can kick off prioritization."""
+    Leaves the batch in "ready" so the user can kick off prioritization.
+
+    One LiveFeedCache spans the batch: the bulk exploit feeds refresh once and every live
+    per-CVE feed (NVD, EPSS, PoC-in-GitHub, GreyNoise) is queried once per unique CVE, so a
+    large upload does not re-download / re-query anything per row. Idempotent: a batch
+    interrupted by a worker restart (uvicorn --reload) can be re-run from scratch - done_count
+    starts over so a resumed run never over-counts."""
     batch = db.get(SandboxBatch, batch_id)
     if batch is None:
         return
     batch.status = "enriching"
     batch.error_message = None
+    batch.done_count = 0
     db.commit()
+    live = LiveFeedCache()
     try:
         for vuln in _iter_rows(db, batch_id):
+            if db.get(SandboxBatch, batch_id) is None:
+                return  # deleted mid-run; stop feeding orphaned work
             try:
-                enrich_row(db, vuln)
+                enrich_row(db, vuln, live=live)
             except Exception as exc:  # noqa: BLE001 - one bad row must not abort the batch
                 logger.exception("Enrichment failed for sandbox vuln %r", vuln.id)
                 vuln.assess_error = str(exc)
@@ -232,10 +260,13 @@ def prioritize_batch(db: Session, batch_id) -> None:
     batch.error_message = None
     batch.done_count = 0
     db.commit()
+    live = LiveFeedCache()
     try:
         for vuln in _iter_rows(db, batch_id):
+            if db.get(SandboxBatch, batch_id) is None:
+                return  # deleted mid-run
             try:
-                prioritize_row(db, vuln)
+                prioritize_row(db, vuln, live=live)
             except Exception as exc:  # noqa: BLE001 - one bad row must not abort the batch
                 logger.exception("Prioritization failed for sandbox vuln %r", vuln.id)
                 vuln.assess_error = str(exc)
@@ -259,10 +290,13 @@ def assess_batch(db: Session, batch_id) -> None:
     batch.error_message = None
     batch.done_count = 0
     db.commit()
+    live = LiveFeedCache()
     try:
         for vuln in _iter_rows(db, batch_id):
+            if db.get(SandboxBatch, batch_id) is None:
+                return  # deleted mid-run
             try:
-                assess_row(db, vuln)
+                assess_row(db, vuln, live=live)
             except Exception as exc:  # noqa: BLE001 - one bad row must not abort the batch
                 logger.exception("Assessment failed for sandbox vuln %r", vuln.id)
                 vuln.assess_error = str(exc)

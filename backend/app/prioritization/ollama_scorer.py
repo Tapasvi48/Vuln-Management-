@@ -124,6 +124,64 @@ class AiResult:
     exploitability_score: float | None = None
 
 
+def _exploit_intel_block(
+    *,
+    exploit_available: bool | None,
+    exploit_sources: list[str] | None,
+    is_kev: bool,
+    in_vulncheck_kev: bool | None,
+    active_exploitation: bool | None,
+    nvd_poc: bool | None,
+    cwe_ids: list[str] | None,
+    epss_percentile: float | None,
+) -> str:
+    """A block of feed-confirmed exploit facts to hand the model, or "" when the caller did not
+    look any up (exploit_available is None). When present, these are authoritative lookups from
+    the platform's threat-intel feeds - the model is told to trust them over its own recollection.
+
+    The three tiers are kept distinct so the model never treats a proof-of-concept as a
+    weaponized public exploit or as evidence of in-the-wild exploitation:
+      * exploited in the wild  - CISA KEV, VulnCheck KEV, GreyNoise (strongest)
+      * weaponized exploit     - Metasploit / ExploitDB (ready to run)
+      * proof-of-concept       - Nuclei, GitHub, trickest, Sploitus, AttackerKB (weakest)
+    classify_sources is the single source of truth for which named source is which."""
+    if exploit_available is None:
+        return ""
+
+    # Imported lazily so this pure LLM client carries no import-time dependency on the feed code.
+    from app.prioritization.exploit_intel import classify_sources
+
+    classified = classify_sources(exploit_sources)
+    weaponized, poc = classified["weaponized"], classified["poc"]
+
+    in_the_wild = bool(is_kev or in_vulncheck_kev or active_exploitation)
+    wild_srcs = ", ".join(
+        s for s, on in (("CISA KEV", is_kev), ("VulnCheck KEV", in_vulncheck_kev),
+                        ("GreyNoise active exploitation", active_exploitation)) if on
+    )
+
+    def line(label: str, on: bool, srcs: str = "") -> str:
+        return f"- {label}: " + ("yes" + (f" ({srcs})" if srcs else "") if on else "no")
+
+    lines = [
+        "",
+        "Confirmed exploit intelligence (already looked up for you from the platform's live "
+        "threat-intel feeds - CISA KEV, VulnCheck KEV, GreyNoise, ExploitDB, Metasploit, Nuclei, "
+        "PoC-in-GitHub, trickest, Sploitus, AttackerKB, NVD/CIRCL references. Treat these as "
+        "ground truth, more reliable than your own recollection. A proof-of-concept is NOT the "
+        "same as a weaponized public exploit, which is NOT the same as exploitation in the wild):",
+        line("Exploited in the wild", in_the_wild, wild_srcs),
+        line("Weaponized public exploit available (Metasploit/ExploitDB)", bool(weaponized), ", ".join(weaponized)),
+        line("Proof-of-concept available", bool(poc), ", ".join(poc)),
+        line("Weak exploit/PoC reference on record (NVD/CIRCL)", bool(nvd_poc)),
+    ]
+    if cwe_ids:
+        lines.append(f"- Weakness type(s) (CWE): {', '.join(cwe_ids)}")
+    if epss_percentile is not None:
+        lines.append(f"- EPSS percentile (rank vs all CVEs): {epss_percentile:.2f}")
+    return "\n".join(lines)
+
+
 def _build_prompt(
     *,
     vulnerability_name: str,
@@ -137,7 +195,24 @@ def _build_prompt(
     software_product: str | None,
     normalized_severity: str,
     environment_context: str = "",
+    exploit_available: bool | None = None,
+    exploit_sources: list[str] | None = None,
+    in_vulncheck_kev: bool | None = None,
+    active_exploitation: bool | None = None,
+    nvd_poc: bool | None = None,
+    cwe_ids: list[str] | None = None,
+    epss_percentile: float | None = None,
 ) -> str:
+    intel_block = _exploit_intel_block(
+        exploit_available=exploit_available,
+        exploit_sources=exploit_sources,
+        is_kev=is_kev,
+        in_vulncheck_kev=in_vulncheck_kev,
+        active_exploitation=active_exploitation,
+        nvd_poc=nvd_poc,
+        cwe_ids=cwe_ids,
+        epss_percentile=epss_percentile,
+    )
     environment_note = ""
     if environment_context and environment_context.strip():
         environment_note = f"""
@@ -163,10 +238,11 @@ EPSS score (context only, see below): {epss_score if epss_score is not None else
 In CISA Known Exploited Vulnerabilities catalog: {"yes" if is_kev else "no"}
 Scanner description: {(description or "").strip()[:2000]}
 Scanner solution text: {(solution or "").strip()[:1000]}
+{intel_block}
 {environment_note}
 
-You do not have live internet access - reason from this data and your training knowledge of
-this vulnerability/CVE. If this is in the KEV catalog the bucket must be at least "high".
+Reason from the data above and your training knowledge of this vulnerability/CVE. If this is in
+the KEV catalog the bucket must be at least "high".
 
 Use the scanner severity ({normalized_severity}) as your starting point. Only move away from
 it for a specific, articulable reason tied to this exact finding - not a generic "an attacker
@@ -187,12 +263,23 @@ kind of software/flaw, not as general license to escalate.
 CVSS and EPSS are context, not the decision - do not set the bucket just because CVSS or EPSS
 is high, and do not lower it just because they're low or missing.
 
-Also judge, from your training knowledge alone, whether this vulnerability is exploited in the
-wild or has a public exploit/PoC - this is a best-effort opinion used only when external feeds
-have no data. Use exploitation_assessment:
-  "known_exploited"       - you believe it is actively exploited in the wild
-  "poc_or_exploit_likely" - a public exploit/PoC very likely exists
-  "no_known_exploit"      - you are not aware of any exploit
+Report whether this vulnerability is exploited in the wild or has a public exploit/PoC. When a
+"Confirmed exploit intelligence" block is present above, it is an authoritative feed lookup -
+base your answer on it, do not contradict it or fall back to a guess. Only reason from your own
+training knowledge for a fact the feeds could not determine (shown as "unknown" or when no block
+is present).
+
+Hard rule when the block is present: do NOT claim a public exploit or in-the-wild exploitation
+exists unless the block says so. If it reports "Weaponized public exploit available: no", your
+rationale must not assert that public exploits exist - at most a proof-of-concept, and only if
+the block lists one. Judge the ACTUAL CVE(s) named above; never infer exploitation from the
+finding's title or product name (an advisory named after one product often bundles unrelated
+CVEs). Use exploitation_assessment:
+  "known_exploited"       - actively exploited in the wild (feeds say active exploitation, or,
+                            absent a block, you believe so)
+  "poc_or_exploit_likely" - a public exploit/PoC exists (feeds confirm one, or you believe one
+                            very likely exists)
+  "no_known_exploit"      - the feeds found none and you are aware of none
   "unknown"               - not enough basis to say
 
 Also give a risk_score from 0-100: a finer-grained severity estimate than the 4-value bucket,
@@ -211,8 +298,11 @@ now by an attacker (concrete path to remote code / data exposure / foothold), ho
 severity constant. 90+ means you believe weaponized exploitation is available or trivial; 70s
 means a public exploit/PoC plausibly exists or the path is easy; 30s means exploitable only
 with unusual conditions or not known; near 0 means effectively unexploitable as found. If you
-have no basis, return 50. This is the model's exploitability opinion, used only when external
-feeds have nothing, and is deliberately scored below confirmed feed evidence downstream.
+have no basis, return 50. When the "Confirmed exploit intelligence" block above reports active
+exploitation or an available public exploit/PoC, the score must reflect that (90+ for confirmed
+active exploitation, 70+ for a confirmed public exploit/PoC) - do not argue a confirmed finding
+down. This score is used only when external feeds have nothing, and is deliberately scored below
+confirmed feed evidence downstream.
 
 Respond with ONLY a JSON object of exactly this shape, no prose:
 {{"priority_bucket": "critical|high|medium|low", "risk_score": 0, "exploitation_assessment": "known_exploited|poc_or_exploit_likely|no_known_exploit|unknown", "exploitability_score": 0, "rationale": "one short paragraph, per the rules above"}}"""
@@ -233,10 +323,23 @@ def score_with_ollama(
     software_product: str | None,
     normalized_severity: str = "info",
     environment_context: str = "",
+    exploit_available: bool | None = None,
+    exploit_sources: list[str] | None = None,
+    in_vulncheck_kev: bool | None = None,
+    active_exploitation: bool | None = None,
+    nvd_poc: bool | None = None,
+    cwe_ids: list[str] | None = None,
+    epss_percentile: float | None = None,
     on_error: Callable[[str], None] | None = None,
     on_trace: Callable[[dict], None] | None = None,
 ) -> AiResult | None:
     """Returns an AiResult, or None if Ollama is unreachable/unparsable.
+
+    The exploit_* / nvd_poc / cwe_ids / epss_percentile args, when provided, are the feed-
+    confirmed facts the caller already looked up; they are rendered into the prompt as
+    authoritative "Confirmed exploit intelligence" so the model grounds its exploitation
+    assessment on real evidence instead of guessing. Omit them (the default) to keep the
+    original guess-from-training-knowledge behaviour.
 
     on_error, when given, is called with a short human-readable failure message before
     returning None - used by the caller to surface "Ollama is down" to the UI instead of it
@@ -263,6 +366,13 @@ def score_with_ollama(
         software_product=software_product,
         normalized_severity=normalized_severity,
         environment_context=environment_context,
+        exploit_available=exploit_available,
+        exploit_sources=exploit_sources,
+        in_vulncheck_kev=in_vulncheck_kev,
+        active_exploitation=active_exploitation,
+        nvd_poc=nvd_poc,
+        cwe_ids=cwe_ids,
+        epss_percentile=epss_percentile,
     )
 
     capture: dict = {}

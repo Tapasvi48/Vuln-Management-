@@ -55,7 +55,7 @@ def test_ai_fallback_accepts_nvd_validated_cve(db, monkeypatch):
     monkeypatch.setattr(az, "extract_cves_via_ai", lambda name, cfg: ["CVE-2025-4802"])
     # enrich yields a CVSS for the AI-suggested CVE -> NVD confirms it -> accepted.
     monkeypatch.setattr(az, "enrich_cves",
-                        lambda db, c: az.EnrichResult(max_cvss_v3=7.8) if c else az.EnrichResult())
+                        lambda db, c, **k: az.EnrichResult(max_cvss_v3=7.8) if c else az.EnrichResult())
     monkeypatch.setattr(az, "score_with_ollama", lambda **k: _AiResult())
     v = _row(db)
     az.assess_row(db, v)
@@ -69,7 +69,7 @@ def test_ai_fallback_drops_hallucinated_cve(db, monkeypatch):
     monkeypatch.setattr(az, "resolve_cves", lambda db, name: ([], "unresolved"))
     monkeypatch.setattr(az, "extract_cves_via_ai", lambda name, cfg: ["CVE-9999-99999"])
     # enrich yields no CVSS -> NVD doesn't confirm -> dropped, stays unresolved/AI-only.
-    monkeypatch.setattr(az, "enrich_cves", lambda db, c: az.EnrichResult())
+    monkeypatch.setattr(az, "enrich_cves", lambda db, c, **k: az.EnrichResult())
     monkeypatch.setattr(az, "score_with_ollama", lambda **k: _AiResult())
     v = _row(db)
     az.assess_row(db, v)

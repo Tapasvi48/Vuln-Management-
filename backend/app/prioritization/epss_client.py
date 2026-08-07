@@ -32,8 +32,13 @@ def _fetch_epss_batch(api_base: str, cve_ids: list[str]) -> dict[str, tuple[floa
     return result
 
 
-def get_epss_scores(db: Session, cve_ids: list[str]) -> dict[str, tuple[float, float]]:
-    """Returns {cve_id: (score, percentile)} for the given CVEs, using/refreshing epss_cache."""
+def get_epss_scores(
+    db: Session, cve_ids: list[str], *, force: bool = False
+) -> dict[str, tuple[float, float]]:
+    """Returns {cve_id: (score, percentile)} for the given CVEs, using/refreshing epss_cache.
+
+    force=True (the sandbox's live mode) re-fetches every CVE from the live feed and writes
+    through to the cache, instead of serving whatever is already cached."""
     unique = sorted({c.strip().upper() for c in cve_ids if c and c.strip()})
     if not unique:
         return {}
@@ -42,7 +47,10 @@ def get_epss_scores(db: Session, cve_ids: list[str]) -> dict[str, tuple[float, f
         hours=get_float_setting(db, "epss_cache_ttl_hours")
     )
     cached = db.query(EpssCache).filter(EpssCache.cve_id.in_(unique)).all()
-    result = {row.cve_id: (row.score, row.percentile) for row in cached if row.fetched_at >= cutoff}
+    if force:
+        result: dict[str, tuple[float, float]] = {}
+    else:
+        result = {row.cve_id: (row.score, row.percentile) for row in cached if row.fetched_at >= cutoff}
 
     api_base = str(get_setting(db, "epss_api_base"))
     missing = [c for c in unique if c not in result]

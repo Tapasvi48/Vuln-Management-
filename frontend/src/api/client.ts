@@ -1521,14 +1521,20 @@ export interface ExploitIntelSettings {
   greynoise_key: ApiKeyStatus;
   exploitdb_csv_url: string;
   metasploit_modules_url: string;
+  nuclei_templates_url: string;
+  github_poc_url: string;
   vulncheck_kev_url: string;
   greynoise_api_base: string;
   kev_feed_url: string;
   epss_api_base: string;
+  nvd_api_base: string;
+  circl_api_base: string;
   epss_cache_ttl_hours: number;
   kev_cache_ttl_hours: number;
   exploit_ref_cache_ttl_hours: number;
   greynoise_cache_ttl_hours: number;
+  github_poc_cache_ttl_hours: number;
+  circl_cache_ttl_hours: number;
 }
 
 export interface ExploitIntelSettingsUpdate {
@@ -1538,14 +1544,20 @@ export interface ExploitIntelSettingsUpdate {
   clear_greynoise_api_key?: boolean;
   exploitdb_csv_url?: string;
   metasploit_modules_url?: string;
+  nuclei_templates_url?: string;
+  github_poc_url?: string;
   vulncheck_kev_url?: string;
   greynoise_api_base?: string;
   kev_feed_url?: string;
   epss_api_base?: string;
+  nvd_api_base?: string;
+  circl_api_base?: string;
   epss_cache_ttl_hours?: number;
   kev_cache_ttl_hours?: number;
   exploit_ref_cache_ttl_hours?: number;
   greynoise_cache_ttl_hours?: number;
+  github_poc_cache_ttl_hours?: number;
+  circl_cache_ttl_hours?: number;
 }
 
 export type IntelSourceId =
@@ -1553,6 +1565,11 @@ export type IntelSourceId =
   | "vulncheck_kev"
   | "exploitdb"
   | "metasploit"
+  | "nuclei"
+  | "github_poc"
+  | "nvd_poc"
+  | "nvd"
+  | "circl"
   | "greynoise"
   | "epss";
 

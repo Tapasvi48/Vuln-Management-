@@ -27,6 +27,7 @@ services:
       AI_MODEL: ${AI_MODEL:-llama3.1}
       VULNCHECK_API_KEY: ${VULNCHECK_API_KEY:-}
       GREYNOISE_API_KEY: ${GREYNOISE_API_KEY:-}
+      NVD_API_KEY: ${NVD_API_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

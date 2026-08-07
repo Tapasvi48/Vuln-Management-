@@ -45,7 +45,7 @@ def test_upload_long_strings_truncated_not_500(client):
 
 def test_results_sorted(client, db, monkeypatch):
     monkeypatch.setattr(az, "resolve_cves", lambda db, name: (["CVE-2024-1"], "cve_in_name"))
-    monkeypatch.setattr(az, "enrich_cves", lambda db, c: az.EnrichResult())
+    monkeypatch.setattr(az, "enrich_cves", lambda db, c, **k: az.EnrichResult())
 
     class _Ai:
         rationale = "r"; exploitation_assessment = "unknown"; risk_score = 10

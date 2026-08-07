@@ -73,8 +73,9 @@ SIGNAL_HELP = {
         "CVSS is a poor predictor of whether a vulnerability is actually attacked."
     ),
     "ai_judgment": (
-        "The 0-100 risk score returned by the model from its own knowledge of the "
-        "vulnerability class. Advisory - it nudges ordering rather than deciding it."
+        "The model's 0-100 opinion, blending its overall risk score and its exploitability "
+        "estimate, from its own knowledge of the vulnerability class. Advisory - it nudges "
+        "ordering rather than deciding it."
     ),
     "host_count": (
         "How many hosts carry the finding, log-scaled and capped. Keep this low: weighting "
@@ -109,8 +110,10 @@ EVIDENCE_TIER_KEYS = (
     "active_exploitation",
     "cisa_kev",
     "vulncheck_kev",
+    "weaponized_exploit",
     "public_poc",
     "llm_known_exploited",
+    "nvd_poc",
     "llm_poc_likely",
 )
 
@@ -118,17 +121,24 @@ EVIDENCE_TIER_LABELS = {
     "active_exploitation": "Active exploitation observed (GreyNoise)",
     "cisa_kev": "In CISA KEV catalog",
     "vulncheck_kev": "In VulnCheck KEV catalog",
-    "public_poc": "Public exploit / PoC (ExploitDB, Metasploit)",
+    "weaponized_exploit": "Weaponized public exploit (Metasploit, ExploitDB)",
+    "public_poc": "Proof-of-concept available (Nuclei, GitHub, trickest, Sploitus)",
     "llm_known_exploited": "Model believes it is exploited in the wild",
+    "nvd_poc": "Reference links an exploit/PoC (NVD, CIRCL, AttackerKB)",
     "llm_poc_likely": "Model believes a public PoC is likely",
 }
 
+# A weaponized, ready-to-run public exploit (Metasploit/ExploitDB) is stronger evidence than a
+# proof-of-concept (a Nuclei template or a GitHub PoC repo), which is why they are separate tiers
+# rather than one "public_poc". Both sit below confirmed in-the-wild exploitation (KEV/GreyNoise).
 DEFAULT_EVIDENCE_TIERS = {
     "active_exploitation": 1.0,
     "cisa_kev": 0.9,
     "vulncheck_kev": 0.8,
-    "public_poc": 0.6,
+    "weaponized_exploit": 0.65,
+    "public_poc": 0.45,
     "llm_known_exploited": 0.4,
+    "nvd_poc": 0.3,
     "llm_poc_likely": 0.25,
 }
 
@@ -158,6 +168,11 @@ DEFAULT_OPTIONS = {
     "sop_mode": "adjust",
     # In "adjust" mode, the most buckets an SOP rule may move the computed result.
     "sop_max_bucket_shift": 1,
+    # Extra evidence strength (0..1) a finding earns when more than one of its resolved CVEs
+    # carries exploitation evidence - an independent CVE cluster with evidence is a stronger
+    # signal than a single evidenced CVE. Applies on top of the strongest tier, capped by this
+    # value, never by itself pushing the score.
+    "evidence_cluster_boost_max": 0.25,
     # Which signals take part in the score. A disabled signal contributes 0 regardless of
     # its weight - the on/off switch on the Scoring page.
     "enabled_signals": list(SIGNAL_KEYS),
@@ -173,6 +188,10 @@ _BUCKET_RANK = {bucket: rank for rank, bucket in enumerate(BUCKETS)}
 
 NEUTRAL_CRITICALITY = 0.5  # what an unweighted node type scores
 
+# Number of independently-evidenced CVEs at which the cluster boost reaches its full cap. Below
+# this the boost ramps linearly with the count, so "10 CVEs have a PoC" outscores "2 do".
+_CLUSTER_FULL_AT = 9
+
 
 @dataclass
 class ScoreInput:
@@ -184,8 +203,13 @@ class ScoreInput:
     node_criticality: int | None = None  # 1..10 as set on the Scoring settings page
     host_count: int = 0
     ai_risk_score: int | None = None  # 0..100 from the model
+    ai_exploitability_score: float | None = None  # 0..100 from the model, fine-grained
     # Which evidence tiers apply, e.g. {"cisa_kev", "public_poc"}.
     evidence: set[str] = field(default_factory=set)
+    # How many distinct CVEs behind this finding carry exploitation evidence. 1 in the common
+    # single-CVE case; >1 earns the evidence_cluster_boost_max bump (a cluster of independently
+    # evidenced CVEs is a stronger signal than one). 0 means "no CVE has evidence".
+    evidence_cve_count: int = 0
 
 
 @dataclass
@@ -275,6 +299,10 @@ def normalize_options(options: dict | None) -> dict:
         merged["sop_max_bucket_shift"] = max(0, min(3, int(merged["sop_max_bucket_shift"])))
     except (TypeError, ValueError):
         merged["sop_max_bucket_shift"] = DEFAULT_OPTIONS["sop_max_bucket_shift"]
+    try:
+        merged["evidence_cluster_boost_max"] = min(0.5, max(0.0, float(merged["evidence_cluster_boost_max"])))
+    except (TypeError, ValueError):
+        merged["evidence_cluster_boost_max"] = DEFAULT_OPTIONS["evidence_cluster_boost_max"]
     merged["enabled_signals"] = [
         key for key in SIGNAL_KEYS if key in set((options or {}).get("enabled_signals") or ())
     ] or list(DEFAULT_OPTIONS["enabled_signals"])
@@ -381,6 +409,29 @@ def compute_score(
 
     tier_key, evidence_strength = strongest_evidence(inp.evidence, tiers)
 
+    # The model's numeric exploitability estimate modulates its coarse tier, so two findings the
+    # model buckets identically ("poc likely") still separate on how confident it is. Bounded to
+    # 25%-100% of the tier ceiling: AI evidence never outranks a confirmed feed tier.
+    if (
+        tier_key in ("llm_poc_likely", "llm_known_exploited")
+        and inp.ai_exploitability_score is not None
+    ):
+        confidence = min(1.0, max(0.0, inp.ai_exploitability_score / 100))
+        evidence_strength = tiers[tier_key] * (0.25 + 0.75 * confidence)
+
+    # A finding spanning several independently-evidenced CVEs is stronger than a single
+    # evidenced CVE, and the MORE such CVEs the stronger: a finding where ten CVEs each carry a
+    # PoC is a bigger signal than one where two do. The boost therefore scales with the count -
+    # a linear ramp reaching the full evidence_cluster_boost_max at _CLUSTER_FULL_AT evidenced
+    # CVEs - bounded by that cap and never pushing strength above 1.0. Only applies when there is
+    # evidence at all: a cluster of unproven CVEs is still unproven.
+    cluster_boost = 0.0
+    if evidence_strength > 0 and inp.evidence_cve_count > 1:
+        cap = float(opts["evidence_cluster_boost_max"])
+        fraction = min(1.0, (inp.evidence_cve_count - 1) / (_CLUSTER_FULL_AT - 1))
+        cluster_boost = min(cap * fraction, 1.0 - evidence_strength)
+        evidence_strength += cluster_boost
+
     active = normalize_weights(weights)
 
     # Disabled signals contribute 0 regardless of weight (the on/off switch on Scoring).
@@ -414,7 +465,15 @@ def compute_score(
     )
     epss_norm, epss_detail = _norm_epss(inp, bool(opts["use_epss_percentile"]))
     cvss_norm = 0.0 if inp.cvss_v3 is None else min(1.0, max(0.0, inp.cvss_v3 / 10))
-    ai_norm = 0.0 if inp.ai_risk_score is None else min(1.0, max(0.0, inp.ai_risk_score / 100))
+    # The AI signal blends the model's overall risk score with its exploitability score (how
+    # exploitable it believes the finding is), so the model's exploitability opinion is part of
+    # the number, not just a tie-breaker on the LLM evidence tier. Either may be absent.
+    _ai_values = [
+        v for v in (inp.ai_risk_score, inp.ai_exploitability_score) if v is not None
+    ]
+    ai_norm = (
+        min(1.0, max(0.0, (sum(_ai_values) / len(_ai_values)) / 100)) if _ai_values else 0.0
+    )
     hosts_norm = _norm_host_count(inp.host_count, int(opts["host_count_cap"]))
 
     normalized = {
@@ -428,6 +487,11 @@ def compute_score(
     details = {
         "exploit_evidence": (
             EVIDENCE_TIER_LABELS.get(tier_key, tier_key) if tier_key else "no evidence"
+        )
+        + (
+            f" (cluster: {inp.evidence_cve_count} evidenced CVEs)"
+            if cluster_boost > 0
+            else ""
         ),
         "node_criticality": (
             f"{inp.node_criticality}/10" if inp.node_criticality is not None else "unweighted"
@@ -435,7 +499,17 @@ def compute_score(
         "epss": epss_detail,
         "cvss": f"{inp.cvss_v3:.1f}" if inp.cvss_v3 is not None else "unknown",
         "ai_judgment": (
-            f"{inp.ai_risk_score}/100" if inp.ai_risk_score is not None else "not scored"
+            ", ".join(
+                part
+                for part in (
+                    f"risk {inp.ai_risk_score}/100" if inp.ai_risk_score is not None else "",
+                    f"exploitability {inp.ai_exploitability_score:.0f}/100"
+                    if inp.ai_exploitability_score is not None
+                    else "",
+                )
+                if part
+            )
+            or "not scored"
         ),
         "host_count": f"{inp.host_count} host(s)",
     }
