@@ -89,6 +89,16 @@ class Settings(BaseSettings):
     attackerkb_api_base: str = "https://api.attackerkb.com/v1/topics"
     poc_ref_cache_ttl_hours: float = 168.0
 
+    # --- CrowdStrike Falcon ------------------------------------------------
+    # API client (Falcon console > Support and resources > API clients and keys) with the
+    # "Vulnerabilities: Read" scope for Spotlight. "Intel: Read" is optional and only used to
+    # look up CVEs Spotlight has not seen on a sensor-managed host.
+    # The base URL is per-cloud: api.crowdstrike.com (US-1), api.us-2.crowdstrike.com,
+    # api.eu-1.crowdstrike.com, api.laggar.gcw.crowdstrike.com (US-GOV-1).
+    crowdstrike_api_base: str = "https://api.crowdstrike.com"
+    crowdstrike_client_id: str = ""
+    crowdstrike_client_secret: str = ""
+
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

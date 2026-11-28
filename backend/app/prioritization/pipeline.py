@@ -40,6 +40,16 @@ from app.config import settings
 from app.models.finding import NormalizedFinding, RawFinding
 from app.models.host_asset import CRITICALITY_RANK, HostAsset
 from app.models.vulnerability_group import VulnerabilityGroup, VulnerabilityGroupInstance
+from app.prioritization import controls as controls_mod
+from app.prioritization import telecom_intel
+from app.prioritization.cvss_vector import decode_cvss_vector, summarize as summarize_vector
+from app.prioritization.crowdstrike_client import (
+    EXPLOIT_ACTIVELY_USED,
+    EXPLOIT_AVAILABLE,
+    EXPLOIT_EASILY_ACCESSIBLE,
+    get_cs_intel,
+    telecom_actors_in,
+)
 from app.prioritization.epss_client import get_epss_scores
 from app.prioritization.exploit_intel import (
     classify_sources,
@@ -48,10 +58,11 @@ from app.prioritization.exploit_intel import (
 )
 from app.prioritization.kev_client import get_kev_cve_set
 from app.prioritization.nvd_client import get_cve_enrichment
-from app.prioritization.lookup_stats import record_intel_lookups
+from app.prioritization.lookup_stats import record_crowdstrike_lookups, record_intel_lookups
 from app.prioritization import scoring
 from app.prioritization.ollama_scorer import BUCKETS, score_with_ollama
 from app.prioritization.sop_matcher import find_matching_sop_rule
+from app.prioritization.telecom_catalog import TelecomCatalog
 from app.prioritization.trace import AI, COMPUTE, FEED, NULL_TRACE, ScoreTrace
 from app.settings_store import (
     OLLAMA_LAST_ERROR_KEY,
@@ -59,9 +70,11 @@ from app.settings_store import (
     clear_prioritization_cancel,
     get_ai_config,
     get_criticality_rules,
+    get_crowdstrike_settings,
     get_prioritization_tiers,
     get_reprioritize_progress,
     get_scoring_config,
+    get_telecom_profile,
     is_prioritization_cancelled,
     set_setting,
 )
@@ -88,6 +101,15 @@ TAG_LLM_POC = "llm_suspected_poc"
 # An SOP rule touched this group. In "adjust" mode the rule shifted the computed bucket rather
 # than replacing it, so the tag is what the UI highlights on - priority_source says which.
 TAG_SOP = "sop"
+# CrowdStrike Falcon: its exploit status says the CVE is being used in real intrusions, and
+# it attributes use of the CVE to an adversary on the telecom watchlist.
+TAG_CS_ACTIVELY_USED = "crowdstrike_actively_used"
+TAG_TELECOM_ACTOR = "telecom_threat_actor"
+# Telecom intel: the CVE is on the telecom campaign watchlist, or the finding matches a
+# weak-configuration pattern (default credentials, SNMP public, exposed signalling...).
+TAG_TELECOM_CAMPAIGN = "telecom_campaign"
+TAG_TELECOM_WEAKNESS = "telecom_weakness"
+TAG_COMPENSATED = "compensating_control"
 
 
 @dataclass
@@ -110,6 +132,21 @@ class Signals:
     evidence_cve_count: int = 0
     epss_score: float | None = None
     cvss_v3: float | None = None
+    # CrowdStrike Falcon, from the local crowdstrike_cve table. cs_exploit_status is the
+    # Spotlight 0/30/60/90 scale (None = CrowdStrike has no row for these CVEs);
+    # cs_telecom_actors are the attributed adversaries that are on the telecom watchlist.
+    cs_exploit_status: int | None = None
+    cs_telecom_actors: list[str] | None = None
+    # CrowdStrike ExPRT rating, used to judge whether a public exploit matters (see floor).
+    exprt_rating: str | None = None
+    # Telecom intel (app/prioritization/telecom_intel.py): the CVE is on the campaign
+    # watchlist / the finding matches a weak-configuration pattern.
+    telecom_campaign: bool = False
+    telecom_weakness: bool = False
+
+    @property
+    def cs_actively_used(self) -> bool:
+        return (self.cs_exploit_status or 0) >= EXPLOIT_ACTIVELY_USED
 
     @property
     def has_feed_exploitation(self) -> bool:
@@ -119,26 +156,68 @@ class Signals:
             or self.in_vulncheck_kev
             or self.exploit_available
             or self.active_exploitation
+            or (self.cs_exploit_status or 0) >= EXPLOIT_AVAILABLE
+            or bool(self.cs_telecom_actors)
+            or self.telecom_campaign
         )
+
+    @property
+    def is_severe(self) -> bool:
+        """The CVE itself is high-severity: CVSS 7+ or an ExPRT rating of High/Critical."""
+        return (self.cvss_v3 or 0) >= 7.0 or (self.exprt_rating or "") in ("HIGH", "CRITICAL")
 
 
 def _bucket_floor(signals: Signals) -> str | None:
-    """Only confirmed exploit evidence floors a bucket. CVSS/EPSS are informational only -
-    see the module docstring - so a high score alone never forces an escalation here.
+    """The lowest bucket the evidence allows, whatever the weighted score says.
 
-    A proof-of-concept alone (a Nuclei template or a GitHub PoC repo) does NOT floor: a PoC is
-    weaker evidence than a ready-to-run public exploit, and letting every PoC force "high" is
-    exactly what made unremarkable findings look exploited. Only in-the-wild exploitation, a KEV
-    listing, or a weaponized exploit (Metasploit/ExploitDB) raises the floor."""
+      * Critical - live exploitation telemetry (GreyNoise).
+      * High     - exploited in the wild (KEV, CrowdStrike "actively used", a telecom-targeting
+                   adversary, the telecom campaign watchlist); or a weaponized public exploit
+                   for a CVE that is itself severe.
+      * Medium   - a weaponized public exploit for a low-severity CVE, or a telecom
+                   weak-configuration pattern.
+
+    A weaponized exploit alone used to force High regardless of the CVE. That put a username
+    enumeration flaw (CVSS 5.3, Metasploit module available) beside remote code execution;
+    "an exploit exists" only makes a finding urgent when exploiting it achieves something.
+    A proof of concept alone floors nothing.
+    """
     if signals.active_exploitation:
         return "critical"
-    if (
-        signals.is_kev
-        or signals.in_vulncheck_kev
-        or has_weaponized_exploit(signals.exploit_sources)
-    ):
+    if _exploited_in_the_wild(signals):
         return "high"
+    if has_weaponized_exploit(signals.exploit_sources):
+        return "high" if signals.is_severe else "medium"
+    if signals.telecom_weakness:
+        return "medium"
     return None
+
+
+def _exploited_in_the_wild(signals: Signals) -> bool:
+    """Real-world exploitation, as opposed to "an exploit exists": a KEV listing, CrowdStrike
+    reporting active use or use by a telecom-targeting adversary, or GreyNoise telemetry."""
+    return bool(
+        signals.active_exploitation
+        or signals.is_kev
+        or signals.in_vulncheck_kev
+        or signals.cs_actively_used
+        or signals.cs_telecom_actors
+        or signals.telecom_campaign
+    )
+
+
+def _floor_for_node(
+    floor: str | None, signals: Signals, node_criticality: int, threshold: int
+) -> str | None:
+    """Raises a High floor to Critical when the vulnerability is exploited in the wild AND
+    sits on a node at or above the critical-node threshold (options["critical_node_floor"]).
+    A public exploit that nobody is known to be using does not qualify, and neither does a
+    low-criticality node - the printer with Log4Shell stays High."""
+    if floor is None or threshold <= 0:
+        return floor
+    if node_criticality >= threshold and _exploited_in_the_wild(signals):
+        return "critical"
+    return floor
 
 
 def _raise_to_floor(bucket: str, floor: str | None) -> str:
@@ -159,6 +238,14 @@ def _tags_for(signals: Signals) -> list[str]:
         tags.append(TAG_ACTIVE_EXPLOITATION)
     if signals.nvd_poc_available:
         tags.append(TAG_NVD_POC)
+    if signals.cs_actively_used:
+        tags.append(TAG_CS_ACTIVELY_USED)
+    if signals.cs_telecom_actors:
+        tags.append(TAG_TELECOM_ACTOR)
+    if signals.telecom_campaign:
+        tags.append(TAG_TELECOM_CAMPAIGN)
+    if signals.telecom_weakness:
+        tags.append(TAG_TELECOM_WEAKNESS)
     if signals.epss_score is not None and signals.epss_score >= settings.epss_threshold:
         tags.append(TAG_HIGH_EPSS)
     if signals.cvss_v3 is not None and signals.cvss_v3 >= settings.cvss_threshold:
@@ -231,20 +318,129 @@ def _max_rule_criticality(
     return best
 
 
-def resolve_node_criticality(
-    db: Session, group_ids: list, rules: dict[str, dict[str, int]]
-) -> int:
-    """The node_criticality signal for the hosts carrying these groups.
+@dataclass
+class NodeCriticality:
+    """The node_criticality signal plus where it came from, so the number is traceable."""
 
-    A per-asset criticality label on the inventory hosts table is a stronger fact than any
-    field rule - if any host in the group was flagged, its rank wins. Otherwise the best
-    matching field rule wins, and with no rule at all the value scores the 5/10 default.
+    value: int
+    # asset_label | rule | telecom_catalog | default
+    source: str
+    reason: str
+    # Telecom catalog entry behind the value, when source == "telecom_catalog".
+    catalog_entry: dict | None = None
+
+
+def _best_rule_match(
+    db: Session, group_ids: list, rules: dict[str, dict[str, int]]
+) -> tuple[int, str, str] | None:
+    """(weight, field_key, value) of the strongest matching criticality rule, or None."""
+    hosts = (
+        db.query(HostAsset)
+        .join(
+            VulnerabilityGroupInstance,
+            VulnerabilityGroupInstance.host_asset_id == HostAsset.id,
+        )
+        .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(group_ids))
+        .all()
+    )
+    best: tuple[int, str, str] | None = None
+    for host in hosts:
+        custom = host.custom_fields or {}
+        for field_key, weights in rules.items():
+            value = host.node_type if field_key == "node_type" else custom.get(field_key)
+            if value in (None, ""):
+                continue
+            weight = weights.get(value)
+            if weight is not None and (best is None or weight > best[0]):
+                best = (weight, field_key, str(value))
+    return best
+
+
+def _group_node_types(db: Session, group_ids: list) -> set[str]:
+    """Every node type the catalog could match for these groups: the hosts' own node types
+    and the groups' (the group value survives when a host was later re-typed or removed)."""
+    node_types = {
+        row[0]
+        for row in db.query(HostAsset.node_type)
+        .join(
+            VulnerabilityGroupInstance,
+            VulnerabilityGroupInstance.host_asset_id == HostAsset.id,
+        )
+        .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(group_ids))
+        .distinct()
+        .all()
+        if row[0]
+    }
+    node_types.update(
+        row[0]
+        for row in db.query(VulnerabilityGroup.node_type)
+        .filter(VulnerabilityGroup.id.in_(group_ids))
+        .all()
+        if row[0]
+    )
+    return node_types
+
+
+def resolve_node_criticality_detail(
+    db: Session,
+    group_ids: list,
+    rules: dict[str, dict[str, int]],
+    catalog: TelecomCatalog | None = None,
+) -> NodeCriticality:
+    """The node_criticality signal for the hosts carrying these groups, with its provenance.
+
+    Precedence, most specific fact first:
+      1. a per-asset criticality label set on the inventory hosts table;
+      2. the strongest matching Node criticality rule (an explicit admin decision);
+      3. the telecom catalog's rating for the node type (see telecom_catalog.py);
+      4. the 5/10 default.
+    Where several hosts or node types apply, the highest value wins - a finding is as
+    important as the most important node it sits on.
     """
-    node_criticality = _max_rule_criticality(db, group_ids, rules)
     host_rank = _max_host_criticality_rank(db, group_ids)
     if host_rank is not None:
-        node_criticality = host_rank
-    return node_criticality if node_criticality is not None else DEFAULT_NODE_CRITICALITY
+        return NodeCriticality(host_rank, "asset_label", "per-asset criticality label")
+
+    rule = _best_rule_match(db, group_ids, rules)
+    if rule is not None:
+        weight, field_key, value = rule
+        return NodeCriticality(weight, "rule", f"rule {field_key} = {value}")
+
+    catalog = catalog if catalog is not None else TelecomCatalog(get_telecom_profile(db))
+    if catalog.enabled:
+        matches = [
+            entry
+            for entry in (catalog.match(nt) for nt in _group_node_types(db, group_ids))
+            if entry is not None
+        ]
+        if matches:
+            entry = max(matches, key=lambda e: e.criticality)
+            return NodeCriticality(
+                entry.criticality,
+                "telecom_catalog",
+                catalog.explain(entry),
+                {
+                    "id": entry.id,
+                    "name": entry.name,
+                    "domain": entry.domain,
+                    "factors": entry.factors,
+                    "rationale": entry.rationale,
+                },
+            )
+
+    return NodeCriticality(
+        DEFAULT_NODE_CRITICALITY, "default", "no label, rule or catalog match - default"
+    )
+
+
+def resolve_node_criticality(
+    db: Session,
+    group_ids: list,
+    rules: dict[str, dict[str, int]],
+    catalog: TelecomCatalog | None = None,
+) -> int:
+    """Just the 1-10 value - see resolve_node_criticality_detail for how it is chosen."""
+    return resolve_node_criticality_detail(db, group_ids, rules, catalog).value
 
 
 def _representative_raw_finding(db: Session, group_ids: list) -> RawFinding | None:
@@ -320,6 +516,22 @@ def _evidence_set(
         # write-up. It feeds the nvd_poc tier (0.3), below the confirmed public_poc tier (0.6).
         if signals.nvd_poc_available:
             evidence.add("nvd_poc")
+        # CrowdStrike's exploit status maps onto its own tiers, one per level.
+        cs_status = signals.cs_exploit_status or 0
+        if cs_status >= EXPLOIT_ACTIVELY_USED:
+            evidence.add("cs_actively_used")
+        elif cs_status >= EXPLOIT_EASILY_ACCESSIBLE:
+            evidence.add("cs_easily_accessible")
+        elif cs_status >= EXPLOIT_AVAILABLE:
+            evidence.add("cs_exploit_available")
+        if signals.cs_telecom_actors:
+            evidence.add("telecom_threat_actor")
+    # Telecom intel is the team's own list and the scanner's own finding, not a public
+    # exploit feed, so it applies whether or not that tier is switched on.
+    if signals.telecom_campaign:
+        evidence.add("telecom_campaign")
+    if signals.telecom_weakness:
+        evidence.add("telecom_weakness")
     if ai_result is not None:
         if ai_result.exploitation_assessment == "known_exploited":
             evidence.add("llm_known_exploited")
@@ -394,7 +606,12 @@ def _build_rationale(
         parts.append(f"Weighted score {scored.score:.0f}/100 - no signal contributed.")
 
     if scored.evidence_tier is None:
-        parts.append("No public exploit or PoC is known for this vulnerability.")
+        parts.append("No exploit evidence found.")
+    if scored.control_reduction > 0:
+        parts.append(
+            f"Compensating control lowers the score {scored.control_reduction:.0%} "
+            f"(from {scored.base_score:.0f})."
+        )
 
     if ai_result is not None and ai_result.rationale:
         # Attributed, and flagged when the model disagrees with where the finding actually
@@ -410,9 +627,32 @@ def _build_rationale(
                 f"the weighted signals placed it at {final_bucket})"
             )
         parts.append(f"{label}: {ai_result.rationale}")
-    elif ai_result is None:
-        parts.append("(AI scoring unavailable - the AI signal contributed nothing.)")
 
+    return " ".join(parts)
+
+
+def _context_rationale(criticality: NodeCriticality, cs, cs_telecom_actors: list[str]) -> str:
+    """The node and CrowdStrike context, in a sentence each, for the "why this bucket" text."""
+    parts: list[str] = []
+    if criticality.source == "telecom_catalog" and criticality.catalog_entry:
+        entry = criticality.catalog_entry
+        parts.append(
+            f"Node: {entry['name']}, criticality {criticality.value}/10 - {entry['rationale']}"
+        )
+    elif criticality.source in ("asset_label", "rule"):
+        parts.append(f"Node criticality {criticality.value}/10 ({criticality.reason}).")
+    if cs.has_data:
+        facts = []
+        if cs.exprt_rating:
+            facts.append(f"ExPRT {cs.exprt_rating.capitalize()}")
+        if cs.exploit_status_label:
+            facts.append(f"exploit status: {cs.exploit_status_label}")
+        if cs_telecom_actors:
+            facts.append("used by telecom-targeting adversary " + ", ".join(cs_telecom_actors))
+        elif cs.actors:
+            facts.append("attributed to " + ", ".join(cs.actors[:3]))
+        if facts:
+            parts.append("CrowdStrike: " + "; ".join(facts) + ".")
     return " ".join(parts)
 
 
@@ -530,7 +770,46 @@ def score_dedup_key(
         enrichment = get_cve_enrichment(db, cve_list, fetch_missing=False) if cve_list else {}
         cwe_ids = sorted({cwe for e in enrichment.values() for cwe in (e.cwe_ids or [])})
         _s.update(cwe_ids=cwe_ids)
+    # CrowdStrike Falcon, from the local table only - synced separately, never fetched here.
+    with trace.step("CrowdStrike intelligence (local)", FEED, {"cves": cve_list}) as _s:
+        cs = get_cs_intel(db, cve_list)
+        cs_telecom_actors = (
+            telecom_actors_in(cs.actors, get_crowdstrike_settings(db)["telecom_actors"])
+            if cs.actors
+            else []
+        )
+        record_crowdstrike_lookups(db, cve_list, cs.covered)
+        _s.update(
+            covered_cves=cs.covered,
+            exprt_rating=cs.exprt_rating,
+            exploit_status=cs.exploit_status_label,
+            cisa_kev=cs.is_cisa_kev,
+            actors=cs.actors,
+            telecom_actors=cs_telecom_actors,
+        )
+    # CrowdStrike can know a KEV listing or a base score the scanner and the public feeds did
+    # not supply; it never lowers either.
+    is_kev = is_kev or cs.is_cisa_kev
+    if max_cvss_v3 is None and cs.base_score is not None:
+        max_cvss_v3 = cs.base_score
+    if cs.has_data and (cs.exploit_status or 0) >= EXPLOIT_AVAILABLE or cs_telecom_actors:
+        evidence_cve_count = max(evidence_cve_count, 1)
+
+    # Telecom intel: campaign watchlist (by CVE) and weak-configuration patterns (by name).
+    with trace.step("Telecom intel", COMPUTE, {"cves": cve_list, "name": vulnerability_name}) as _s:
+        campaign = telecom_intel.campaign_hits(db, cve_list)
+        weaknesses = telecom_intel.weakness_hits(vulnerability_name)
+        _s.update(campaign_cves=[c.cve_id for c in campaign],
+                  weakness_patterns=[w.id for w in weaknesses])
+    if campaign:
+        evidence_cve_count = max(evidence_cve_count, len(campaign))
+
     signals = Signals(
+        exprt_rating=cs.exprt_rating,
+        telecom_campaign=bool(campaign),
+        telecom_weakness=bool(weaknesses),
+        cs_exploit_status=cs.exploit_status,
+        cs_telecom_actors=cs_telecom_actors,
         is_kev=is_kev,
         in_vulncheck_kev=any(i.in_vulncheck_kev for i in intel.values()),
         exploit_available=any(i.exploit_available for i in intel.values()),
@@ -554,6 +833,14 @@ def score_dedup_key(
         | ({"cisa_kev"} if is_kev else set())
         | ({"vulncheck_kev"} if signals.in_vulncheck_kev else set())
         | ({"greynoise_active_exploitation"} if signals.active_exploitation else set())
+        | ({"crowdstrike_actively_used"} if signals.cs_actively_used else set())
+        | (
+            {"crowdstrike_exploit_available"}
+            if EXPLOIT_AVAILABLE <= (cs.exploit_status or 0) < EXPLOIT_ACTIVELY_USED
+            else set()
+        )
+        | ({"crowdstrike_telecom_actor"} if cs_telecom_actors else set())
+        | ({"telecom_campaign"} if campaign else set())
     )
 
     # Merge per-source exploit URLs across every CVE in this dedup_key, plus a universal
@@ -574,7 +861,30 @@ def score_dedup_key(
     # Blast radius across every group sharing this dedup_key: the same vulnerability on the same
     # node type in two LOBs is two rows but one remediation job, so the host counts add.
     host_count = sum(g.host_count or 0 for g in groups)
-    node_criticality = resolve_node_criticality(db, group_ids, criticality_rules)
+    catalog = TelecomCatalog(get_telecom_profile(db))
+    criticality = resolve_node_criticality_detail(db, group_ids, criticality_rules, catalog)
+    node_criticality = criticality.value
+
+    # Compensating controls that cover this finding. The largest reduction applies.
+    applied_controls = controls_mod.applicable_controls(
+        controls_mod.active_controls(db),
+        controls_mod.FindingFacts(
+            node_types=_group_node_types(db, group_ids),
+            lobs={g.lob for g in groups if g.lob},
+            cves=set(cve_list),
+            plugin_ids=set(plugin_ids),
+            vulnerability_name=vulnerability_name,
+        ),
+        catalog,
+    )
+    control_reduction = controls_mod.reduction_for(applied_controls)
+    if applied_controls:
+        tags.append(TAG_COMPENSATED)
+    node_floor = _floor_for_node(
+        floor, signals, node_criticality, int(options["critical_node_floor"])
+    )
+    critical_node_escalated = node_floor != floor
+    floor = node_floor
 
     sop_rule_id = rule.id if rule is not None else None
     ai_risk_score: int | None = None
@@ -589,68 +899,10 @@ def score_dedup_key(
         source = "sop"
         tags.append(TAG_SOP)
     else:
-        # Always ask the LLM for remediation-relevant colour, even when a feed already confirms
-        # exploitation - it contributes one weighted signal and its rationale text, and it never
-        # overrides a feed-confirmed floor.
-        with trace.step(
-            "AI scoring (Ollama)",
-            AI,
-            {
-                "model": ai_config["ai_model"],
-                "base_url": ai_config["ollama_base_url"],
-                "vulnerability_name": vulnerability_name,
-                "cve_list": cve_list,
-                "cvss_v3": max_cvss_v3,
-                "epss_score": epss_score,
-                "is_kev": is_kev,
-                "node_type": node_type,
-                "software_product": software_product,
-                "normalized_severity": normalized_severity,
-                "enabled": tiers.get("ai_reasoning", True),
-            },
-        ) as _s:
-            ai_result = (
-                score_with_ollama(
-                    base_url=ai_config["ollama_base_url"],
-                    model=ai_config["ai_model"],
-                    vulnerability_name=vulnerability_name,
-                    description=representative.description if representative else None,
-                    solution=representative.solution if representative else None,
-                    cve_list=cve_list,
-                    cvss_v3=max_cvss_v3,
-                    epss_score=epss_score,
-                    is_kev=is_kev,
-                    node_type=node_type,
-                    software_product=software_product,
-                    normalized_severity=normalized_severity,
-                    environment_context=ai_config.get("environment_context", ""),
-                    # Hand the model the feed-confirmed exploit facts so it grounds its
-                    # assessment on real evidence instead of guessing - but only when the
-                    # public_exploit tier is enabled (disabled means feeds don't inform scoring,
-                    # so the model stays a purely independent opinion). None => guess as before.
-                    exploit_available=signals.exploit_available if public_exploit_enabled else None,
-                    exploit_sources=exploit_sources if public_exploit_enabled else None,
-                    in_vulncheck_kev=signals.in_vulncheck_kev if public_exploit_enabled else None,
-                    active_exploitation=signals.active_exploitation if public_exploit_enabled else None,
-                    nvd_poc=signals.nvd_poc_available if public_exploit_enabled else None,
-                    cwe_ids=cwe_ids or None,
-                    epss_percentile=epss_percentile,
-                    on_error=lambda msg: _record_ollama_error(db, msg),
-                    on_trace=lambda d: _s.update(d),
-                )
-                if tiers.get("ai_reasoning", True)
-                else None
-            )
-            if ai_result is None:
-                _s.setdefault("available", False)
-        if ai_result is not None:
-            ai_risk_score = ai_result.risk_score
-
-        evidence = _evidence_set(signals, ai_result, public_exploit_enabled)
-        if "llm_known_exploited" in evidence:
-            tags.append(TAG_LLM_EXPLOITED)
-        elif "llm_poc_likely" in evidence:
-            tags.append(TAG_LLM_POC)
+        # The AI risk score was removed from prioritization: the score is the four signals
+        # and nothing else, so it is the same every run and needs no model to be reachable.
+        ai_result = None
+        evidence = _evidence_set(signals, None, public_exploit_enabled)
 
         with trace.step(
             "Weighted score",
@@ -659,8 +911,10 @@ def score_dedup_key(
                 "epss_percentile": epss_percentile,
                 "cvss_v3": max_cvss_v3,
                 "node_criticality": node_criticality,
+                "node_criticality_source": criticality.source,
+                "exprt_rating": cs.exprt_rating,
                 "host_count": host_count,
-                "ai_risk_score": ai_risk_score,
+                "control_reduction": control_reduction,
                 "evidence": sorted(evidence),
             },
         ) as _s:
@@ -670,11 +924,10 @@ def score_dedup_key(
                     epss_percentile=epss_percentile,
                     cvss_v3=max_cvss_v3,
                     node_criticality=node_criticality,
+                    node_criticality_reason=criticality.reason,
+                    exprt_rating=cs.exprt_rating,
                     host_count=host_count,
-                    ai_risk_score=ai_risk_score,
-                    ai_exploitability_score=(
-                        ai_result.exploitability_score if ai_result is not None else None
-                    ),
+                    control_reduction=control_reduction,
                     evidence=evidence,
                     evidence_cve_count=signals.evidence_cve_count,
                 ),
@@ -688,6 +941,55 @@ def score_dedup_key(
                       evidence_tier=scored.evidence_tier)
         risk_score = scored.score
         breakdown = _breakdown_dict(scored, evidence_cve_count=signals.evidence_cve_count)
+        # The two context blocks behind the score, kept with it so the detail view can show
+        # why this node is rated as it is and what CrowdStrike said, without re-deriving.
+        breakdown["node_criticality"] = {
+            "value": criticality.value,
+            "source": criticality.source,
+            "reason": criticality.reason,
+            "catalog_entry": criticality.catalog_entry,
+        }
+        breakdown["crowdstrike"] = {
+            "covered_cves": cs.covered,
+            "exprt_rating": cs.exprt_rating,
+            "exploit_status": cs.exploit_status,
+            "exploit_status_label": cs.exploit_status_label,
+            "is_cisa_kev": cs.is_cisa_kev,
+            "actors": cs.actors,
+            "telecom_actors": cs_telecom_actors,
+            "remediation": cs.remediation[:5],
+        }
+        # What the CVE's own rating is made of: the decoded CVSS vector (reachable over the
+        # network? login needed?) beside the numbers cve_risk was computed from.
+        vector = cs.vector or next(
+            (e.cvss_v3_vector for e in enrichment.values() if e.cvss_v3_vector), None
+        )
+        decoded = decode_cvss_vector(vector)
+        breakdown["cve_profile"] = {
+            "source": scored.cve_risk_source,
+            "exprt_rating": cs.exprt_rating,
+            "exploit_status_label": cs.exploit_status_label,
+            "cvss_v3": max_cvss_v3,
+            "epss_score": epss_score,
+            "epss_percentile": epss_percentile,
+            "vector": vector,
+            "vector_summary": summarize_vector(decoded),
+            "vector_metrics": decoded,
+        }
+        breakdown["telecom_intel"] = {
+            "campaign": [
+                {"cve_id": c.cve_id, "campaign": c.campaign, "source": c.source, "url": c.url,
+                 "note": c.note}
+                for c in campaign
+            ],
+            "weaknesses": [{"id": w.id, "label": w.label, "why": w.why} for w in weaknesses],
+        }
+        breakdown["base_score"] = scored.base_score
+        breakdown["control_reduction"] = round(scored.control_reduction, 3)
+        breakdown["compensating_controls"] = [
+            {"id": str(c.id), "name": c.name, "reduction_pct": c.reduction_pct}
+            for c in applied_controls
+        ]
         score_bucket = scored.bucket
         bucket = score_bucket
 
@@ -711,10 +1013,8 @@ def score_dedup_key(
             source = "public_exploit"
         elif sop_moved:
             source = "sop_adjusted"
-        elif ai_result is not None:
-            source = "weighted_score"
         else:
-            source = "heuristic"
+            source = "weighted_score"
 
         rationale = _build_rationale(
             scored=scored,
@@ -726,6 +1026,21 @@ def score_dedup_key(
             confirmed_sources=confirmed_sources,
             exploit_links=exploit_links,
             ai_result=ai_result,
+        )
+        rationale = " ".join(
+            part
+            for part in (
+                (
+                    f"Critical because it is exploited in the wild and sits on a node rated "
+                    f"{node_criticality}/10 (critical-node threshold "
+                    f"{options['critical_node_floor']})."
+                    if critical_node_escalated and floor_moved
+                    else ""
+                ),
+                _context_rationale(criticality, cs, cs_telecom_actors),
+                rationale,
+            )
+            if part
         )
 
     return ScoreResult(

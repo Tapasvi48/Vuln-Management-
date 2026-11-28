@@ -103,6 +103,38 @@ export interface ScoreBreakdown {
   contributions?: SignalContribution[];
   evidence_tier?: string | null;
   evidence_strength?: number;
+  /** Score before compensating controls, and the fraction they removed. */
+  base_score?: number;
+  control_reduction?: number;
+  compensating_controls?: { id: string; name: string; reduction_pct: number }[];
+  /** What the CVE's own rating is made of. */
+  cve_profile?: {
+    source: "exprt" | "epss_cvss";
+    exprt_rating: string | null;
+    exploit_status_label: string | null;
+    cvss_v3: number | null;
+    epss_score: number | null;
+    epss_percentile: number | null;
+    vector: string | null;
+    vector_summary: string | null;
+    vector_metrics: { key: string; label: string; value: string; code: string }[];
+  };
+  node_criticality?: {
+    value: number;
+    source: string;
+    reason: string;
+    catalog_entry: { id: string; name: string; domain: string; rationale: string } | null;
+  };
+  crowdstrike?: {
+    covered_cves: string[];
+    actors: string[];
+    telecom_actors: string[];
+    remediation: { title?: string; action?: string }[];
+  };
+  telecom_intel?: {
+    campaign: { cve_id: string; campaign: string | null; source: string | null; url: string | null }[];
+    weaknesses: { id: string; label: string; why: string }[];
+  };
 }
 
 export interface UniqueVulnerability {
@@ -210,6 +242,7 @@ export interface UniqueVulnerabilityUpdate {
 export const SOLUTION_STATUS_OPTIONS = [
   { value: "solution_available", label: "Solution available" },
   { value: "solution_not_available", label: "Solution not available" },
+  { value: "awaiting_vendor", label: "Awaiting vendor" },
   { value: "resolved", label: "Resolved" },
 ] as const;
 
@@ -614,6 +647,10 @@ export interface CriticalityValue {
   host_count: number;
   /** Current weight for this value, or null when unset (scores default_weight). */
   weight: number | null;
+  /** What the telecom catalog rates this value (node types only) and the entry it matched.
+   *  This is what the value scores when no explicit weight is set. Null = no match. */
+  catalog_weight?: number | null;
+  catalog_entry?: string | null;
 }
 
 export interface CriticalityField {
@@ -813,6 +850,13 @@ export interface AssetSummary {
    */
   custom_fields: Record<string, unknown>;
   severity_counts: CountBucket[];
+  scanner_uuid?: string | null;
+  mac_address?: string | null;
+  operating_system?: string | null;
+  /** When a scan last covered this asset, and whether that scan was credentialed. */
+  last_scanned_at?: string | null;
+  last_credentialed?: boolean | null;
+  scan_count?: number;
 }
 
 export interface AssetListResponse {
@@ -1430,6 +1474,15 @@ export interface ScoringOptions {
   enabled_signals: string[];
   /** Risk score at or above which a vulnerability is "prioritized" on the LOB page. */
   prioritize_threshold: number;
+  /** Node criticality (1-10) at or above which a vulnerability exploited in the wild is
+   *  floored at Critical instead of High. 0 = off. */
+  critical_node_floor: number;
+  /** Without an ExPRT rating, CVE risk = share x EPSS + (1 - share) x CVSS. */
+  fallback_epss_share: number;
+  /** The most compensating controls may take off a score, as a fraction (0-0.9). */
+  max_control_reduction: number;
+  /** Signals the saved enabled_signals list knew about - round-tripped, never edited. */
+  known_signals?: string[];
 }
 
 export interface ScoringConfig {
@@ -1468,8 +1521,10 @@ export interface ScorePreviewRequest {
   epss_percentile?: number | null;
   cvss_v3?: number | null;
   node_criticality?: number | null;
+  /** CRITICAL | HIGH | MEDIUM | LOW, or null for "CrowdStrike has no rating". */
+  exprt_rating?: string | null;
   host_count?: number;
-  ai_risk_score?: number | null;
+  control_reduction?: number;
   evidence?: string[];
   weights?: Record<string, number>;
   no_evidence_weights?: Record<string, number>;
@@ -1627,3 +1682,754 @@ export async function testIntelSource(
   );
   return data;
 }
+
+// --- Telecom node criticality catalog --------------------------------------
+// Mirrors backend/app/schemas/grouping_settings.py (Telecom*). The method and every rating
+// come from the server; telecomCriticality() below repeats the formula only so an unsaved
+// edit can show its effect immediately.
+
+export interface TelecomFactor {
+  key: string;
+  label: string;
+  help: string;
+  weight: number;
+  default_weight: number;
+}
+
+export interface TelecomMatchedValue {
+  value: string;
+  host_count: number;
+  overridden_by_rule: boolean;
+}
+
+export interface TelecomEntry {
+  id: string;
+  name: string;
+  domain: string;
+  aliases: string[];
+  factors: Record<string, number>;
+  default_factors: Record<string, number> | null;
+  rationale: string;
+  criticality: number;
+  builtin: boolean;
+  overridden: boolean;
+  matched_values: TelecomMatchedValue[];
+}
+
+export interface TelecomInventoryRow {
+  value: string;
+  host_count: number;
+  match: "manual" | "auto" | "none";
+  entry_id: string | null;
+  entry_name: string | null;
+  catalog_criticality: number | null;
+  /** Explicit 1-10 override for this exact value; wins over the catalog. */
+  rule_weight: number | null;
+  effective_criticality: number;
+  suggestions: { id: string; name: string; criticality: number }[];
+}
+
+export interface TelecomProfile {
+  enabled: boolean;
+  inventory: TelecomInventoryRow[];
+  factors: TelecomFactor[];
+  entries: TelecomEntry[];
+  unmatched_values: TelecomMatchedValue[];
+  default_weight: number;
+  peak_share: number;
+  default_peak_share: number;
+  formula: string;
+}
+
+export interface TelecomCustomEntry {
+  id?: string | null;
+  name: string;
+  domain: string;
+  aliases: string[];
+  factors: Record<string, number>;
+  rationale: string;
+}
+
+export interface TelecomProfileUpdate {
+  enabled?: boolean;
+  factor_weights?: Record<string, number>;
+  peak_share?: number;
+  /** {inventory value: entry id}; null removes a manual mapping. */
+  mappings?: Record<string, string | null>;
+  /** {inventory value: 1-10}; null removes the override. */
+  node_type_rules?: Record<string, number | null>;
+  custom_entries?: TelecomCustomEntry[];
+  factor_overrides?: Record<string, Record<string, number>>;
+}
+
+export interface TelecomResolve {
+  node_type: string;
+  matched: boolean;
+  entry_id: string | null;
+  entry_name: string | null;
+  criticality: number;
+  reason: string;
+}
+
+export async function getTelecomProfile(): Promise<TelecomProfile> {
+  const { data } = await apiClient.get<TelecomProfile>("/api/settings/telecom-criticality");
+  return data;
+}
+
+export async function updateTelecomProfile(
+  payload: TelecomProfileUpdate
+): Promise<TelecomProfile> {
+  const { data } = await apiClient.put<TelecomProfile>(
+    "/api/settings/telecom-criticality",
+    payload
+  );
+  return data;
+}
+
+export async function resolveTelecomNodeType(nodeType: string): Promise<TelecomResolve> {
+  const { data } = await apiClient.get<TelecomResolve>(
+    "/api/settings/telecom-criticality/resolve",
+    { params: { node_type: nodeType } }
+  );
+  return data;
+}
+
+/** Same arithmetic as backend telecom_catalog.criticality_from_factors. */
+export function telecomCriticality(
+  factors: Record<string, number>,
+  weights: Record<string, number>,
+  peakShare: number
+): number {
+  const keys = Object.keys(weights);
+  const total = keys.reduce((sum, key) => sum + (weights[key] ?? 0), 0);
+  if (total <= 0) return 5;
+  const scaled = (key: string) => (Math.min(5, Math.max(1, factors[key] ?? 3)) - 1) / 4;
+  const average = keys.reduce((sum, key) => sum + weights[key] * scaled(key), 0) / total;
+  const peak = Math.max(...keys.filter((key) => weights[key] > 0).map(scaled));
+  const blended = (1 - peakShare) * average + peakShare * peak;
+  // Python's round() is banker's rounding; a .5 boundary differing by one is corrected the
+  // moment the profile is saved and the server's numbers come back.
+  return Math.min(10, Math.max(1, Math.round(1 + 9 * blended)));
+}
+
+// --- CrowdStrike Falcon ------------------------------------------------------
+// Mirrors backend/app/schemas/crowdstrike.py. The API client ID and secret are write-only,
+// exactly like the feed API keys above.
+
+export interface CrowdStrikeSettings {
+  api_base: string;
+  client_id: ApiKeyStatus;
+  client_secret: ApiKeyStatus;
+  use_intel_api: boolean;
+  telecom_actors: string[];
+  default_telecom_actors: string[];
+}
+
+export interface CrowdStrikeSettingsUpdate {
+  api_base?: string;
+  client_id?: string;
+  client_secret?: string;
+  clear_credentials?: boolean;
+  use_intel_api?: boolean;
+  telecom_actors?: string[];
+}
+
+export interface CrowdStrikeSyncState {
+  status: "running" | "complete" | "failed";
+  started_at?: string | null;
+  finished_at?: string | null;
+  cves_written?: number;
+  scan_cves?: number;
+  scan_cves_covered?: number;
+  estate_rows?: number;
+  targeted_cves?: number;
+  intel_cves?: number;
+  notes?: string[];
+  error?: string;
+}
+
+export interface CrowdStrikeStatus {
+  configured: boolean;
+  sync: CrowdStrikeSyncState | null;
+  total_cves: number;
+  by_exprt: Record<string, number>;
+  actively_used: number;
+  cisa_kev: number;
+  with_actors: number;
+  telecom_actor_cves: number;
+  last_synced_at: string | null;
+  scan_cves: number;
+  scan_cves_covered: number;
+}
+
+export interface CrowdStrikeCve {
+  cve_id: string;
+  exprt_rating: string | null;
+  exploit_status: number | null;
+  exploit_status_label: string | null;
+  base_score: number | null;
+  severity: string | null;
+  is_cisa_kev: boolean;
+  actors: string[];
+  telecom_actors: string[];
+  description: string | null;
+  remediation: { title?: string; action?: string; reference?: string; link?: string }[];
+  sensor_host_count: number;
+  source: string;
+  synced_at: string | null;
+  in_scans: boolean;
+}
+
+export async function getCrowdStrikeSettings(): Promise<CrowdStrikeSettings> {
+  const { data } = await apiClient.get<CrowdStrikeSettings>("/api/crowdstrike/settings");
+  return data;
+}
+
+export async function updateCrowdStrikeSettings(
+  payload: CrowdStrikeSettingsUpdate
+): Promise<CrowdStrikeSettings> {
+  const { data } = await apiClient.put<CrowdStrikeSettings>("/api/crowdstrike/settings", payload);
+  return data;
+}
+
+export async function testCrowdStrike(): Promise<ExploitTestResult> {
+  const { data } = await apiClient.post<ExploitTestResult>("/api/crowdstrike/test");
+  return data;
+}
+
+export async function getCrowdStrikeStatus(): Promise<CrowdStrikeStatus> {
+  const { data } = await apiClient.get<CrowdStrikeStatus>("/api/crowdstrike/status");
+  return data;
+}
+
+export async function startCrowdStrikeSync(includeEstate: boolean): Promise<CrowdStrikeStatus> {
+  const { data } = await apiClient.post<CrowdStrikeStatus>("/api/crowdstrike/sync", {
+    include_estate: includeEstate,
+  });
+  return data;
+}
+
+export async function importCrowdStrikeCsv(file: File): Promise<CrowdStrikeStatus> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await apiClient.post<CrowdStrikeStatus>("/api/crowdstrike/import", formData);
+  return data;
+}
+
+export async function listCrowdStrikeCves(params: {
+  search?: string;
+  exprt?: string;
+  in_scans_only?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<{ total: number; items: CrowdStrikeCve[] }> {
+  const { data } = await apiClient.get<{ total: number; items: CrowdStrikeCve[] }>(
+    "/api/crowdstrike/cves",
+    { params }
+  );
+  return data;
+}
+
+// --- Telecom intel & compensating controls -----------------------------------
+// Mirrors backend/app/schemas/risk_context.py.
+
+export interface TelecomIntelEntry {
+  cve_id: string;
+  campaign: string | null;
+  source: string | null;
+  url: string | null;
+  note: string | null;
+  origin: "seed" | "manual" | "import";
+  is_active: boolean;
+  affected_vulnerabilities: number;
+}
+
+export interface WeaknessPattern {
+  id: string;
+  label: string;
+  why: string;
+  affected_vulnerabilities: number;
+}
+
+export interface TelecomIntel {
+  entries: TelecomIntelEntry[];
+  patterns: WeaknessPattern[];
+}
+
+export async function getTelecomIntel(): Promise<TelecomIntel> {
+  const { data } = await apiClient.get<TelecomIntel>("/api/telecom-intel");
+  return data;
+}
+
+export async function saveTelecomIntel(
+  entry: Partial<TelecomIntelEntry> & { cve_id: string }
+): Promise<TelecomIntelEntry> {
+  const { data } = await apiClient.put<TelecomIntelEntry>("/api/telecom-intel", entry);
+  return data;
+}
+
+export async function deleteTelecomIntel(cveId: string): Promise<void> {
+  await apiClient.delete(`/api/telecom-intel/${cveId}`);
+}
+
+export async function importTelecomIntel(file: File): Promise<TelecomIntel> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const { data } = await apiClient.post<TelecomIntel>("/api/telecom-intel/import", formData);
+  return data;
+}
+
+export interface ControlScope {
+  node_types: string[];
+  lobs: string[];
+  cves: string[];
+  plugin_ids: string[];
+  name_contains: string;
+}
+
+export interface CompensatingControl {
+  id: string;
+  name: string;
+  description: string | null;
+  reduction_pct: number;
+  scope: ControlScope;
+  is_active: boolean;
+  review_by: string | null;
+  expired: boolean;
+  covered_vulnerabilities: number;
+}
+
+export type CompensatingControlInput = Omit<
+  CompensatingControl,
+  "id" | "expired" | "covered_vulnerabilities"
+>;
+
+export async function listControls(): Promise<CompensatingControl[]> {
+  const { data } = await apiClient.get<CompensatingControl[]>("/api/compensating-controls");
+  return data;
+}
+
+export async function getControlOptions(): Promise<{ node_types: string[]; lobs: string[] }> {
+  const { data } = await apiClient.get("/api/compensating-controls/options");
+  return data;
+}
+
+export async function saveControl(
+  payload: CompensatingControlInput,
+  id?: string
+): Promise<CompensatingControl> {
+  const { data } = id
+    ? await apiClient.put<CompensatingControl>(`/api/compensating-controls/${id}`, payload)
+    : await apiClient.post<CompensatingControl>("/api/compensating-controls", payload);
+  return data;
+}
+
+export async function deleteControl(id: string): Promise<void> {
+  await apiClient.delete(`/api/compensating-controls/${id}`);
+}
+
+// --- Remediation tracking & CISO overview ------------------------------------
+// Mirrors backend/app/schemas/tracking.py.
+
+export interface RemediationPolicy {
+  sla_days: Record<string, number>;
+  critical_node_threshold: number;
+  critical_node_factor: number;
+  due_soon_days: number;
+  followup_interval_days: number;
+  auto_close: boolean;
+  close_across_policies: boolean;
+}
+
+export type DeadlineState = "overdue" | "due_soon" | "on_track" | "exception" | "resolved" | "unscored";
+
+export interface Tracking {
+  group_id: string;
+  solution_status: string;
+  state: DeadlineState;
+  sla_days: number | null;
+  due_at: string | null;
+  days_left: number | null;
+  age_days: number;
+  first_seen_at: string | null;
+  resolved_at: string | null;
+  closed_reason: string | null;
+  vendor_name: string | null;
+  vendor_case_ref: string | null;
+  next_followup_at: string | null;
+  last_followup_at: string | null;
+  followup_count: number;
+  exception_id?: string | null;
+  exception_ref: string | null;
+  exception_reason: string | null;
+  exception_approver: string | null;
+  exception_expires_at: string | null;
+  hosts_open?: number;
+  hosts_fixed?: number;
+}
+
+export interface VulnEvent {
+  id: string;
+  kind: string;
+  detail: string;
+  actor: string;
+  created_at: string;
+}
+
+export interface TrackingDetail extends Tracking {
+  events: VulnEvent[];
+}
+
+export interface DeadlineRow extends Tracking {
+  vulnerability_name: string;
+  node_type: string;
+  lob: string;
+  owner: string | null;
+  priority_bucket: string | null;
+  risk_score: number | null;
+  host_count: number;
+  cve_list: string[];
+}
+
+export interface DeadlineList {
+  counts: Record<DeadlineState, number>;
+  awaiting_vendor: number;
+  total: number;
+  items: DeadlineRow[];
+}
+
+export interface CisoBreakdownRow {
+  key: string;
+  open: number;
+  critical: number;
+  high: number;
+  overdue: number;
+  exceptions: number;
+  awaiting_vendor: number;
+  new_this_month: number;
+  closed_this_week: number;
+  remediated_this_month: number;
+  hosts_fixed_this_month: number;
+  unique_cves: number;
+}
+
+export interface CisoOverview {
+  as_of: string;
+  open_total: number;
+  open_by_priority: Record<string, number>;
+  unique_cves_open: number;
+  closed_this_week: number;
+  closed_this_month: number;
+  auto_closed_this_month: number;
+  remediated_this_week: number;
+  remediated_this_month: number;
+  verified_this_month: number;
+  hosts_fixed_this_week: number;
+  hosts_fixed_this_month: number;
+  remediation_rate: number | null;
+  exception_records: number;
+  exceptions_expiring_30d: number;
+  new_this_week: number;
+  new_this_month: number;
+  new_unique_cves_this_month: number;
+  overdue: number;
+  due_soon: number;
+  within_sla: number;
+  exceptions: number;
+  awaiting_vendor: number;
+  exploited_open: number;
+  assets_total: number;
+  assets_stale_30d: number;
+  assets_uncredentialed: number;
+  mean_days_to_close: number | null;
+  trend: { week_start: string; opened: number; closed: number; hosts_fixed: number }[];
+  dimension: string;
+  dimensions: { key: string; label: string }[];
+  breakdown: CisoBreakdownRow[];
+}
+
+export async function getRemediationPolicy(): Promise<RemediationPolicy> {
+  const { data } = await apiClient.get<RemediationPolicy>("/api/remediation-policy");
+  return data;
+}
+
+export async function updateRemediationPolicy(policy: RemediationPolicy): Promise<RemediationPolicy> {
+  const { data } = await apiClient.put<RemediationPolicy>("/api/remediation-policy", policy);
+  return data;
+}
+
+export async function runFollowups(): Promise<{ followups: number }> {
+  const { data } = await apiClient.post("/api/remediation/followups/run");
+  return data;
+}
+
+export async function listDeadlines(params: {
+  state?: string;
+  lob?: string;
+  awaiting_vendor?: boolean;
+  search?: string;
+  limit?: number;
+}): Promise<DeadlineList> {
+  const { data } = await apiClient.get<DeadlineList>("/api/remediation/deadlines", { params });
+  return data;
+}
+
+export async function getTracking(groupId: string): Promise<TrackingDetail> {
+  const { data } = await apiClient.get<TrackingDetail>(`/api/vulnerabilities/${groupId}/tracking`);
+  return data;
+}
+
+export async function updateTracking(
+  groupId: string,
+  patch: {
+    solution_status?: string;
+    vendor_name?: string;
+    vendor_case_ref?: string;
+    next_followup_at?: string | null;
+    note?: string;
+  }
+): Promise<TrackingDetail> {
+  const { data } = await apiClient.patch<TrackingDetail>(
+    `/api/vulnerabilities/${groupId}/tracking`,
+    patch
+  );
+  return data;
+}
+
+export async function setException(
+  groupId: string,
+  payload: { reference: string; reason?: string; approver?: string; expires_at?: string | null }
+): Promise<TrackingDetail> {
+  const { data } = await apiClient.put<TrackingDetail>(
+    `/api/vulnerabilities/${groupId}/exception`,
+    payload
+  );
+  return data;
+}
+
+export async function removeException(groupId: string): Promise<TrackingDetail> {
+  const { data } = await apiClient.delete<TrackingDetail>(`/api/vulnerabilities/${groupId}/exception`);
+  return data;
+}
+
+export async function getCisoOverview(by: string, lob?: string): Promise<CisoOverview> {
+  const { data } = await apiClient.get<CisoOverview>("/api/dashboard/ciso", {
+    params: { by, ...(lob ? { lob } : {}) },
+  });
+  return data;
+}
+
+// --- Scan history, exceptions register, Tenable.sc -------------------------------
+
+export interface HostScan {
+  id: string;
+  scan_import_id: string;
+  scan_name: string | null;
+  scan_source: string | null;
+  scan_started_at: string | null;
+  scan_ended_at: string | null;
+  credentialed: boolean | null;
+  complete: boolean;
+  ip: string | null;
+  fqdn: string | null;
+  finding_count: number;
+}
+
+export async function getHostScans(hostId: string): Promise<HostScan[]> {
+  const { data } = await apiClient.get<HostScan[]>(`/api/hosts/${hostId}/scans`);
+  return data;
+}
+
+export interface RiskExceptionRecord {
+  id: string;
+  reference: string;
+  title: string | null;
+  status: "approved" | "pending" | "rejected" | "withdrawn";
+  reason: string | null;
+  approver: string | null;
+  requested_by: string | null;
+  approved_at: string | null;
+  valid_from: string | null;
+  expires_at: string | null;
+  scope: {
+    cves?: string[];
+    plugin_ids?: string[];
+    name_contains?: string;
+    hosts?: string[];
+    node_types?: string[];
+    lobs?: string[];
+    group_keys?: string[];
+  };
+  source: "manual" | "upload" | "servicenow";
+  in_force: boolean;
+  expiring_soon: boolean;
+  covered_vulnerabilities: number;
+  updated_at: string | null;
+}
+
+export interface RiskExceptionInput {
+  reference: string;
+  title?: string | null;
+  status?: string;
+  reason?: string | null;
+  approver?: string | null;
+  requested_by?: string | null;
+  expires_at?: string | null;
+  cves?: string[];
+  plugin_ids?: string[];
+  name_contains?: string;
+  hosts?: string[];
+  node_types?: string[];
+  lobs?: string[];
+}
+
+export interface TemplateField {
+  key: string;
+  label: string;
+  required: boolean;
+  help: string;
+}
+
+export interface ImportPreview {
+  columns: string[];
+  rows: number;
+  sample: Record<string, string>[];
+  suggested_mapping: Record<string, string>;
+}
+
+export interface ImportResult {
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: string[];
+}
+
+export const EXCEPTION_TEMPLATE_URL = `${apiClient.defaults.baseURL}/api/exceptions/template`;
+
+export async function listExceptions(): Promise<RiskExceptionRecord[]> {
+  const { data } = await apiClient.get<RiskExceptionRecord[]>("/api/exceptions");
+  return data;
+}
+
+export async function saveExceptionRecord(payload: RiskExceptionInput): Promise<RiskExceptionRecord> {
+  const { data } = await apiClient.put<RiskExceptionRecord>("/api/exceptions", payload);
+  return data;
+}
+
+export async function deleteExceptionRecord(id: string): Promise<void> {
+  await apiClient.delete(`/api/exceptions/${id}`);
+}
+
+export async function getExceptionFields(): Promise<TemplateField[]> {
+  const { data } = await apiClient.get<TemplateField[]>("/api/exceptions/fields");
+  return data;
+}
+
+export async function previewExceptionImport(file: File): Promise<ImportPreview> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await apiClient.post<ImportPreview>("/api/exceptions/import/preview", form);
+  return data;
+}
+
+export async function runExceptionImport(file: File, mapping: Record<string, string>): Promise<ImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("mapping", JSON.stringify(mapping));
+  const { data } = await apiClient.post<ImportResult>("/api/exceptions/import", form);
+  return data;
+}
+
+export interface ServiceNowSettings {
+  instance_url: string;
+  username: string;
+  password: ApiKeyStatus;
+  table: string;
+  query: string;
+  field_map: Record<string, string>;
+  interval_hours: number;
+  enabled: boolean;
+  last_sync: (ImportResult & { status: string; records?: number; error?: string; finished_at?: string }) | null;
+}
+
+export async function getServiceNow(): Promise<ServiceNowSettings> {
+  const { data } = await apiClient.get<ServiceNowSettings>("/api/exceptions/servicenow");
+  return data;
+}
+
+export async function saveServiceNow(
+  payload: Partial<Omit<ServiceNowSettings, "password" | "last_sync">> & { password?: string; clear_password?: boolean }
+): Promise<ServiceNowSettings> {
+  const { data } = await apiClient.put<ServiceNowSettings>("/api/exceptions/servicenow", payload);
+  return data;
+}
+
+export async function testServiceNow(): Promise<ExploitTestResult> {
+  const { data } = await apiClient.post<ExploitTestResult>("/api/exceptions/servicenow/test");
+  return data;
+}
+
+export async function syncServiceNow(): Promise<Record<string, unknown>> {
+  const { data } = await apiClient.post("/api/exceptions/servicenow/sync");
+  return data;
+}
+
+export interface TenableRule {
+  field: "repository" | "scan_name" | "ip_range";
+  value: string;
+  lob_id: string;
+}
+
+export interface TenableScSettings {
+  base_url: string;
+  verify_tls: boolean;
+  enabled: boolean;
+  interval_hours: number;
+  lookback_days: number;
+  rules: TenableRule[];
+  access_key: ApiKeyStatus;
+  secret_key: ApiKeyStatus;
+  state: {
+    status: string;
+    started_at?: string;
+    finished_at?: string;
+    error?: string;
+    imported?: { id: string; name: string; lob: string; findings: number; hosts: number }[];
+    skipped?: { id: string; name: string; reason: string }[];
+    failed?: { id: string; name: string; error?: string }[];
+  } | null;
+  recent_imports: { id: string; name: string; status: string; findings: number; hosts: number; scan_time: string | null; imported_at: string | null }[];
+}
+
+export async function getTenableSc(): Promise<TenableScSettings> {
+  const { data } = await apiClient.get<TenableScSettings>("/api/tenable-sc/settings");
+  return data;
+}
+
+export async function saveTenableSc(
+  payload: Partial<Pick<TenableScSettings, "base_url" | "verify_tls" | "enabled" | "interval_hours" | "lookback_days" | "rules">> & {
+    access_key?: string;
+    secret_key?: string;
+    clear_keys?: boolean;
+  }
+): Promise<TenableScSettings> {
+  const { data } = await apiClient.put<TenableScSettings>("/api/tenable-sc/settings", payload);
+  return data;
+}
+
+export async function testTenableSc(): Promise<ExploitTestResult> {
+  const { data } = await apiClient.post<ExploitTestResult>("/api/tenable-sc/test");
+  return data;
+}
+
+export async function getTenableScOptions(): Promise<{ repositories: { id: string; name: string }[]; recent_scans: string[] }> {
+  const { data } = await apiClient.get("/api/tenable-sc/options");
+  return data;
+}
+
+export async function syncTenableSc(): Promise<void> {
+  await apiClient.post("/api/tenable-sc/sync");
+}
+
+export const CATALOG_EXPORT_URL = (format: "xlsx" | "csv") =>
+  `${apiClient.defaults.baseURL}/api/settings/telecom-criticality/export?format=${format}`;

@@ -161,3 +161,46 @@ class CirclCache(Base):
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class CrowdStrikeCve(Base):
+    """Local copy of CrowdStrike Falcon's per-CVE vulnerability intelligence, keyed by CVE.
+
+    Filled by app/prioritization/crowdstrike_client.py from Falcon Spotlight (and, where the
+    API client has that scope, Falcon Intelligence), or from a Spotlight CSV export. The
+    scoring pipeline only ever reads this table - it never calls CrowdStrike while scoring -
+    so a run costs nothing in API quota and works when the tenant is unreachable.
+
+    Absence of a row means "CrowdStrike has told us nothing about this CVE", which is the
+    normal case for CVEs that only occur on network elements with no Falcon sensor. Scoring
+    then falls back to the public feeds (EPSS, CVSS, KEV, exploit feeds) for that CVE.
+    """
+
+    __tablename__ = "crowdstrike_cve"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    # ExPRT.AI rating: CRITICAL | HIGH | MEDIUM | LOW. CrowdStrike's own environment-aware
+    # prioritization, recalculated daily on their side. Null when the source had none.
+    exprt_rating: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    # 0 unproven, 30 exploit available, 60 easily accessible, 90 actively used in the wild.
+    exploit_status: Mapped[int | None] = mapped_column(nullable=True)
+    base_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    severity: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    vector: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_cisa_kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Adversary names CrowdStrike attributes use of this CVE to, e.g. ["LIMINAL PANDA"].
+    actors: Mapped[list] = mapped_column(JSONB, default=list)
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    # [{"title": ..., "action": ..., "reference": ..., "link": ...}] - CrowdStrike's
+    # recommended fix(es), as shown in the Spotlight console.
+    remediation: Mapped[list] = mapped_column(JSONB, default=list)
+    references: Mapped[list] = mapped_column(JSONB, default=list)
+    vendor_advisory: Mapped[list] = mapped_column(JSONB, default=list)
+    published_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Sensor-managed hosts CrowdStrike sees this CVE on (0 when known only from intelligence).
+    sensor_host_count: Mapped[int] = mapped_column(default=0)
+    # spotlight | intel | import - where the row came from.
+    source: Mapped[str] = mapped_column(String(16), default="spotlight")
+    synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

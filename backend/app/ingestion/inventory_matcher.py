@@ -120,11 +120,18 @@ def run_inventory_match(
         db.commit()
 
         # node_type/custom fields just changed on the hosts -> rebuild this LOB's groups so
-        # the dedup_key reflects the classification. Bulk AI re-prioritization is
-        # intentionally NOT run here (same POC-mode decision as scan ingestion, see
-        # app/ingestion/pipeline.py) - regrouped groups stay unscored until an admin runs a
-        # batch from the Prioritization Test page.
-        regroup_lob(db, inv.lob_id)
+        # the dedup_key reflects the classification, then rescore them: node criticality
+        # comes from the node type, so scores carried over from before the inventory are
+        # stale. Scoring is arithmetic over cached intel, so this is quick.
+        touched = regroup_lob(db, inv.lob_id)
+        if touched:
+            try:
+                from app.prioritization.pipeline import prioritize_dedup_keys
+
+                prioritize_dedup_keys(db, touched, session_factory=session_factory)
+            except Exception:
+                logger.exception("Rescore after inventory match failed for import=%s", inventory_import_id)
+                db.rollback()
 
         inv.status = "complete"
         db.commit()

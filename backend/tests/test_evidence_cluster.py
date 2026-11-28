@@ -2,6 +2,8 @@
 higher on the exploit_evidence axis than a single evidenced CVE, bounded by the
 evidence_cluster_boost_max option and never applied when nothing is evidenced."""
 
+import pytest
+
 from app.prioritization import scoring
 
 
@@ -28,7 +30,7 @@ def test_cluster_boost_scales_with_evidenced_cve_count():
     # count=9 reaches the full cap (0.25) on top of nvd_poc's 0.3.
     assert many.evidence_strength == round(single.evidence_strength + 0.25, 3)
     # count=3 earns a linear fraction ((3-1)/(9-1) = 0.25) of the cap.
-    assert few.evidence_strength == round(0.3 + 0.25 * 0.25, 3)
+    assert few.evidence_strength == pytest.approx(0.3 + 0.25 * 0.25)
     assert "3 evidenced CVEs" in few.contributions[0].detail
 
 

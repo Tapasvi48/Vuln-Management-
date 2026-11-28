@@ -1,3 +1,4 @@
+import { Tone } from "../uvm/kit";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +13,7 @@ import {
   type AssetDetail,
   type UniqueVulnerability,
 } from "../../api/client";
+import { getHostScans } from "../../api/client";
 
 /**
  * Host detail — the console drawer, not a modal dialog.
@@ -33,7 +35,7 @@ const SEVERITY_PILL_CLASS: Record<string, string> = {
   info: "s-info",
 };
 
-const TABS = ["Overview", "Attack surface", "Properties"];
+const TABS = ["Overview", "Attack surface", "Properties", "Scan history"];
 
 /**
  * Per-asset criticality as a segmented control.
@@ -363,6 +365,44 @@ export function AssetDetailDrawer({
       )}
 
       {host && tab === "Properties" && <Properties host={host} />}
+      {host && tab === "Scan history" && <ScanHistory hostId={host.id} />}
     </ConsoleDrawer>
+  );
+}
+
+
+/** Every scan that covered this asset: when, credentialed or not, complete, what it found. */
+function ScanHistory({ hostId }: { hostId: string }) {
+  const query = useQuery({ queryKey: ["host-scans", hostId], queryFn: () => getHostScans(hostId) });
+  const rows = query.data ?? [];
+  if (query.isLoading) return <p className="sub">Loading…</p>;
+  if (rows.length === 0) return <p className="sub">No scan history recorded yet — it starts with the next scan of this asset.</p>;
+  return (
+    <div className="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th style={{ textAlign: "left" }}>Scanned</th>
+            <th style={{ textAlign: "left" }}>Scan</th>
+            <th>Credentialed</th>
+            <th>Full result</th>
+            <th>Findings</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="num" style={{ padding: "8px 14px" }}>{r.scan_ended_at ? new Date(r.scan_ended_at).toLocaleString() : "—"}</td>
+              <td className="wrapcell">{r.scan_name ?? "—"}{r.scan_source === "tenable_sc" && <span className="sub"> · Tenable.sc</span>}</td>
+              <td style={{ textAlign: "center" }}>
+                <Tone tone={r.credentialed ? "low" : r.credentialed === false ? "high" : "off"}>{r.credentialed ? "Yes" : r.credentialed === false ? "No" : "Unknown"}</Tone>
+              </td>
+              <td style={{ textAlign: "center" }} title="A full result can close findings; a filtered export cannot">{r.complete ? "Yes" : "Partial"}</td>
+              <td className="num" style={{ textAlign: "center" }}>{r.finding_count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

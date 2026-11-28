@@ -16,10 +16,15 @@ history, not by this field.
 SOLUTION_AVAILABLE = "solution_available"
 SOLUTION_NOT_AVAILABLE = "solution_not_available"
 RESOLVED = "resolved"
+# The fix depends on someone outside the team - the OEM/vendor has been asked and has not
+# delivered yet. Carries a vendor name, case reference and next follow-up date on the group
+# (see app/remediation/deadlines.py); the deadline clock keeps running.
+AWAITING_VENDOR = "awaiting_vendor"
 
 SOLUTION_STATUS_VALUES: tuple[str, ...] = (
     SOLUTION_AVAILABLE,
     SOLUTION_NOT_AVAILABLE,
+    AWAITING_VENDOR,
     RESOLVED,
 )
 

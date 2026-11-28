@@ -83,3 +83,22 @@ def record_intel_lookups(
     )
     db.execute(stmt)
     db.commit()
+
+
+def record_crowdstrike_lookups(db: Session, cve_list: list[str], covered: list[str]) -> None:
+    """Hit/miss rows for the local CrowdStrike table, so the feeds table can show how much of
+    the estate's CVE set CrowdStrike actually knows - the number that says how often scoring
+    is falling back to the public feeds."""
+    unique = sorted({c.strip().upper() for c in cve_list if c and c.strip()})
+    if not unique:
+        return
+    hits = {c.upper() for c in covered}
+    stmt = insert(IntelLookup).values(
+        [{"source_id": "crowdstrike", "cve_id": cve, "hit": cve in hits} for cve in unique]
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["source_id", "cve_id"],
+        set_={"hit": stmt.excluded.hit, "last_seen_at": func.now()},
+    )
+    db.execute(stmt)
+    db.commit()

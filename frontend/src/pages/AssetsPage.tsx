@@ -240,6 +240,36 @@ export function AssetsPage() {
         },
       })),
       {
+        key: "last_scanned_at",
+        header: "Last scanned",
+        group: "Scanning",
+        render: (h) => {
+          if (!h.last_scanned_at) return <span className="dash">Never</span>;
+          const days = Math.floor((Date.now() - new Date(h.last_scanned_at).getTime()) / 86400000);
+          return (
+            <span title={new Date(h.last_scanned_at).toLocaleString()} style={{ color: days > 30 ? "#fbbf24" : undefined }}>
+              {days <= 0 ? "Today" : `${days}d ago`}
+            </span>
+          );
+        },
+      },
+      {
+        key: "last_credentialed",
+        header: "Credentialed",
+        group: "Scanning",
+        render: (h) =>
+          h.last_credentialed == null ? (
+            <span className="dash">—</span>
+          ) : h.last_credentialed ? (
+            <span style={{ color: "#4ade80" }}>Yes</span>
+          ) : (
+            <span style={{ color: "#fbbf24" }}>No</span>
+          ),
+      },
+      { key: "scan_count", header: "Scans", group: "Scanning", render: (h) => <span className="num">{h.scan_count ?? 0}</span> },
+      { key: "operating_system", header: "OS", group: "Scanning", render: (h) => text(h.operating_system) },
+      { key: "scanner_uuid", header: "Scanner host ID", group: "Scanning", render: (h) => text(h.scanner_uuid) },
+      {
         key: "vulnerabilities",
         header: "Vulnerabilities",
         group: "Findings",
@@ -250,7 +280,7 @@ export function AssetsPage() {
 
   const allKeys = useMemo(() => columns.map((c) => c.key), [columns]);
   const defaultVisible = useMemo(() => {
-    const on = ["host", "lob", "node_type", "criticality", "vulnerabilities"];
+    const on = ["host", "lob", "node_type", "criticality", "last_scanned_at", "last_credentialed", "vulnerabilities"];
     return Object.fromEntries(columns.map((c) => [c.key, on.includes(c.key)]));
   }, [columns]);
 

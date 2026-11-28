@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func
+from sqlalchemy import Boolean, DateTime, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +39,20 @@ class HostAsset(Base):
     criticality: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     custom_fields: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    # --- Scanner identity and scan history (app/ingestion/asset_identity.py) ---------------
+    # The scanner's own id for the host (Tenable host UUID / agent UUID) - the strongest
+    # identifier, stable across IP changes. MAC and OS as last reported.
+    scanner_uuid: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    mac_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    operating_system: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Every IP / FQDN / NetBIOS / MAC this asset has been seen with, so a host scanned once
+    # by name and later by IP is still one asset: {"ip": [...], "fqdn": [...], ...}.
+    identifiers: Mapped[dict] = mapped_column(JSONB, default=dict)
+    last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_scan_import_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    last_credentialed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    scan_count: Mapped[int] = mapped_column(Integer, default=0)
 
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

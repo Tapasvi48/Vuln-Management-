@@ -14,6 +14,8 @@ import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
+import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
+import GppMaybeOutlinedIcon from "@mui/icons-material/GppMaybeOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import ContactMailOutlinedIcon from "@mui/icons-material/ContactMailOutlined";
@@ -22,7 +24,6 @@ import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
 import MergeTypeOutlinedIcon from "@mui/icons-material/MergeTypeOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
-import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COLOR, RADIUS, SPACE } from "../../theme/stitch";
 import { SETTINGS_ROOT } from "./navConfig";
@@ -49,6 +50,8 @@ const RAIL: RailItem[] = [
   { label: "Dashboard", path: "/", Icon: HomeOutlinedIcon },
   { label: "Lines of business", path: "/lobs", Icon: AccountTreeOutlinedIcon },
   { label: "Unique vulnerabilities", path: "/vulnerabilities", Icon: ErrorOutlineIcon },
+  { label: "Remediation deadlines", path: "/remediation", Icon: EventAvailableOutlinedIcon },
+  { label: "Exceptions (SOD)", path: "/exceptions", Icon: GppMaybeOutlinedIcon },
   { label: "Assets", path: "/assets", Icon: DnsOutlinedIcon },
   { label: "Contacts", path: "/contacts", Icon: ContactMailOutlinedIcon },
   { label: "Email templates", path: "/email-templates", Icon: MailOutlineIcon },
@@ -56,7 +59,6 @@ const RAIL: RailItem[] = [
   { label: "Unified", path: "/unified", Icon: MergeTypeOutlinedIcon },
   { label: "Template fields", path: "/template-fields", Icon: TableChartOutlinedIcon },
   { label: "Contact types", path: "/contact-types", Icon: LabelOutlinedIcon },
-  { label: "Sandbox", path: "/sandbox", Icon: ScienceOutlinedIcon },
 ];
 
 /** Longest matching path wins, so /lobs/:id highlights "Lines of business" and "/" only

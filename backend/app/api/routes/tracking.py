@@ -1,0 +1,533 @@
+"""Remediation tracking and the CISO overview: deadlines, vendor follow-up, exceptions, the
+per-vulnerability event log, and the estate-level numbers built from them."""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.models.host_scan import VulnHostState
+from app.models.risk_context import RiskException
+from app.models.solution_status import AWAITING_VENDOR, RESOLVED, SOLUTION_STATUS_VALUES
+from app.models.template import VulnFieldDefinition
+from app.models.vulnerability_group import VulnEvent, VulnerabilityGroup
+from app.remediation import deadlines
+from app.remediation.exceptions import ExceptionIndex
+from app.schemas.tracking import (
+    BreakdownRow,
+    CisoOverview,
+    DeadlineList,
+    DeadlineRow,
+    DimensionChoice,
+    EventOut,
+    ExceptionIn,
+    RemediationPolicy,
+    TrackingDetail,
+    TrackingUpdate,
+    TrendPoint,
+)
+
+router = APIRouter(prefix="/api", tags=["remediation-tracking"])
+
+_BUCKET_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+_STATE_ORDER = {"overdue": 0, "due_soon": 1, "on_track": 2, "exception": 3, "unscored": 4, "resolved": 5}
+
+
+# --- policy ------------------------------------------------------------------
+
+
+@router.get("/remediation-policy", response_model=RemediationPolicy)
+def get_policy(db: Session = Depends(get_db)) -> RemediationPolicy:
+    return RemediationPolicy(**deadlines.get_policy(db))
+
+
+@router.put("/remediation-policy", response_model=RemediationPolicy)
+def put_policy(payload: RemediationPolicy, db: Session = Depends(get_db)) -> RemediationPolicy:
+    deadlines.set_policy(db, payload.model_dump())
+    return RemediationPolicy(**deadlines.get_policy(db))
+
+
+@router.post("/remediation/followups/run")
+def run_followups(db: Session = Depends(get_db)) -> dict:
+    """Runs the automatic follow-up sweep now instead of waiting for the scheduler."""
+    return deadlines.sweep(db)
+
+
+# --- per vulnerability ---------------------------------------------------------
+
+
+def _host_counts(db: Session, group_keys: list[str] | None = None) -> dict[str, tuple[int, int]]:
+    """group_key -> (hosts open, hosts fixed)."""
+    query = db.query(VulnHostState.group_key, VulnHostState.status)
+    if group_keys is not None:
+        query = query.filter(VulnHostState.group_key.in_(group_keys))
+    counts: dict[str, list[int]] = {}
+    for key, status in query.all():
+        pair = counts.setdefault(key, [0, 0])
+        pair[0 if status == "open" else 1] += 1
+    return {k: (v[0], v[1]) for k, v in counts.items()}
+
+
+def _tracking_fields(
+    group: VulnerabilityGroup, policy: dict, now: datetime, index: ExceptionIndex,
+    host_counts: dict[str, tuple[int, int]],
+) -> dict:
+    exc = index.for_group(group) if group.solution_status != RESOLVED else None
+    t = deadlines.tracking_for(group, policy, now, exc)
+    hosts_open, hosts_fixed = host_counts.get(group.group_key, (group.host_count or 0, 0))
+    return {
+        "group_id": group.id,
+        "solution_status": group.solution_status,
+        "state": t["state"],
+        "sla_days": t["sla_days"],
+        "due_at": t["due_at"],
+        "days_left": t["days_left"],
+        "age_days": t["age_days"],
+        "first_seen_at": group.first_seen_at,
+        "resolved_at": group.resolved_at,
+        "closed_reason": group.closed_reason,
+        "vendor_name": group.vendor_name,
+        "vendor_case_ref": group.vendor_case_ref,
+        "next_followup_at": group.next_followup_at,
+        "last_followup_at": group.last_followup_at,
+        "followup_count": group.followup_count or 0,
+        "exception_id": exc.id if exc else None,
+        "exception_ref": exc.reference if exc else None,
+        "exception_reason": exc.reason if exc else None,
+        "exception_approver": exc.approver if exc else None,
+        "exception_expires_at": exc.expires_at if exc else None,
+        "hosts_open": hosts_open,
+        "hosts_fixed": hosts_fixed,
+    }
+
+
+def _get_group(db: Session, group_id: uuid.UUID) -> VulnerabilityGroup:
+    group = db.get(VulnerabilityGroup, group_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Vulnerability not found")
+    return group
+
+
+def _detail(db: Session, group: VulnerabilityGroup) -> TrackingDetail:
+    now = datetime.now(timezone.utc)
+    events = (
+        db.query(VulnEvent)
+        .filter(VulnEvent.vulnerability_group_id == group.id)
+        .order_by(VulnEvent.created_at.desc(), VulnEvent.id)
+        .limit(100)
+        .all()
+    )
+    return TrackingDetail(
+        **_tracking_fields(
+            group, deadlines.get_policy(db), now, ExceptionIndex(db, now),
+            _host_counts(db, [group.group_key]),
+        ),
+        events=[
+            EventOut(id=e.id, kind=e.kind, detail=e.detail, actor=e.actor, created_at=e.created_at)
+            for e in events
+        ],
+    )
+
+
+@router.get("/vulnerabilities/{group_id}/tracking", response_model=TrackingDetail)
+def get_tracking(group_id: uuid.UUID, db: Session = Depends(get_db)) -> TrackingDetail:
+    return _detail(db, _get_group(db, group_id))
+
+
+@router.patch("/vulnerabilities/{group_id}/tracking", response_model=TrackingDetail)
+def update_tracking(
+    group_id: uuid.UUID, payload: TrackingUpdate, db: Session = Depends(get_db)
+) -> TrackingDetail:
+    """Status, vendor follow-up details and notes in one call. Choosing "awaiting vendor"
+    without a follow-up date sets one from the policy, so it cannot be parked and forgotten."""
+    group = _get_group(db, group_id)
+    fields = payload.model_dump(exclude_unset=True)
+    now = datetime.now(timezone.utc)
+
+    if fields.get("solution_status"):
+        if fields["solution_status"] not in SOLUTION_STATUS_VALUES:
+            raise HTTPException(status_code=400, detail="Unknown status")
+        deadlines.set_status(db, group, fields["solution_status"], now=now)
+
+    vendor_changed = False
+    for key in ("vendor_name", "vendor_case_ref"):
+        if key in fields:
+            value = (fields[key] or "").strip() or None
+            vendor_changed = vendor_changed or value != getattr(group, key)
+            setattr(group, key, value)
+    if "next_followup_at" in fields:
+        vendor_changed = vendor_changed or fields["next_followup_at"] != group.next_followup_at
+        group.next_followup_at = fields["next_followup_at"]
+
+    if group.solution_status == AWAITING_VENDOR and group.next_followup_at is None:
+        interval = deadlines.get_policy(db)["followup_interval_days"]
+        group.next_followup_at = now + timedelta(days=interval)
+        vendor_changed = True
+    if vendor_changed and group.solution_status == AWAITING_VENDOR:
+        deadlines.log_event(
+            db, group, "followup",
+            f"Awaiting {group.vendor_name or 'vendor'}"
+            + (f", case {group.vendor_case_ref}" if group.vendor_case_ref else "")
+            + (f"; next follow-up {group.next_followup_at.date().isoformat()}"
+               if group.next_followup_at else ""),
+        )
+    note = (fields.get("note") or "").strip()
+    if note:
+        deadlines.log_event(db, group, "note", note)
+
+    db.commit()
+    db.refresh(group)
+    return _detail(db, group)
+
+
+@router.put("/vulnerabilities/{group_id}/exception", response_model=TrackingDetail)
+def set_exception(
+    group_id: uuid.UUID, payload: ExceptionIn, db: Session = Depends(get_db)
+) -> TrackingDetail:
+    """Records an exception for this one vulnerability. If the reference already exists (an
+    SOD covering several), this vulnerability is added to its scope."""
+    group = _get_group(db, group_id)
+    if payload.expires_at is not None and payload.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Expiry must be in the future")
+    reference = payload.reference.strip()
+    exc = db.query(RiskException).filter(RiskException.reference == reference).one_or_none()
+    if exc is None:
+        exc = RiskException(reference=reference, status="approved", source="manual", scope={})
+        db.add(exc)
+    scope = dict(exc.scope or {})
+    keys = list(scope.get("group_keys") or [])
+    if group.group_key not in keys:
+        keys.append(group.group_key)
+    scope["group_keys"] = keys
+    exc.scope = scope
+    exc.reason = payload.reason.strip() or exc.reason
+    exc.approver = payload.approver.strip() or exc.approver
+    exc.expires_at = payload.expires_at or exc.expires_at
+    exc.status = "approved"
+    deadlines.log_event(
+        db, group, "exception",
+        f"Exception {reference} recorded"
+        + (f", approved by {exc.approver}" if exc.approver else "")
+        + (f", until {exc.expires_at.date().isoformat()}" if exc.expires_at else ", no expiry"),
+    )
+    db.commit()
+    db.refresh(group)
+    return _detail(db, group)
+
+
+@router.delete("/vulnerabilities/{group_id}/exception", response_model=TrackingDetail)
+def remove_exception(group_id: uuid.UUID, db: Session = Depends(get_db)) -> TrackingDetail:
+    """Takes this vulnerability out of the exception covering it. An exception that named
+    only this vulnerability is withdrawn; one with a wider scope (CVE, node type, a whole
+    SOD register entry) must be changed on the Exceptions page instead."""
+    group = _get_group(db, group_id)
+    exc = ExceptionIndex(db).for_group(group)
+    if exc is None:
+        return _detail(db, group)
+    scope = dict(exc.scope or {})
+    keys = list(scope.get("group_keys") or [])
+    others = {k: v for k, v in scope.items() if k != "group_keys" and v}
+    if group.group_key not in keys or others:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Covered by exception {exc.reference}, which has a wider scope - edit it on the Exceptions page.",
+        )
+    keys.remove(group.group_key)
+    if keys:
+        scope["group_keys"] = keys
+        exc.scope = scope
+    else:
+        exc.status = "withdrawn"
+    deadlines.log_event(db, group, "exception", f"Exception {exc.reference} withdrawn")
+    db.commit()
+    db.refresh(group)
+    return _detail(db, group)
+
+
+# --- deadline list -------------------------------------------------------------
+
+
+@router.get("/remediation/deadlines", response_model=DeadlineList)
+def list_deadlines(
+    state: str = "",
+    lob: str = "",
+    awaiting_vendor: bool = False,
+    search: str = "",
+    limit: int = 200,
+    db: Session = Depends(get_db),
+) -> DeadlineList:
+    """Every vulnerability with its deadline state, most urgent first. `counts` covers the
+    whole (LOB-filtered) estate so the filter tabs can show totals whatever is selected."""
+    policy = deadlines.get_policy(db)
+    now = datetime.now(timezone.utc)
+    index = ExceptionIndex(db, now)
+    host_counts = _host_counts(db)
+    query = db.query(VulnerabilityGroup)
+    if lob:
+        query = query.filter(VulnerabilityGroup.lob == lob)
+    rows = [(g, _tracking_fields(g, policy, now, index, host_counts)) for g in query.all()]
+
+    counts = {s: 0 for s in deadlines.STATES}
+    vendor_total = 0
+    for g, t in rows:
+        counts[t["state"]] += 1
+        if g.solution_status == AWAITING_VENDOR:
+            vendor_total += 1
+
+    needle = search.strip().lower()
+    selected = [
+        (g, t)
+        for g, t in rows
+        if (not state or t["state"] == state)
+        and (not awaiting_vendor or g.solution_status == AWAITING_VENDOR)
+        and (
+            not needle
+            or needle in g.vulnerability_name.lower()
+            or needle in (g.node_type or "").lower()
+            or any(needle in c.lower() for c in (g.cve_list or []))
+        )
+    ]
+    selected.sort(
+        key=lambda gt: (
+            _STATE_ORDER.get(gt[1]["state"], 9),
+            gt[1]["days_left"] if gt[1]["days_left"] is not None else 1e9,
+            _BUCKET_ORDER.get(gt[0].priority_bucket or "", 9),
+        )
+    )
+    limit = max(1, min(1000, limit))
+    return DeadlineList(
+        counts=counts,
+        awaiting_vendor=vendor_total,
+        total=len(selected),
+        items=[
+            DeadlineRow(
+                **t,
+                vulnerability_name=g.vulnerability_name,
+                node_type=g.node_type,
+                lob=g.lob,
+                owner=g.owner,
+                priority_bucket=g.priority_bucket,
+                risk_score=g.risk_score,
+                host_count=g.host_count or 0,
+                cve_list=list(g.cve_list or []),
+            )
+            for g, t in selected[:limit]
+        ],
+    )
+
+
+# --- CISO overview ---------------------------------------------------------------
+
+_IN_THE_WILD_TAGS = {
+    "exploited_in_wild", "vulncheck_kev", "active_internet_exploitation",
+    "crowdstrike_actively_used", "telecom_threat_actor", "telecom_campaign",
+}
+
+
+def _dimension_value(group: VulnerabilityGroup, dimension: str) -> str:
+    if dimension == "lob":
+        return group.lob or "Unassigned"
+    if dimension == "node_type":
+        return group.node_type or "Unclassified"
+    if dimension == "oem_vendor":
+        return group.oem_vendor or "Unknown OEM"
+    if dimension == "owner":
+        return group.owner or "No owner"
+    value = (group.custom_fields or {}).get(dimension)
+    return str(value) if value not in (None, "") else "Not set"
+
+
+def _dimensions(db: Session, groups: list[VulnerabilityGroup]) -> list[DimensionChoice]:
+    """LOB, OEM, node type and owner, then every inventory field that has values on a
+    vulnerability - which is where MSP, site and the like come from."""
+    labels = {f.field_key: f.label for f in db.query(VulnFieldDefinition).all()}
+    present: set[str] = set()
+    for g in groups:
+        present.update(k for k, v in (g.custom_fields or {}).items() if v not in (None, ""))
+    custom = sorted(present, key=lambda k: (("msp" not in k.lower()), labels.get(k, k).lower()))
+    return [
+        DimensionChoice(key="lob", label="Line of business"),
+        DimensionChoice(key="oem_vendor", label="OEM"),
+        DimensionChoice(key="node_type", label="Node type"),
+        DimensionChoice(key="owner", label="Owner"),
+        *[DimensionChoice(key=k, label=labels.get(k, k)) for k in custom],
+    ]
+
+
+@router.get("/dashboard/ciso", response_model=CisoOverview)
+def ciso_overview(by: str = "lob", lob: str = "", db: Session = Depends(get_db)) -> CisoOverview:
+    """The estate in the numbers a CISO asks for, by LOB, OEM, node type, MSP or any
+    inventory field.
+
+    Remediated means closed in the period - either confirmed by a rescan that no longer
+    finds the vulnerability on any of its hosts ("verified"), or marked resolved by a person.
+    Hosts fixed counts (vulnerability, host) pairs a rescan confirmed fixed, so partial
+    progress on a widespread vulnerability is visible before the whole thing closes.
+    Remediation rate = remediated this month / (remediated this month + still open).
+    """
+    policy = deadlines.get_policy(db)
+    now = datetime.now(timezone.utc)
+    week_ago = now - timedelta(days=7)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    query = db.query(VulnerabilityGroup)
+    if lob:
+        query = query.filter(VulnerabilityGroup.lob == lob)
+    groups = query.all()
+    dims = _dimensions(db, groups)
+    if by not in {d.key for d in dims}:
+        by = "lob"
+    index = ExceptionIndex(db, now)
+
+    group_by_key = {g.group_key: g for g in groups}
+    fixed_pairs = [
+        (key, fixed_at)
+        for key, fixed_at in db.query(VulnHostState.group_key, VulnHostState.fixed_at)
+        .filter(VulnHostState.status == "fixed", VulnHostState.fixed_at.isnot(None))
+        .all()
+        if key in group_by_key
+    ]
+
+    def is_new_month(g) -> bool:
+        return g.first_seen_at is not None and g.first_seen_at >= month_start
+
+    def closed_since(g, since) -> bool:
+        return g.solution_status == RESOLVED and g.resolved_at is not None and g.resolved_at >= since
+
+    tracked = [
+        (g, deadlines.tracking_for(g, policy, now, index.for_group(g) if g.solution_status != RESOLVED else None))
+        for g in groups
+    ]
+    open_groups = [(g, t) for g, t in tracked if g.solution_status != RESOLVED]
+
+    open_cves = {c.upper() for g, _ in open_groups for c in (g.cve_list or [])}
+    old_cves = {c.upper() for g in groups if not is_new_month(g) for c in (g.cve_list or [])}
+    new_cves = {c.upper() for g in groups if is_new_month(g) for c in (g.cve_list or [])}
+
+    recently_closed = [
+        (g.resolved_at - g.first_seen_at).total_seconds() / 86400.0
+        for g in groups
+        if closed_since(g, now - timedelta(days=90)) and g.first_seen_at is not None
+    ]
+
+    this_monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    trend = []
+    for i in range(11, -1, -1):
+        start = this_monday - timedelta(weeks=i)
+        end = start + timedelta(weeks=1)
+        trend.append(
+            TrendPoint(
+                week_start=start.date().isoformat(),
+                opened=sum(1 for g in groups if g.first_seen_at and start <= g.first_seen_at < end),
+                closed=sum(
+                    1 for g in groups
+                    if g.solution_status == RESOLVED and g.resolved_at and start <= g.resolved_at < end
+                ),
+                hosts_fixed=sum(1 for _k, f in fixed_pairs if start <= f < end),
+            )
+        )
+
+    buckets: dict[str, dict] = {}
+
+    def bucket(key: str) -> dict:
+        return buckets.setdefault(
+            key,
+            {"open": 0, "critical": 0, "high": 0, "overdue": 0, "exceptions": 0,
+             "awaiting_vendor": 0, "new_this_month": 0, "closed_this_week": 0,
+             "remediated_this_month": 0, "hosts_fixed_this_month": 0, "cves": set()},
+        )
+
+    for g, t in tracked:
+        row = bucket(_dimension_value(g, by))
+        if is_new_month(g):
+            row["new_this_month"] += 1
+        if closed_since(g, week_ago):
+            row["closed_this_week"] += 1
+        if closed_since(g, month_start):
+            row["remediated_this_month"] += 1
+        if g.solution_status == RESOLVED:
+            continue
+        row["open"] += 1
+        row["cves"].update(c.upper() for c in (g.cve_list or []))
+        if g.priority_bucket in ("critical", "high"):
+            row[g.priority_bucket] += 1
+        if t["state"] == "overdue":
+            row["overdue"] += 1
+        if t["state"] == "exception":
+            row["exceptions"] += 1
+        if g.solution_status == AWAITING_VENDOR:
+            row["awaiting_vendor"] += 1
+    for key, fixed_at in fixed_pairs:
+        if fixed_at >= month_start:
+            bucket(_dimension_value(group_by_key[key], by))["hosts_fixed_this_month"] += 1
+
+    def count_state(name: str) -> int:
+        return sum(1 for _, t in open_groups if t["state"] == name)
+
+    remediated_month = sum(1 for g in groups if closed_since(g, month_start))
+    all_exceptions = db.query(RiskException).all()
+    in_force = [e for e in all_exceptions if e.status == "approved" and (e.expires_at is None or e.expires_at > now)]
+
+    from app.models.host_asset import HostAsset
+
+    host_query = db.query(HostAsset.last_scanned_at, HostAsset.last_credentialed)
+    if lob:
+        host_query = host_query.filter(HostAsset.lob == lob)
+    hosts = host_query.all()
+    stale_before = now - timedelta(days=30)
+
+    return CisoOverview(
+        as_of=now,
+        open_total=len(open_groups),
+        open_by_priority={
+            b: sum(1 for g, _ in open_groups if (g.priority_bucket or "unscored") == b)
+            for b in ("critical", "high", "medium", "low", "unscored")
+        },
+        unique_cves_open=len(open_cves),
+        closed_this_week=sum(1 for g in groups if closed_since(g, week_ago)),
+        closed_this_month=remediated_month,
+        auto_closed_this_month=sum(
+            1 for g in groups if closed_since(g, month_start) and g.closed_reason == "not_seen_in_scan"
+        ),
+        remediated_this_week=sum(1 for g in groups if closed_since(g, week_ago)),
+        remediated_this_month=remediated_month,
+        verified_this_month=sum(
+            1 for g in groups if closed_since(g, month_start) and g.closed_reason == "not_seen_in_scan"
+        ),
+        hosts_fixed_this_week=sum(1 for _k, f in fixed_pairs if f >= week_ago),
+        hosts_fixed_this_month=sum(1 for _k, f in fixed_pairs if f >= month_start),
+        remediation_rate=(
+            round(100 * remediated_month / (remediated_month + len(open_groups)), 1)
+            if (remediated_month + len(open_groups)) else None
+        ),
+        new_this_week=sum(1 for g in groups if g.first_seen_at and g.first_seen_at >= week_ago),
+        new_this_month=sum(1 for g in groups if is_new_month(g)),
+        new_unique_cves_this_month=len(new_cves - old_cves),
+        overdue=count_state("overdue"),
+        due_soon=count_state("due_soon"),
+        within_sla=count_state("on_track") + count_state("due_soon"),
+        exceptions=count_state("exception"),
+        exception_records=len(in_force),
+        exceptions_expiring_30d=sum(
+            1 for e in in_force if e.expires_at is not None and e.expires_at <= now + timedelta(days=30)
+        ),
+        awaiting_vendor=sum(1 for g, _ in open_groups if g.solution_status == AWAITING_VENDOR),
+        exploited_open=sum(1 for g, _ in open_groups if _IN_THE_WILD_TAGS & set(g.tags or [])),
+        assets_total=len(hosts),
+        assets_stale_30d=sum(1 for t, _c in hosts if t is None or t < stale_before),
+        assets_uncredentialed=sum(1 for _t, c in hosts if c is False),
+        mean_days_to_close=(
+            round(sum(recently_closed) / len(recently_closed), 1) if recently_closed else None
+        ),
+        trend=trend,
+        dimension=by,
+        dimensions=dims,
+        breakdown=sorted(
+            (
+                BreakdownRow(key=key, unique_cves=len(row.pop("cves")), **row)
+                for key, row in buckets.items()
+            ),
+            key=lambda r: (-r.overdue, -r.critical, -r.open, r.key.lower()),
+        ),
+    )

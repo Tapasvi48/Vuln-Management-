@@ -29,32 +29,16 @@ export type SettingsSection = NavItem & { tabs: NavItem[] };
 
 export const SETTINGS_NAV: SettingsSection[] = [
   {
-    label: "AI & Feeds",
+    label: "Node criticality rules",
+    path: "/settings/legacy/scoring/node-criticality",
+    description: "Weights for any inventory field value (OEM, MSP, site).",
+    tabs: [{ label: "Field rules", path: "/settings/legacy/scoring/node-criticality" }],
+  },
+  {
+    label: "AI remediation (optional)",
     path: "/settings/legacy/ai",
-    description: "Where scoring requests go, and which exploit intel they can draw on.",
-    tabs: [
-      { label: "Model", path: "/settings/legacy/ai" },
-      { label: "Exploit feeds", path: "/settings/legacy/ai/feeds" },
-    ],
-  },
-  {
-    label: "Scoring",
-    path: "/settings/legacy/scoring",
-    description: "Signal weights and thresholds, plus the SOP rules that override them.",
-    tabs: [
-      { label: "Weights", path: "/settings/legacy/scoring" },
-      { label: "Node criticality", path: "/settings/legacy/scoring/node-criticality" },
-    ],
-  },
-  {
-    label: "Testing",
-    path: "/settings/legacy/test",
-    description: "Run a batch through the real pipeline and read the ranking it produced.",
-    tabs: [
-      { label: "Run a batch", path: "/settings/legacy/test" },
-      { label: "Results", path: "/settings/legacy/test/results" },
-      { label: "Scoring trace", path: "/settings/legacy/test/trace" },
-    ],
+    description: "On-prem model used only for the drawer's fix suggestions - never for scoring.",
+    tabs: [{ label: "Model", path: "/settings/legacy/ai" }],
   },
 ];
 

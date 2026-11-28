@@ -7,6 +7,11 @@ export const TAG_LABELS: Record<string, string> = {
   high_cvss_score: "High CVSS",
   llm_suspected_exploited: "AI-suspected Exploited",
   llm_suspected_poc: "AI-suspected PoC",
+  crowdstrike_actively_used: "Actively Used (CrowdStrike)",
+  telecom_threat_actor: "Telecom-targeting Adversary",
+  telecom_campaign: "Used Against Telecom Operators",
+  telecom_weakness: "Telecom Weak Configuration",
+  compensating_control: "Compensating Control",
 };
 
 export function tagLabel(tag: string): string {

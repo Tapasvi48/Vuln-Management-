@@ -91,18 +91,39 @@ def _resolve_scan_lob(db: Session, scan_import_id: uuid.UUID) -> str | None:
     return lob.name if lob is not None else None
 
 
-def regroup_lob(db: Session, lob_id: uuid.UUID | None) -> set[str]:
-    """Rebuild every VulnerabilityGroup for one LOB (or the pre-LOB "Unassigned" bucket when
-    lob_id is None) from scratch.
+# Fields a person (or the follow-up sweep) set on a vulnerability. Carried to its successor
+# when a regroup changes its identity, so status, vendor follow-up and notes are not lost.
+_TRACKING_FIELDS = (
+    "solution_status", "resolved_at", "closed_reason", "vendor_name", "vendor_case_ref",
+    "next_followup_at", "last_followup_at", "followup_count", "remediation",
+    "remediation_generated_at",
+)
+# The last scoring result, carried so a regrouped vulnerability is not "unscored" until the
+# next rescore.
+_SCORE_FIELDS = (
+    "priority_bucket", "priority_source", "priority_rationale", "risk_score", "score_breakdown",
+    "tags", "exploit_sources", "exploit_links", "epss_score", "is_kev", "cwe_ids",
+    "sop_rule_id", "ai_rank", "ai_rank_rationale",
+)
 
-    Called after an inventory match populates host node_type/owner/custom_fields: those
-    fields feed the dedup_key, so groups created before the match (node_type "Unclassified")
-    are stale and must be re-derived. Also called after a scan delete, so a scan's groups
-    don't outlive the findings that created them. Deletes the LOB's existing groups/instances
-    - manual status edits on those groups are lost, which is acceptable because their identity
-    changed - then re-runs grouping over all of the LOB's (or unassigned) scans. Returns
-    touched dedup_keys.
+
+def regroup_lob(db: Session, lob_id: uuid.UUID | None) -> set[str]:
+    """Re-derive one LOB's vulnerability groups (or the pre-LOB "Unassigned" bucket) from its
+    scans - after an inventory match changed node types, after a scan was deleted, or after
+    the dedup fields changed.
+
+    In place, not delete-and-recreate. A group whose identity (group_key) is unchanged keeps
+    its row - and with it its status, deadline history, vendor follow-up, event log and
+    remediation tickets. A group whose identity changed (typically "Unclassified" becoming a
+    real node type once the inventory is applied) hands that history to its successor when
+    its findings all moved to one group; a group none of whose findings remain is deleted.
+    Per-host open/fixed state is then replayed (app/remediation/lifecycle.py), so first-seen
+    dates come from the scans themselves and deadlines do not restart. Returns touched
+    dedup_keys.
     """
+    from app.models.remediation import RemediationTicket
+    from app.models.vulnerability_group import VulnEvent
+
     if lob_id is None:
         lob_name = "Unassigned"
         scan_ids = [
@@ -118,24 +139,81 @@ def regroup_lob(db: Session, lob_id: uuid.UUID | None) -> set[str]:
             for row in db.query(ScanImport.id).filter(ScanImport.lob_id == lob_id).all()
         ]
 
-    stale_group_ids = [
-        row[0]
-        for row in db.query(VulnerabilityGroup.id)
-        .filter(VulnerabilityGroup.lob == lob_name)
-        .all()
-    ]
-    if stale_group_ids:
+    old_groups = db.query(VulnerabilityGroup).filter(VulnerabilityGroup.lob == lob_name).all()
+    old_ids = [g.id for g in old_groups]
+    finding_to_old: dict = {}
+    if old_ids:
+        for finding_id, group_id in (
+            db.query(VulnerabilityGroupInstance.normalized_finding_id,
+                     VulnerabilityGroupInstance.vulnerability_group_id)
+            .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(old_ids))
+            .all()
+        ):
+            finding_to_old[finding_id] = group_id
         db.query(VulnerabilityGroupInstance).filter(
-            VulnerabilityGroupInstance.vulnerability_group_id.in_(stale_group_ids)
+            VulnerabilityGroupInstance.vulnerability_group_id.in_(old_ids)
         ).delete(synchronize_session=False)
-        db.query(VulnerabilityGroup).filter(
-            VulnerabilityGroup.id.in_(stale_group_ids)
-        ).delete(synchronize_session=False)
+        # Aggregates are rebuilt from the findings that remain, so a deleted scan's worse
+        # severity or extra CVEs do not linger.
+        for group in old_groups:
+            group.max_severity = "info"
+            group.max_cvss_v3 = None
+            group.max_cvss_v2 = None
+            group.cve_list = []
+            group.host_count = 0
         db.commit()
 
     touched: set[str] = set()
     for scan_id in scan_ids:
         touched |= group_scan_findings(db, scan_id)
+
+    if old_ids:
+        new_of: dict = {}
+        for finding_id, group_id in (
+            db.query(VulnerabilityGroupInstance.normalized_finding_id,
+                     VulnerabilityGroupInstance.vulnerability_group_id)
+            .filter(VulnerabilityGroupInstance.normalized_finding_id.in_(list(finding_to_old)))
+            .all()
+        ):
+            new_of[finding_id] = group_id
+        still_used = {
+            row[0]
+            for row in db.query(VulnerabilityGroupInstance.vulnerability_group_id)
+            .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(old_ids))
+            .distinct()
+            .all()
+        }
+        for old in old_groups:
+            if old.id in still_used:
+                continue
+            successors = {new_of[f] for f, g in finding_to_old.items() if g == old.id and f in new_of}
+            if len(successors) == 1:
+                new = db.get(VulnerabilityGroup, successors.pop())
+                if new is not None and new.id != old.id:
+                    if new.solution_status == old.solution_status or new.solution_status in (None, "solution_not_available"):
+                        for name in _TRACKING_FIELDS:
+                            setattr(new, name, getattr(old, name))
+                    if not new.priority_bucket:
+                        for name in _SCORE_FIELDS:
+                            setattr(new, name, getattr(old, name))
+                    db.query(VulnEvent).filter(VulnEvent.vulnerability_group_id == old.id).update(
+                        {"vulnerability_group_id": new.id}, synchronize_session=False
+                    )
+                    taken = {
+                        r[0] for r in db.query(RemediationTicket.contact_id)
+                        .filter(RemediationTicket.vulnerability_group_id == new.id).all()
+                    }
+                    for ticket in db.query(RemediationTicket).filter(
+                        RemediationTicket.vulnerability_group_id == old.id
+                    ).all():
+                        if ticket.contact_id not in taken:
+                            ticket.vulnerability_group_id = new.id
+            db.delete(old)
+        db.commit()
+
+    from app.remediation.lifecycle import refresh_lob
+
+    refresh_lob(db, lob_name)
     return touched
 
 
@@ -194,6 +272,12 @@ def group_scan_findings(db: Session, scan_import_id: uuid.UUID) -> set[str]:
     group_cache: dict[str, VulnerabilityGroup] = {}
 
     for normalized, raw, host in rows:
+        # Informational results (severity 0: scan information, service detection, OS
+        # identification) are facts about the host, not vulnerabilities. They stay on the
+        # raw findings and still prove the host was scanned (host_scan), but never become a
+        # vulnerability to fix, count or chase.
+        if (normalized.normalized_severity or "").lower() == "info":
+            continue
         # The scan's LOB is the source of truth; host.lob (set by inventory) is a fallback
         # for pre-LOB scans that never carried a lob_id.
         lob = scan_lob or host.lob

@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "../components/uvm/Icon";
-import { Funnel } from "../components/uvm/Funnel";
 import { VulnerabilityExplorer } from "../components/uvm/VulnerabilityExplorer";
 import { riskScoreOf } from "../components/lob/LobDetailDrawer";
 import {
@@ -110,8 +109,6 @@ export function UniqueVulnerabilitiesPage() {
           badge="b-emerald"
         />
       </section>
-
-      <Funnel />
 
       <VulnerabilityExplorer initialSearch={searchParams.get("search") ?? undefined} />
     </div>

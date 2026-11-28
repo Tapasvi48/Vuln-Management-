@@ -51,7 +51,8 @@ import {
 const PAGE_DESCRIPTION =
   "Weight (1-10, higher = more critical) any inventory field value - node type, OEM, MSP, or " +
   "any other mapped inventory field. This is the raw input to the node criticality signal on " +
-  "the Scoring page. Anything you don't set scores 5 (average). A per-asset criticality label " +
+  "the Scoring page. A node type you don't set here takes its rating from the telecom catalog " +
+  "(Settings > Node criticality); anything else you don't set scores 5. A per-asset criticality label " +
   "on the inventory table overrides these weights when present. Apply saved weights with a " +
   "prioritization run.";
 
@@ -231,8 +232,9 @@ export function NodeCriticalityPage() {
   const selectedValue = selectedField?.values.find(
     (v: CriticalityValue) => v.value === selected?.value
   );
+  const selectedFallback = selectedValue?.catalog_weight ?? defaultWeight;
   const selectedWeight = selected
-    ? (rules[selected.fieldKey]?.[selected.value] ?? defaultWeight)
+    ? (rules[selected.fieldKey]?.[selected.value] ?? selectedFallback)
     : defaultWeight;
   const selectedIsSet =
     selected !== null && rules[selected.fieldKey]?.[selected.value] !== undefined;
@@ -380,7 +382,10 @@ export function NodeCriticalityPage() {
                 {visibleValues.map((v: CriticalityValue) => {
                   const key = activeField!.field_key;
                   const isSet = rules[key]?.[v.value] !== undefined;
-                  const weight = rules[key]?.[v.value] ?? defaultWeight;
+                  // Unset values score what the telecom catalog rates them, when it knows
+                  // the node type - show that, not a misleading flat default.
+                  const fallback = v.catalog_weight ?? defaultWeight;
+                  const weight = rules[key]?.[v.value] ?? fallback;
                   const isSelected =
                     selected?.fieldKey === key && selected?.value === v.value;
                   return (
@@ -401,7 +406,11 @@ export function NodeCriticalityPage() {
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           {v.host_count} host{v.host_count === 1 ? "" : "s"} ·{" "}
-                          {isSet ? weightLabel(weight) : `default ${defaultWeight}`}
+                          {isSet
+                            ? weightLabel(weight)
+                            : v.catalog_weight != null
+                              ? `catalog ${v.catalog_weight} (${v.catalog_entry})`
+                              : `default ${defaultWeight}`}
                         </Typography>
                       </Box>
                       <WeightStepper
@@ -491,13 +500,16 @@ export function NodeCriticalityPage() {
                     disabled={!selectedIsSet}
                     onClick={() => setWeight(selected.fieldKey, selected.value, null)}
                   >
-                    Reset to default ({defaultWeight})
+                    Reset to {selectedValue?.catalog_weight != null ? "catalog" : "default"} (
+                    {selectedFallback})
                   </Button>
                 </Stack>
                 <Typography variant="caption" color="text.secondary">
                   {selectedIsSet
                     ? "This value carries an explicit weight."
-                    : `Scores the default ${defaultWeight}/10 (average) because no weight is set.`}
+                    : selectedValue?.catalog_weight != null
+                      ? `No weight set, so it scores ${selectedValue.catalog_weight}/10 from the telecom catalog (${selectedValue.catalog_entry}).`
+                      : `Scores the default ${defaultWeight}/10 (average) because no weight is set.`}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   Highest matching weight wins when a host matches several values. A per-asset
