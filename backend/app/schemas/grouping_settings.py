@@ -40,6 +40,10 @@ class CriticalityRuleValue(BaseModel):
     host_count: int
     # Current weight for this value, or null when unset (scores default_weight).
     weight: int | None = None
+    # What the telecom catalog rates this value (node_type values only), and the entry it
+    # matched - what the value scores when no explicit weight is set. Null = no match.
+    catalog_weight: int | None = None
+    catalog_entry: str | None = None
 
 
 class CriticalityFieldValues(BaseModel):
@@ -50,3 +54,104 @@ class CriticalityFieldValues(BaseModel):
 
 class CriticalityValuesOut(BaseModel):
     fields: list[CriticalityFieldValues]
+
+
+class TelecomFactorOut(BaseModel):
+    key: str
+    label: str
+    help: str
+    weight: float
+    default_weight: float
+
+
+class TelecomMatchedValue(BaseModel):
+    value: str
+    host_count: int
+    # True when an explicit Node criticality rule overrides the catalog for this value.
+    overridden_by_rule: bool = False
+
+
+class TelecomEntryOut(BaseModel):
+    id: str
+    name: str
+    domain: str
+    aliases: list[str]
+    factors: dict[str, int]
+    default_factors: dict[str, int] | None = None
+    rationale: str
+    criticality: int
+    builtin: bool
+    overridden: bool = False
+    # Node types in this estate's inventory that resolve to this entry.
+    matched_values: list[TelecomMatchedValue] = []
+
+
+class TelecomSuggestion(BaseModel):
+    id: str
+    name: str
+    criticality: int
+
+
+class TelecomInventoryRow(BaseModel):
+    """One inventory node type and how it is being read."""
+
+    value: str
+    host_count: int
+    # manual (admin chose the entry) | auto (matched by name) | none
+    match: str
+    entry_id: str | None = None
+    entry_name: str | None = None
+    # What the catalog rates it; null when nothing matched.
+    catalog_criticality: int | None = None
+    # An explicit 1-10 override set for this exact value; wins over the catalog.
+    rule_weight: int | None = None
+    # What it scores today, after precedence.
+    effective_criticality: int
+    suggestions: list[TelecomSuggestion] = []
+
+
+class TelecomProfileOut(BaseModel):
+    enabled: bool
+    inventory: list[TelecomInventoryRow] = []
+    factors: list[TelecomFactorOut]
+    entries: list[TelecomEntryOut]
+    # Inventory node types no entry matches - these score the default until a custom node
+    # type or an explicit rule covers them.
+    unmatched_values: list[TelecomMatchedValue]
+    default_weight: int = 5
+    # Share of the criticality taken from the node's single highest factor (0-1).
+    peak_share: float
+    default_peak_share: float
+    formula: str
+
+
+class TelecomCustomEntryIn(BaseModel):
+    id: str | None = None
+    name: str
+    domain: str = "Custom"
+    aliases: list[str] = []
+    factors: dict[str, int] = {}
+    rationale: str = ""
+
+
+class TelecomProfileUpdate(BaseModel):
+    """Every field optional so one control can save alone."""
+
+    enabled: bool | None = None
+    factor_weights: dict[str, float] | None = None
+    peak_share: float | None = None
+    # {inventory value: entry id} - null/"" removes a manual mapping.
+    mappings: dict[str, str | None] | None = None
+    # {inventory value: 1-10} explicit overrides - null removes one.
+    node_type_rules: dict[str, int | None] | None = None
+    custom_entries: list[TelecomCustomEntryIn] | None = None
+    factor_overrides: dict[str, dict[str, int]] | None = None
+
+
+class TelecomResolveOut(BaseModel):
+    node_type: str
+    matched: bool
+    entry_id: str | None = None
+    entry_name: str | None = None
+    criticality: int
+    reason: str

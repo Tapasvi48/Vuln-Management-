@@ -1,0 +1,703 @@
+"""CrowdStrike Falcon vulnerability intelligence -> the local crowdstrike_cve table.
+
+What is pulled, and from where
+------------------------------
+* Falcon Spotlight (`/spotlight/combined/vulnerabilities/v1`, scope "Vulnerabilities: Read").
+  Spotlight returns one row per (host, vulnerability); every row carries a `cve` object with
+  CrowdStrike's own assessment of that CVE - the ExPRT.AI rating, exploit status, CISA KEV
+  flag, attributed adversaries and the recommended remediation. We keep the per-CVE part and
+  count the hosts.
+* Falcon Intelligence (`/intel/...vulnerabilities...`, scope "Intel: Read"), optional. Used
+  only for CVEs our scans found that Spotlight returned nothing for.
+* A Spotlight CSV export, for tenants where an API client cannot be issued.
+
+The limitation that shapes everything else
+------------------------------------------
+Spotlight only knows a CVE if a host running the Falcon sensor has it. Routers, base stations
+and most vendor network functions do not run the sensor, so many CVEs in a Nessus scan of a
+telecom estate will never appear here. That is why the scorer treats "no CrowdStrike row" as
+missing data and falls back to the public feeds, rather than scoring it as low risk.
+
+Three ways rows arrive (see sync())
+-----------------------------------
+1. estate - every open Spotlight vulnerability in the tenant, paged.
+2. targeted - `cve.id:[...]` lookups for CVEs present in our scan data but not yet local;
+   this also returns CVEs Spotlight has only seen as closed.
+3. intel - Falcon Intelligence for whatever is still missing.
+
+Scoring never calls this module's network functions; it reads the table via get_cs_intel().
+
+SECURITY: the client secret and the bearer token never go into a log line, an exception
+message we raise, or a return value. _safe_error() is what turns a failure into text.
+"""
+
+import csv
+import io
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+import httpx
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models.threat_intel import CrowdStrikeCve
+from app.models.vulnerability_group import VulnerabilityGroup
+from app.settings_store import (
+    CROWDSTRIKE_SYNC_STATE_KEY,
+    get_crowdstrike_settings,
+    get_secret,
+    set_setting,
+)
+
+logger = logging.getLogger(__name__)
+
+_CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
+
+EXPRT_RATINGS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+_EXPRT_RANK = {rating: rank for rank, rating in enumerate(reversed(EXPRT_RATINGS), start=1)}
+
+# Spotlight's exploit_status scale.
+EXPLOIT_UNPROVEN = 0
+EXPLOIT_AVAILABLE = 30
+EXPLOIT_EASILY_ACCESSIBLE = 60
+EXPLOIT_ACTIVELY_USED = 90
+
+EXPLOIT_STATUS_LABELS = {
+    EXPLOIT_UNPROVEN: "unproven",
+    EXPLOIT_AVAILABLE: "exploit available",
+    EXPLOIT_EASILY_ACCESSIBLE: "easily accessible",
+    EXPLOIT_ACTIVELY_USED: "actively used",
+}
+
+# Text forms seen in console exports and the Intelligence API.
+_EXPLOIT_STATUS_TEXT = {
+    "unproven": EXPLOIT_UNPROVEN,
+    "none": EXPLOIT_UNPROVEN,
+    "available": EXPLOIT_AVAILABLE,
+    "exploit available": EXPLOIT_AVAILABLE,
+    "poc": EXPLOIT_AVAILABLE,
+    "easily accessible": EXPLOIT_EASILY_ACCESSIBLE,
+    "easily_accessible": EXPLOIT_EASILY_ACCESSIBLE,
+    "actively used": EXPLOIT_ACTIVELY_USED,
+    "actively_used": EXPLOIT_ACTIVELY_USED,
+    "actively exploited": EXPLOIT_ACTIVELY_USED,
+}
+
+_SPOTLIGHT_PATH = "/spotlight/combined/vulnerabilities/v1"
+_INTEL_QUERY_PATH = "/intel/queries/vulnerabilities/v1"
+_INTEL_ENTITY_PATH = "/intel/entities/vulnerabilities/GET/v1"
+_PAGE_LIMIT = 5000  # Spotlight's maximum page size
+_CVE_FILTER_BATCH = 50  # CVE ids per targeted FQL filter - keeps the URL well under limits
+_UPSERT_BATCH = 500
+
+
+class CrowdStrikeError(Exception):
+    """A failure with a message that is safe to show an admin."""
+
+
+# ---------------------------------------------------------------------------
+# Parsing - pure functions, no network, covered by tests/test_crowdstrike.py
+# ---------------------------------------------------------------------------
+
+
+def normalize_exprt(value) -> str | None:
+    text = str(value or "").strip().upper()
+    return text if text in _EXPRT_RANK else None
+
+
+def normalize_exploit_status(value) -> int | None:
+    """Spotlight sends 0/30/60/90; exports and the Intelligence API send words."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = int(value)
+    else:
+        text = str(value).strip().lower()
+        if text in _EXPLOIT_STATUS_TEXT:
+            return _EXPLOIT_STATUS_TEXT[text]
+        try:
+            number = int(float(text))
+        except ValueError:
+            return None
+    # Snap to the scale so an unexpected value still lands on a known tier.
+    for threshold in (EXPLOIT_ACTIVELY_USED, EXPLOIT_EASILY_ACCESSIBLE, EXPLOIT_AVAILABLE):
+        if number >= threshold:
+            return threshold
+    return EXPLOIT_UNPROVEN
+
+
+def _as_float(value) -> float | None:
+    try:
+        return None if value in (None, "") else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in ("true", "yes", "y", "1")
+
+
+def _as_list(value) -> list:
+    if value is None or value == "":
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
+
+def _actor_names(value) -> list[str]:
+    """Actors arrive as plain names (Spotlight) or objects with a name (Intelligence)."""
+    names: list[str] = []
+    for item in _as_list(value):
+        name = item.get("name") if isinstance(item, dict) else item
+        name = str(name or "").strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def parse_spotlight_row(resource: dict) -> dict | None:
+    """One Spotlight vulnerability resource -> a crowdstrike_cve row dict, or None when the
+    resource has no usable CVE id (Spotlight also reports non-CVE misconfigurations)."""
+    cve = resource.get("cve") or {}
+    cve_id = str(cve.get("id") or "").strip().upper()
+    if not _CVE_RE.fullmatch(cve_id):
+        return None
+
+    remediation = []
+    for entity in ((resource.get("remediation") or {}).get("entities") or []):
+        if not isinstance(entity, dict):
+            continue
+        item = {
+            key: entity.get(key)
+            for key in ("title", "action", "reference", "link", "vendor_url")
+            if entity.get(key)
+        }
+        if item and item not in remediation:
+            remediation.append(item)
+
+    cisa = cve.get("cisa_info") or {}
+    return {
+        "cve_id": cve_id,
+        "exprt_rating": normalize_exprt(cve.get("exprt_rating")),
+        "exploit_status": normalize_exploit_status(cve.get("exploit_status")),
+        "base_score": _as_float(cve.get("base_score")),
+        "severity": (str(cve.get("severity") or "").strip().upper() or None),
+        "vector": (str(cve.get("vector") or "").strip()[:128] or None),
+        "is_cisa_kev": _as_bool(cisa.get("is_cisa_kev")),
+        "actors": _actor_names(cve.get("actors")),
+        "description": (str(cve.get("description") or "").strip() or None),
+        "remediation": remediation,
+        "references": [str(r) for r in _as_list(cve.get("references"))][:50],
+        "vendor_advisory": [str(r) for r in _as_list(cve.get("vendor_advisory"))][:50],
+        "published_date": (str(cve.get("published_date") or "").strip()[:40] or None),
+        "source": "spotlight",
+    }
+
+
+def parse_intel_row(resource: dict) -> dict | None:
+    """One Falcon Intelligence vulnerability entity -> a row dict. The Intelligence API has
+    no ExPRT rating (that is a Spotlight product), so exprt_rating stays null and the scorer
+    uses the exploit status and actors only."""
+    cve_id = str(resource.get("cve") or resource.get("id") or "").strip().upper()
+    if not _CVE_RE.fullmatch(cve_id):
+        return None
+    cvss = resource.get("cvss_v3_base") or resource.get("cvss_v2_base") or {}
+    actors = _actor_names(resource.get("related_actors")) or _actor_names(resource.get("actors"))
+    return {
+        "cve_id": cve_id,
+        "exprt_rating": normalize_exprt(resource.get("exprt_rating")),
+        "exploit_status": normalize_exploit_status(resource.get("exploit_status")),
+        "base_score": _as_float(cvss.get("score") if isinstance(cvss, dict) else None),
+        "severity": (
+            str((cvss.get("severity") if isinstance(cvss, dict) else None)
+                or resource.get("severity") or "").strip().upper() or None
+        ),
+        "vector": (
+            str(cvss.get("vector") or "").strip()[:128] or None if isinstance(cvss, dict) else None
+        ),
+        "is_cisa_kev": False,
+        "actors": actors,
+        "description": (str(resource.get("description") or "").strip() or None),
+        "remediation": [],
+        "references": [
+            str(r.get("url") if isinstance(r, dict) else r)
+            for r in _as_list(resource.get("references"))
+        ][:50],
+        "vendor_advisory": [],
+        "published_date": (str(resource.get("publish_date") or "").strip()[:40] or None),
+        "source": "intel",
+    }
+
+
+def merge_rows(existing: dict | None, new: dict) -> dict:
+    """Combines two sightings of the same CVE. Spotlight repeats the CVE object on every host
+    row, so the fields normally agree; where they do not, the more severe value is kept and
+    list fields are unioned."""
+    if existing is None:
+        merged = dict(new)
+        merged.setdefault("sensor_host_count", 0)
+        return merged
+    merged = dict(existing)
+    if _EXPRT_RANK.get(new.get("exprt_rating") or "", 0) > _EXPRT_RANK.get(
+        merged.get("exprt_rating") or "", 0
+    ):
+        merged["exprt_rating"] = new["exprt_rating"]
+    for key in ("exploit_status", "base_score"):
+        if new.get(key) is not None and (merged.get(key) is None or new[key] > merged[key]):
+            merged[key] = new[key]
+    merged["is_cisa_kev"] = bool(merged.get("is_cisa_kev") or new.get("is_cisa_kev"))
+    for key in ("severity", "vector", "description", "published_date"):
+        if not merged.get(key) and new.get(key):
+            merged[key] = new[key]
+    for key in ("actors", "remediation", "references", "vendor_advisory"):
+        combined = list(merged.get(key) or [])
+        for item in new.get(key) or []:
+            if item not in combined:
+                combined.append(item)
+        merged[key] = combined
+    return merged
+
+
+# Column names accepted in a CSV import, normalized (lower-case, alphanumerics only). The
+# Spotlight console export has changed its headers over time, so several spellings map to
+# each field; anything unrecognised is ignored.
+_CSV_COLUMNS = {
+    "cve_id": ("cveid", "cve", "vulnerabilityid", "cveids"),
+    "exprt_rating": ("exprtrating", "exprt", "exprtairating", "exprtseverity"),
+    "exploit_status": ("exploitstatus", "exploitstatusvalue", "exploitability"),
+    "base_score": ("basescore", "cvssbasescore", "cvssscore", "cvss", "cvebasescore"),
+    "severity": ("severity", "cveseverity", "cvssseverity"),
+    "vector": ("vector", "cvssvector"),
+    "is_cisa_kev": ("cisakev", "iscisakev", "cisaknownexploited", "kev"),
+    "actors": ("actors", "adversaries", "threatactors"),
+    "description": ("description", "cvedescription"),
+    "remediation": ("remediation", "recommendedremediation", "remediationdetails",
+                    "recommendedremediations"),
+    "published_date": ("publisheddate", "cvepublisheddate", "publishdate"),
+    "host": ("hostname", "host", "hostid", "aid", "sensorid"),
+}
+
+
+def _norm_header(header: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (header or "").lower())
+
+
+def parse_csv_export(content: bytes | str) -> tuple[dict[str, dict], int]:
+    """A Spotlight CSV export (or any CSV with a CVE column) -> ({cve_id: row}, rows_read).
+
+    One CSV line is one host/vulnerability pair, so the same CVE repeats; rows are merged and
+    distinct hosts counted. Raises CrowdStrikeError when no CVE column can be found.
+    """
+    text = content.decode("utf-8-sig", errors="replace") if isinstance(content, bytes) else content
+    reader = csv.DictReader(io.StringIO(text))
+    headers = {_norm_header(h): h for h in (reader.fieldnames or []) if h}
+    column = {
+        field_name: next((headers[a] for a in aliases if a in headers), None)
+        for field_name, aliases in _CSV_COLUMNS.items()
+    }
+    if column["cve_id"] is None:
+        raise CrowdStrikeError(
+            "No CVE column found. Expected a header such as 'CVE ID'; got: "
+            + ", ".join(list(reader.fieldnames or [])[:12])
+        )
+
+    def cell(row: dict, field_name: str) -> str:
+        name = column[field_name]
+        return str(row.get(name) or "").strip() if name else ""
+
+    merged: dict[str, dict] = {}
+    hosts: dict[str, set[str]] = {}
+    rows_read = 0
+    for row in reader:
+        rows_read += 1
+        for match in _CVE_RE.finditer(cell(row, "cve_id")):
+            cve_id = match.group(0).upper()
+            remediation_text = cell(row, "remediation")
+            parsed = {
+                "cve_id": cve_id,
+                "exprt_rating": normalize_exprt(cell(row, "exprt_rating")),
+                "exploit_status": normalize_exploit_status(cell(row, "exploit_status")),
+                "base_score": _as_float(cell(row, "base_score")),
+                "severity": cell(row, "severity").upper() or None,
+                "vector": cell(row, "vector")[:128] or None,
+                "is_cisa_kev": _as_bool(cell(row, "is_cisa_kev")),
+                "actors": [
+                    a.strip() for a in re.split(r"[;,|]", cell(row, "actors")) if a.strip()
+                ],
+                "description": cell(row, "description") or None,
+                "remediation": [{"title": remediation_text}] if remediation_text else [],
+                "references": [],
+                "vendor_advisory": [],
+                "published_date": cell(row, "published_date")[:40] or None,
+                "source": "import",
+            }
+            merged[cve_id] = merge_rows(merged.get(cve_id), parsed)
+            host = cell(row, "host")
+            if host:
+                hosts.setdefault(cve_id, set()).add(host)
+    for cve_id, row in merged.items():
+        row["sensor_host_count"] = len(hosts.get(cve_id, ()))
+    return merged, rows_read
+
+
+# ---------------------------------------------------------------------------
+# Persistence
+# ---------------------------------------------------------------------------
+
+_ROW_COLUMNS = (
+    "exprt_rating", "exploit_status", "base_score", "severity", "vector", "is_cisa_kev",
+    "actors", "description", "remediation", "references", "vendor_advisory",
+    "published_date", "sensor_host_count", "source",
+)
+
+
+def upsert_rows(db: Session, rows: dict[str, dict]) -> int:
+    """Writes merged rows. A row replaces what was stored for that CVE, except that a sync
+    which carries no ExPRT rating (Intelligence, a sparse CSV) never erases one already held
+    from Spotlight."""
+    if not rows:
+        return 0
+    now = datetime.now(timezone.utc)
+    payload = [
+        {"cve_id": cve_id, **{c: row.get(c) for c in _ROW_COLUMNS}, "synced_at": now}
+        for cve_id, row in rows.items()
+    ]
+    for item in payload:
+        item["sensor_host_count"] = int(item.get("sensor_host_count") or 0)
+        item["is_cisa_kev"] = bool(item.get("is_cisa_kev"))
+        item["source"] = item.get("source") or "spotlight"
+        for key in ("actors", "remediation", "references", "vendor_advisory"):
+            item[key] = item.get(key) or []
+    table = CrowdStrikeCve.__table__
+    for start in range(0, len(payload), _UPSERT_BATCH):
+        stmt = insert(table).values(payload[start:start + _UPSERT_BATCH])
+        excluded = stmt.excluded
+        updates = {c: getattr(excluded, c) for c in _ROW_COLUMNS}
+        updates["synced_at"] = excluded.synced_at
+        for keep in ("exprt_rating", "exploit_status", "base_score"):
+            updates[keep] = _coalesce(getattr(excluded, keep), table.c[keep])
+        db.execute(stmt.on_conflict_do_update(index_elements=[table.c.cve_id], set_=updates))
+    db.commit()
+    return len(payload)
+
+
+def _coalesce(new, old):
+    from sqlalchemy import func
+
+    return func.coalesce(new, old)
+
+
+@dataclass
+class CsIntel:
+    """What scoring needs from CrowdStrike for one finding's CVE set."""
+
+    # CVEs CrowdStrike had a row for - empty means "no CrowdStrike data", not "low risk".
+    covered: list[str] = field(default_factory=list)
+    exprt_rating: str | None = None  # the most severe rating across the CVEs
+    exploit_status: int | None = None  # the highest status across the CVEs
+    is_cisa_kev: bool = False
+    base_score: float | None = None
+    # CVSS vector of the highest-scoring covered CVE.
+    vector: str | None = None
+    actors: list[str] = field(default_factory=list)
+    remediation: list[dict] = field(default_factory=list)
+
+    @property
+    def has_data(self) -> bool:
+        return bool(self.covered)
+
+    @property
+    def exploit_status_label(self) -> str | None:
+        return EXPLOIT_STATUS_LABELS.get(self.exploit_status) if self.exploit_status is not None else None
+
+
+def get_cs_intel(db: Session, cve_ids: list[str]) -> CsIntel:
+    """Aggregates the local CrowdStrike rows for a CVE set. Table read only - no network."""
+    unique = sorted({c.strip().upper() for c in cve_ids if c and c.strip()})
+    result = CsIntel()
+    if not unique:
+        return result
+    for row in db.query(CrowdStrikeCve).filter(CrowdStrikeCve.cve_id.in_(unique)).all():
+        result.covered.append(row.cve_id)
+        if _EXPRT_RANK.get(row.exprt_rating or "", 0) > _EXPRT_RANK.get(
+            result.exprt_rating or "", 0
+        ):
+            result.exprt_rating = row.exprt_rating
+        if row.exploit_status is not None and (
+            result.exploit_status is None or row.exploit_status > result.exploit_status
+        ):
+            result.exploit_status = row.exploit_status
+        if row.base_score is not None and (
+            result.base_score is None or row.base_score > result.base_score
+        ):
+            result.base_score = row.base_score
+            result.vector = row.vector or result.vector
+        elif result.vector is None and row.vector:
+            result.vector = row.vector
+        result.is_cisa_kev = result.is_cisa_kev or bool(row.is_cisa_kev)
+        for actor in row.actors or []:
+            if actor not in result.actors:
+                result.actors.append(actor)
+        for item in row.remediation or []:
+            if item not in result.remediation:
+                result.remediation.append(item)
+    result.covered.sort()
+    return result
+
+
+def _actor_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def telecom_actors_in(actors: list[str], watchlist: list[str]) -> list[str]:
+    """Which of a CVE's attributed adversaries are on the telecom watchlist. Compared with
+    spacing and case removed, so "LightBasin" matches "LIGHT BASIN"."""
+    wanted = {_actor_key(name) for name in watchlist if _actor_key(name)}
+    return [actor for actor in actors if _actor_key(actor) in wanted]
+
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+
+
+def _safe_error(exc: Exception) -> str:
+    """Admin-facing text for a failure. Built from the status code and CrowdStrike's own
+    error message only - never from the request, which carries the credentials."""
+    if isinstance(exc, CrowdStrikeError):
+        return str(exc)
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        message = ""
+        try:
+            errors = exc.response.json().get("errors") or []
+            message = "; ".join(str(e.get("message") or "") for e in errors if isinstance(e, dict))
+        except Exception:  # noqa: BLE001 - a non-JSON error body just means no extra detail
+            message = ""
+        hint = {
+            401: "the client ID or secret was rejected",
+            403: "the API client lacks the required scope",
+            404: "endpoint not found - check the API base URL matches your Falcon cloud",
+            429: "rate limited by CrowdStrike - try again shortly",
+        }.get(status, "")
+        return " - ".join(part for part in (f"HTTP {status}", hint, message[:300]) if part)
+    if isinstance(exc, httpx.HTTPError):
+        return f"Could not reach CrowdStrike ({type(exc).__name__})"
+    return f"Unexpected error ({type(exc).__name__})"
+
+
+def _credentials(db: Session) -> tuple[str, str, str]:
+    api_base = get_crowdstrike_settings(db)["api_base"]
+    client_id = get_secret(db, "crowdstrike_client_id")
+    client_secret = get_secret(db, "crowdstrike_client_secret")
+    if not client_id or not client_secret:
+        raise CrowdStrikeError("CrowdStrike API client ID and secret are not configured.")
+    if not api_base.lower().startswith("https://"):
+        raise CrowdStrikeError("CrowdStrike API base URL must start with https://")
+    return api_base, client_id, client_secret
+
+
+def _open_client(db: Session) -> httpx.Client:
+    """An httpx client holding a fresh bearer token (valid ~30 minutes, enough for a sync)."""
+    api_base, client_id, client_secret = _credentials(db)
+    client = httpx.Client(base_url=api_base, timeout=60.0)
+    try:
+        resp = client.post(
+            "/oauth2/token", data={"client_id": client_id, "client_secret": client_secret}
+        )
+        resp.raise_for_status()
+        token = resp.json().get("access_token")
+    except Exception:
+        client.close()
+        raise
+    if not token:
+        client.close()
+        raise CrowdStrikeError("CrowdStrike returned no access token.")
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
+def _iter_spotlight(client: httpx.Client, fql: str):
+    """Pages a Spotlight query to exhaustion, yielding resources."""
+    after: str | None = None
+    while True:
+        params: list[tuple[str, str]] = [
+            ("filter", fql), ("limit", str(_PAGE_LIMIT)), ("facet", "cve"),
+            ("facet", "remediation"),
+        ]
+        if after:
+            params.append(("after", after))
+        resp = client.get(_SPOTLIGHT_PATH, params=params)
+        resp.raise_for_status()
+        body = resp.json()
+        resources = body.get("resources") or []
+        yield from resources
+        after = ((body.get("meta") or {}).get("pagination") or {}).get("after")
+        if not after or not resources:
+            return
+
+
+def _collect_spotlight(client: httpx.Client, fql: str, merged: dict[str, dict]) -> int:
+    """Runs one Spotlight query into `merged`, counting distinct sensor hosts per CVE."""
+    hosts: dict[str, set[str]] = {}
+    seen = 0
+    for resource in _iter_spotlight(client, fql):
+        seen += 1
+        row = parse_spotlight_row(resource)
+        if row is None:
+            continue
+        cve_id = row["cve_id"]
+        merged[cve_id] = merge_rows(merged.get(cve_id), row)
+        if resource.get("aid"):
+            hosts.setdefault(cve_id, set()).add(str(resource["aid"]))
+    for cve_id, aids in hosts.items():
+        merged[cve_id]["sensor_host_count"] = max(
+            int(merged[cve_id].get("sensor_host_count") or 0), len(aids)
+        )
+    return seen
+
+
+def _collect_intel(client: httpx.Client, cve_ids: list[str], merged: dict[str, dict]) -> int:
+    """Falcon Intelligence lookup for specific CVEs. Returns how many it resolved."""
+    found = 0
+    for start in range(0, len(cve_ids), _CVE_FILTER_BATCH):
+        batch = cve_ids[start:start + _CVE_FILTER_BATCH]
+        fql = "cve:[" + ",".join(f"'{c}'" for c in batch) + "]"
+        resp = client.get(_INTEL_QUERY_PATH, params={"filter": fql, "limit": "500"})
+        resp.raise_for_status()
+        ids = resp.json().get("resources") or []
+        if not ids:
+            continue
+        detail = client.post(_INTEL_ENTITY_PATH, json={"ids": ids})
+        detail.raise_for_status()
+        for resource in detail.json().get("resources") or []:
+            row = parse_intel_row(resource)
+            if row is None or row["cve_id"] in merged:
+                continue
+            merged[row["cve_id"]] = merge_rows(None, row)
+            found += 1
+    return found
+
+
+def scan_cves(db: Session) -> list[str]:
+    """Every CVE currently present in the platform's own vulnerability data."""
+    cves: set[str] = set()
+    for (cve_list,) in db.query(VulnerabilityGroup.cve_list).all():
+        cves.update(c.strip().upper() for c in (cve_list or []) if c and c.strip())
+    return sorted(c for c in cves if _CVE_RE.fullmatch(c))
+
+
+def check_connection(db: Session) -> tuple[bool, str]:
+    """Authenticates and runs the smallest possible Spotlight query."""
+    try:
+        with _open_client(db) as client:
+            resp = client.get(
+                _SPOTLIGHT_PATH,
+                params=[("filter", "status:'open'"), ("limit", "1"), ("facet", "cve")],
+            )
+            resp.raise_for_status()
+            total = ((resp.json().get("meta") or {}).get("pagination") or {}).get("total")
+        suffix = f" Spotlight reports {total:,} open vulnerability rows." if isinstance(total, int) else ""
+        return True, "Authenticated and Spotlight is readable." + suffix
+    except Exception as exc:  # noqa: BLE001 - every failure is a result for the UI
+        return False, _safe_error(exc)
+
+
+def _set_state(db: Session, **state) -> None:
+    set_setting(db, CROWDSTRIKE_SYNC_STATE_KEY, state)
+
+
+def sync(db: Session, *, include_estate: bool = True) -> dict:
+    """Pulls CrowdStrike intelligence into crowdstrike_cve and records the outcome.
+
+    Never raises: the outcome (including a failure and its admin-safe reason) is written to
+    the sync-state setting and returned, because this runs on a background thread where an
+    exception would simply vanish.
+    """
+    started = datetime.now(timezone.utc).isoformat()
+    _set_state(db, status="running", started_at=started)
+    merged: dict[str, dict] = {}
+    notes: list[str] = []
+    stats = {"estate_rows": 0, "targeted_cves": 0, "intel_cves": 0}
+    try:
+        cfg = get_crowdstrike_settings(db)
+        wanted = scan_cves(db)
+        with _open_client(db) as client:
+            if include_estate:
+                stats["estate_rows"] = _collect_spotlight(
+                    client, "status:['open','reopen']", merged
+                )
+
+            known = {
+                row[0] for row in db.query(CrowdStrikeCve.cve_id).all()
+            } if not include_estate else set()
+            missing = [c for c in wanted if c not in merged and c not in known]
+            before = len(merged)
+            for start in range(0, len(missing), _CVE_FILTER_BATCH):
+                batch = missing[start:start + _CVE_FILTER_BATCH]
+                fql = "cve.id:[" + ",".join(f"'{c}'" for c in batch) + "]"
+                _collect_spotlight(client, fql, merged)
+            stats["targeted_cves"] = len(merged) - before
+
+            still_missing = [c for c in missing if c not in merged]
+            if cfg["use_intel_api"] and still_missing:
+                try:
+                    stats["intel_cves"] = _collect_intel(client, still_missing, merged)
+                except Exception as exc:  # noqa: BLE001 - Intelligence is optional
+                    notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
+
+        written = upsert_rows(db, merged)
+        covered = sum(1 for c in wanted if c in merged) if wanted else 0
+        state = {
+            "status": "complete",
+            "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "cves_written": written,
+            "scan_cves": len(wanted),
+            "scan_cves_covered": covered,
+            "notes": notes,
+            **stats,
+        }
+    except Exception as exc:  # noqa: BLE001 - see docstring
+        db.rollback()
+        logger.warning("CrowdStrike sync failed: %s", _safe_error(exc))
+        state = {
+            "status": "failed",
+            "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "error": _safe_error(exc),
+            "notes": notes,
+            **stats,
+        }
+    _set_state(db, **state)
+    return state
+
+
+def import_csv(db: Session, content: bytes, filename: str = "") -> dict:
+    """Loads a Spotlight CSV export. Raises CrowdStrikeError on an unusable file."""
+    rows, rows_read = parse_csv_export(content)
+    if not rows:
+        raise CrowdStrikeError("The file contained no CVE identifiers.")
+    written = upsert_rows(db, rows)
+    wanted = scan_cves(db)
+    state = {
+        "status": "complete",
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "cves_written": written,
+        "scan_cves": len(wanted),
+        "scan_cves_covered": sum(1 for c in wanted if c in rows),
+        "notes": [f"Imported {rows_read:,} row(s) from {filename or 'uploaded file'}."],
+        "estate_rows": rows_read,
+        "targeted_cves": 0,
+        "intel_cves": 0,
+    }
+    _set_state(db, **state)
+    return state

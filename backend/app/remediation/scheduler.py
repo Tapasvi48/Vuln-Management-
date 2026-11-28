@@ -7,6 +7,7 @@ import threading
 
 from app.config import settings
 from app.db.session import SessionLocal
+from app.remediation.deadlines import sweep as sweep_deadlines
 from app.remediation.ingest import run_ingest
 from app.remediation.mailbox import get_mailbox_reader
 from app.remediation.reminders import sweep_reminders
@@ -27,15 +28,32 @@ def _loop(interval: int, work) -> None:
             db.close()
 
 
+def _periodic(db) -> None:
+    """Hourly: vendor follow-ups, then the Tenable.sc and ServiceNow pulls when they are
+    switched on and their own interval has passed. Each step is independent."""
+    from app.ingestion.tenable_sc import sync_if_due as tsc_sync_if_due
+    from app.remediation.exceptions import snow_sync_if_due
+
+    for step in (sweep_deadlines, tsc_sync_if_due, snow_sync_if_due):
+        try:
+            step(db)
+        except Exception:  # noqa: BLE001 - one failing step must not stop the others
+            logger.exception("Scheduled step %s failed", getattr(step, "__name__", step))
+            db.rollback()
+
+
 def start_scheduler() -> None:
-    if settings.remediation_channel != "email":
-        logger.info("Remediation scheduler disabled (channel=%s)", settings.remediation_channel)
-        return
     _stop.clear()
-    specs = [
-        (settings.remediation_ingest_interval_seconds, lambda db: run_ingest(db, get_mailbox_reader())),
-        (settings.remediation_sweep_interval_seconds, lambda db: sweep_reminders(db)),
-    ]
+    # Vendor follow-up and exception expiry run whatever the ticket channel is: they are
+    # about the vulnerability's own deadline, not about the email reply loop.
+    specs = [(settings.remediation_sweep_interval_seconds, _periodic)]
+    if settings.remediation_channel == "email":
+        specs += [
+            (settings.remediation_ingest_interval_seconds, lambda db: run_ingest(db, get_mailbox_reader())),
+            (settings.remediation_sweep_interval_seconds, lambda db: sweep_reminders(db)),
+        ]
+    else:
+        logger.info("Ticket email loops disabled (channel=%s)", settings.remediation_channel)
     for interval, work in specs:
         thread = threading.Thread(target=_loop, args=(interval, work), daemon=True)
         _threads.append(thread)

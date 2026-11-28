@@ -6,6 +6,8 @@ import { QueryResultsPage } from "./pages/QueryResultsPage";
 import { ConsoleSettingsPage } from "./pages/ConsoleSettingsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SopRulesPage } from "./pages/SopRulesPage";
+import { DeadlinesPage } from "./pages/DeadlinesPage";
+import { ExceptionsPage } from "./pages/ExceptionsPage";
 import { UnifiedPage } from "./pages/UnifiedPage";
 import { TemplateSettingsPage } from "./pages/TemplateSettingsPage";
 import { ContactTypesPage } from "./pages/ContactTypesPage";
@@ -14,15 +16,9 @@ import { LinesOfBusinessPage } from "./pages/LinesOfBusinessPage";
 import { LobWorkspacePage } from "./pages/LobWorkspacePage";
 import { AiSettingsPage } from "./pages/AiSettingsPage";
 import { ExploitabilitySettingsPage } from "./pages/ExploitabilitySettingsPage";
-import { PrioritizationTestPage } from "./pages/PrioritizationTestPage";
-import { ScoringTracePage } from "./pages/ScoringTracePage";
-import { ScoringWeightsPage } from "./pages/ScoringWeightsPage";
 import { NodeCriticalityPage } from "./pages/NodeCriticalityPage";
-import { RankedResultsPage } from "./pages/RankedResultsPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { EmailTemplatesPage } from "./pages/EmailTemplatesPage";
-import { SandboxUploadPage } from "./pages/SandboxUploadPage";
-import { SandboxResultsPage } from "./pages/SandboxResultsPage";
 
 /**
  * Settings is the presentational console (scoring / AI & feeds). The data-model and
@@ -40,8 +36,9 @@ export function App() {
         <Route path="/assets" element={<AssetsPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/email-templates" element={<EmailTemplatesPage />} />
-        <Route path="/sandbox" element={<SandboxUploadPage />} />
-        <Route path="/sandbox/:batchId" element={<SandboxResultsPage />} />
+        <Route path="/sandbox/*" element={<Navigate to="/" replace />} />
+        <Route path="/remediation" element={<DeadlinesPage />} />
+        <Route path="/exceptions" element={<ExceptionsPage />} />
         <Route path="/sop-rules" element={<SopRulesPage />} />
         <Route path="/unified" element={<UnifiedPage />} />
         <Route path="/template-fields" element={<TemplateSettingsPage />} />
@@ -59,17 +56,17 @@ export function App() {
         <Route path="/settings" element={<ConsoleSettingsPage />} />
 
         <Route path="/settings/legacy" element={<SettingsLayout />}>
-          <Route index element={<Navigate to="/settings/legacy/ai" replace />} />
+          <Route index element={<Navigate to="/settings" replace />} />
 
+          {/* The AI model and AI test-run screens belonged to the old AI-scored method;
+              scoring no longer calls a model, so they redirect to Settings. */}
           <Route path="ai" element={<AiSettingsPage />} />
           <Route path="ai/feeds" element={<ExploitabilitySettingsPage />} />
 
-          <Route path="scoring" element={<ScoringWeightsPage />} />
+          <Route path="scoring" element={<Navigate to="/settings" replace />} />
           <Route path="scoring/node-criticality" element={<NodeCriticalityPage />} />
 
-          <Route path="test" element={<PrioritizationTestPage />} />
-          <Route path="test/results" element={<RankedResultsPage />} />
-          <Route path="test/trace" element={<ScoringTracePage />} />
+          <Route path="test/*" element={<Navigate to="/settings" replace />} />
 
           {/* Old URLs, kept working. */}
           <Route path="data" element={<Navigate to="/template-fields" replace />} />

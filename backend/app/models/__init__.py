@@ -1,10 +1,16 @@
 from app.models.scan_import import ScanImport
 from app.models.finding import RawFinding, NormalizedFinding
 from app.models.host_asset import HostAsset
+from app.models.host_scan import HostScan, VulnHostState
 from app.models.template import VulnFieldDefinition
 from app.models.sop_rule import SopRule
-from app.models.vulnerability_group import VulnerabilityGroup, VulnerabilityGroupInstance
+from app.models.vulnerability_group import (
+    VulnEvent,
+    VulnerabilityGroup,
+    VulnerabilityGroupInstance,
+)
 from app.models.threat_intel import (
+    CrowdStrikeCve,
     EpssCache,
     ExploitRef,
     GreyNoiseCache,
@@ -19,6 +25,7 @@ from app.models.contact import Contact
 from app.models.contact_type import ContactType
 from app.models.email_template import EmailTemplate
 from app.models.remediation import RemediationTicket, TicketStatusOption, TicketStatusHistory, MailIngest
+from app.models.risk_context import CompensatingControl, RiskException, TelecomIntelEntry
 from app.models.sandbox import SandboxBatch, SandboxVuln, RlsaCveCache
 
 __all__ = [
@@ -26,10 +33,14 @@ __all__ = [
     "RawFinding",
     "NormalizedFinding",
     "HostAsset",
+    "HostScan",
+    "VulnHostState",
     "VulnFieldDefinition",
     "SopRule",
     "VulnerabilityGroup",
     "VulnerabilityGroupInstance",
+    "VulnEvent",
+    "CrowdStrikeCve",
     "EpssCache",
     "KevEntry",
     "ExploitRef",
@@ -50,4 +61,7 @@ __all__ = [
     "SandboxBatch",
     "SandboxVuln",
     "RlsaCveCache",
+    "CompensatingControl",
+    "RiskException",
+    "TelecomIntelEntry",
 ]

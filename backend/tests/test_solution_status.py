@@ -9,10 +9,11 @@ from app.models.solution_status import (
 )
 
 
-def test_values_are_exactly_three():
+def test_values():
     assert SOLUTION_STATUS_VALUES == (
         SOLUTION_AVAILABLE,
         SOLUTION_NOT_AVAILABLE,
+        "awaiting_vendor",
         RESOLVED,
     )
 

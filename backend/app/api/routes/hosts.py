@@ -7,7 +7,7 @@ from app.api.deps import get_db
 from app.models.host_asset import CRITICALITY_RANK, HostAsset
 from app.models.vulnerability_group import VulnerabilityGroup, VulnerabilityGroupInstance
 from app.schemas.dashboard import CountBucket
-from app.schemas.hosts import HostDetailOut, HostListResponse, HostSummaryOut, HostUpdate
+from app.schemas.hosts import HostDetailOut, HostListResponse, HostScanOut, HostSummaryOut, HostUpdate
 from app.schemas.vulnerability_groups import VulnerabilityGroupOut
 from app.vulnerability_groups.queries import get_severity_counts_by_host
 
@@ -57,6 +57,12 @@ def list_hosts(
             lob=h.lob,
             criticality=h.criticality,
             custom_fields=h.custom_fields or {},
+            scanner_uuid=h.scanner_uuid,
+            mac_address=h.mac_address,
+            operating_system=h.operating_system,
+            last_scanned_at=h.last_scanned_at,
+            last_credentialed=h.last_credentialed,
+            scan_count=h.scan_count or 0,
             severity_counts=counts_by_host.get(h.id, []),
         )
         for h in hosts
@@ -104,6 +110,12 @@ def update_host(
         lob=host.lob,
         criticality=host.criticality,
         custom_fields=host.custom_fields or {},
+        scanner_uuid=host.scanner_uuid,
+        mac_address=host.mac_address,
+        operating_system=host.operating_system,
+        last_scanned_at=host.last_scanned_at,
+        last_credentialed=host.last_credentialed,
+        scan_count=host.scan_count or 0,
         severity_counts=counts_by_host.get(host.id, []),
     )
 
@@ -135,6 +147,32 @@ def get_host(host_id: uuid.UUID, db: Session = Depends(get_db)) -> HostDetailOut
         lob=host.lob,
         criticality=host.criticality,
         custom_fields=host.custom_fields or {},
+        scanner_uuid=host.scanner_uuid,
+        mac_address=host.mac_address,
+        operating_system=host.operating_system,
+        last_scanned_at=host.last_scanned_at,
+        last_credentialed=host.last_credentialed,
+        scan_count=host.scan_count or 0,
         severity_counts=[CountBucket(key=k, count=v) for k, v in severity_counts.items()],
         vulnerability_groups=[VulnerabilityGroupOut.model_validate(g) for g in groups],
     )
+
+
+@router.get("/{host_id}/scans", response_model=list[HostScanOut])
+def host_scans(host_id: uuid.UUID, db: Session = Depends(get_db)) -> list[HostScanOut]:
+    """Every scan that covered this asset, newest first - when, how, and what it found."""
+    from app.models.host_scan import HostScan
+    from app.models.scan_import import ScanImport
+
+    rows = (
+        db.query(HostScan, ScanImport.filename, ScanImport.source)
+        .join(ScanImport, ScanImport.id == HostScan.scan_import_id)
+        .filter(HostScan.host_asset_id == host_id)
+        .order_by(HostScan.scan_ended_at.desc().nullslast())
+        .limit(200)
+        .all()
+    )
+    return [
+        HostScanOut.model_validate(hs).model_copy(update={"scan_name": name, "scan_source": source})
+        for hs, name, source in rows
+    ]

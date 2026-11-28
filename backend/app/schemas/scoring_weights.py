@@ -57,8 +57,11 @@ class ScorePreviewIn(BaseModel):
     epss_percentile: float | None = Field(default=None, ge=0, le=1)
     cvss_v3: float | None = Field(default=None, ge=0, le=10)
     node_criticality: int | None = Field(default=None, ge=1, le=10)
+    # CRITICAL/HIGH/MEDIUM/LOW, or null for "CrowdStrike has no rating".
+    exprt_rating: str | None = None
     host_count: int = Field(default=1, ge=0)
-    ai_risk_score: int | None = Field(default=None, ge=0, le=100)
+    # Fraction a compensating control takes off, to preview its effect.
+    control_reduction: float = Field(default=0.0, ge=0, le=1)
     evidence: list[str] = Field(default_factory=list)
     # When given, previews against these weights instead of the saved ones - lets the page show
     # the effect of an edit before it is saved.

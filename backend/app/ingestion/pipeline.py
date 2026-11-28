@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from sqlalchemy.orm import Session
 
 from app.grouping.pipeline import group_scan_findings
+from app.ingestion.asset_identity import AssetResolver, HostScanRecorder
 from app.ingestion.nessus_csv_parser import parse_nessus_csv_file
 from app.ingestion.nessus_xml_parser import ParsedHostFinding, parse_nessus_file
 from app.ingestion.normalizer import extract_software_identity, normalized_severity_from_raw
@@ -26,46 +27,6 @@ _PARSERS: dict[str, Callable[[str], Iterator[ParsedHostFinding]]] = {
     "nessus_xml": parse_nessus_file,
     "tenable_csv": parse_nessus_csv_file,
 }
-
-
-def _host_key(item: ParsedHostFinding, scan_import_id: uuid.UUID, row_index: int) -> str:
-    # Falling back to a literal "unknown" here used to collapse every host-less row across
-    # every scan ever ingested onto one HostAsset (host_key is globally unique) - silently
-    # merging unrelated hosts. Scope the fallback to this scan+row instead so it never
-    # collides with anything else.
-    return (
-        item.host_fqdn
-        or item.netbios_name
-        or item.host_ip
-        or item.host_id_ext
-        or f"unidentified:{scan_import_id}:{row_index}"
-    )
-
-
-def _get_or_create_host_asset(
-    db: Session,
-    item: ParsedHostFinding,
-    cache: dict[str, HostAsset],
-    scan_import_id: uuid.UUID,
-    row_index: int,
-) -> HostAsset:
-    key = _host_key(item, scan_import_id, row_index)
-    host = cache.get(key)
-    if host is not None:
-        return host
-
-    host = db.query(HostAsset).filter(HostAsset.host_key == key).one_or_none()
-    if host is None:
-        host = HostAsset(
-            host_key=key,
-            host_ip=item.host_ip,
-            host_fqdn=item.host_fqdn,
-            netbios_name=item.netbios_name,
-        )
-        db.add(host)
-        db.flush()
-    cache[key] = host
-    return host
 
 
 def _flush_batch(db: Session, batch: list[RawFinding]) -> None:
@@ -127,11 +88,31 @@ def run_ingestion(
         db.commit()
 
         batch: list[RawFinding] = []
-        host_cache: dict[str, HostAsset] = {}
         finding_count = 0
 
-        for row_index, item in enumerate(parse_file(file_path)):
-            host = _get_or_create_host_asset(db, item, host_cache, scan_import_id, row_index)
+        # Assets are resolved per LOB on every identifier the scanner reports, and every host
+        # in the scan gets a host_scan record - see app/ingestion/asset_identity.py.
+        from app.grouping.pipeline import _resolve_scan_lob
+
+        if scan_import.file_format == "nessus_xml" and not scan_import.policy_name:
+            from app.ingestion.nessus_xml_parser import read_policy_name
+
+            scan_import.policy_name = read_policy_name(file_path)
+        resolver = AssetResolver(db, _resolve_scan_lob(db, scan_import_id))
+        recorder = HostScanRecorder(
+            scan_import_id,
+            scan_import.scan_timestamp or scan_import.uploaded_at,
+            # A .nessus file is the scanner's full result; a CSV export may be filtered.
+            complete_by_default=scan_import.file_format == "nessus_xml",
+        )
+        hosts_seen: dict = {}
+
+        for item in parse_file(file_path):
+            host = resolver.resolve(item)
+            hosts_seen[host.id] = host
+            recorder.observe(host, item)
+            if item.host_only:
+                continue
 
             batch.append(
                 RawFinding(
@@ -164,23 +145,46 @@ def run_ingestion(
 
         if batch:
             _flush_batch(db, batch)
+        scan_import.host_count = recorder.flush(db, hosts_seen)
 
         scan_import.status = "deduping"
         db.commit()
         touched_dedup_keys = group_scan_findings(db, scan_import_id)
 
-        # Bulk AI prioritization at upload time is intentionally DISABLED for the POC phase:
-        # thousands of dedup_keys x one Ollama call each stalls ingestion for hours. Groups
-        # stay unscored ("priority_bucket" null) until an admin runs a hand-picked batch on
-        # the Prioritization Test page, or "Reprioritize selected" / the global reprioritize
-        # on the Vulnerabilities page.
+        # Replay this LOB's scan history: per-host open/fixed, auto-close, reopen, and
+        # first-seen dates - see app/remediation/lifecycle.py.
+        try:
+            from app.remediation.lifecycle import refresh_after_scan
+
+            refresh_after_scan(db, scan_import_id)
+        except Exception:
+            logger.exception("Post-scan reconcile failed for scan_import=%s", scan_import_id)
+            db.rollback()
+
+        # Score at upload. This was disabled while scoring made one model call per
+        # vulnerability; the score is now arithmetic over cached intel, so a new scan is
+        # prioritized - and gets its deadlines - without anyone pressing Rescore.
+        prioritized = 0
+        try:
+            from app.db.session import SessionLocal
+            from app.prioritization.pipeline import prioritize_dedup_keys
+
+            if touched_dedup_keys and prioritize_dedup_keys(
+                db, touched_dedup_keys, session_factory=SessionLocal
+            ):
+                prioritized = len(touched_dedup_keys)
+        except Exception:
+            logger.exception("Scoring at upload failed for scan_import=%s", scan_import_id)
+            db.rollback()
+            scan_import = db.get(ScanImport, scan_import_id)
+
         scan_import.finding_count = finding_count
         scan_import.groups_total = len(touched_dedup_keys)
-        scan_import.groups_prioritized = 0
+        scan_import.groups_prioritized = prioritized
         scan_import.status = "complete"
         db.commit()
         logger.info(
-            "Ingestion complete for scan_import=%s, %d findings, %d groups (prioritization skipped - POC mode)",
+            "Ingestion complete for scan_import=%s, %d findings, %d groups",
             scan_import_id,
             finding_count,
             len(touched_dedup_keys),

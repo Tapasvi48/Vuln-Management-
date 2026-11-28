@@ -11,8 +11,10 @@ from app.api.routes import (
     attack_surface,
     contact_types,
     contacts,
+    crowdstrike,
     dashboard,
     email_templates,
+    exceptions,
     exploit_settings,
     findings,
     grouping_settings,
@@ -21,23 +23,26 @@ from app.api.routes import (
     lobs,
     prioritization,
     remediation,
-    sandbox,
+    risk_context,
     scans,
     scoring_weights,
     sop_rules,
     system,
     templates,
+    tenable_sc,
     ticket_status_options,
+    tracking,
     vulnerability_groups,
 )
 from app.db.session import SessionLocal
-from app.models.sandbox import SandboxBatch
+from app.models.app_setting import AppSetting
 from app.remediation.scheduler import start_scheduler, stop_scheduler
-from app.sandbox import assess as sandbox_assess
 from app.settings_store import (
+    CROWDSTRIKE_SYNC_STATE_KEY,
     PRIORITIZATION_TEST_RESULT_KEY,
     REPRIORITIZE_PROGRESS_KEY,
     get_prioritization_test_result,
+    get_crowdstrike_sync_state,
     get_reprioritize_progress,
     set_setting,
 )
@@ -83,6 +88,29 @@ def _fail_interrupted_jobs() -> None:
             )
             set_setting(db, REPRIORITIZE_PROGRESS_KEY, reprio)
             logger.warning("Marked interrupted reprioritize-all run as failed")
+
+        for key in ("tenable_sc_sync_state", "servicenow_sync_state"):
+            row = db.get(AppSetting, key)
+            if row is not None and row.value and row.value.get("status") == "running":
+                row.value = {**row.value, "status": "failed", "finished_at": now,
+                             "error": "Interrupted by a backend restart."}
+                db.commit()
+
+        cs_sync = get_crowdstrike_sync_state(db)
+        if cs_sync is not None and cs_sync.get("status") == "running":
+            cs_sync.update(
+                {
+                    "status": "failed",
+                    "error": "Interrupted by a backend restart - start the sync again.",
+                    "finished_at": now,
+                }
+            )
+            set_setting(db, CROWDSTRIKE_SYNC_STATE_KEY, cs_sync)
+            logger.warning("Marked interrupted CrowdStrike sync as failed")
+
+        from app.prioritization import telecom_intel
+
+        telecom_intel.ensure_seeded(db)
     except Exception:
         # Never block startup on cleanup - worst case the stale status stays visible.
         logger.exception("Startup cleanup of interrupted jobs failed")
@@ -90,59 +118,39 @@ def _fail_interrupted_jobs() -> None:
         db.close()
 
 
-_INTERRUPTED_SANDBOX_STATUSES = ("enriching", "prioritizing", "running")
-
-
-def _find_interrupted_sandbox_batches(db) -> list[SandboxBatch]:
-    """Batches whose phase thread died with the worker (uvicorn --reload kills background
-    threads on file save), stranding them at a running status with no worker to finish them."""
-    return (
-        db.query(SandboxBatch)
-        .filter(SandboxBatch.status.in_(_INTERRUPTED_SANDBOX_STATUSES))
-        .all()
-    )
-
-
-def _resume_interrupted_sandbox_batches() -> None:
-    """Restart the phase for any orphaned sandbox batch found at startup so it finishes
-    instead of hanging in the UI. The phases are idempotent (enrich re-resolves/re-fetches,
-    prioritize re-scores), so a resumed run just overwrites the partially-persisted rows."""
+def _backfill_scan_history() -> None:
+    """Hosts imported before scan history existed get a last-scanned date from their newest
+    scan, so the Assets page is not blank for them. Runs once per host; cheap when done."""
     db = SessionLocal()
     try:
-        stuck = _find_interrupted_sandbox_batches(db)
-    except Exception:
-        logger.exception("Sandbox orphan scan failed")
-        return
+        from sqlalchemy import text
+
+        db.execute(text(
+            "UPDATE host_asset h SET last_scanned_at = sub.t, scan_count = sub.n "
+            "FROM (SELECT r.host_asset_id AS id, max(coalesce(s.scan_timestamp, s.uploaded_at)) AS t, "
+            "count(DISTINCT s.id) AS n FROM raw_finding r JOIN scan_import s ON s.id = r.scan_import_id "
+            "GROUP BY r.host_asset_id) sub WHERE h.id = sub.id AND h.last_scanned_at IS NULL"
+        ))
+        db.commit()
+        # LOBs whose per-host state was never built (data imported before it existed).
+        from app.models.host_scan import VulnHostState
+        from app.models.vulnerability_group import VulnerabilityGroup
+        from app.remediation.lifecycle import refresh_lob
+
+        built = {r[0] for r in db.query(VulnHostState.lob).distinct().all()}
+        for (lob_name,) in db.query(VulnerabilityGroup.lob).distinct().all():
+            if lob_name not in built:
+                refresh_lob(db, lob_name)
+                logger.info("Built per-host vulnerability state for LOB %s", lob_name)
+        db.rollback()
     finally:
         db.close()
-    phase_for = {
-        "enriching": sandbox_assess.enrich_batch,
-        "prioritizing": sandbox_assess.prioritize_batch,
-        "running": sandbox_assess.assess_batch,
-    }
-    for batch in stuck:
-        logger.warning(
-            "Resuming sandbox batch %s interrupted at status=%s", batch.id, batch.status
-        )
-        threading.Thread(
-            target=_run_sandbox_phase, args=(batch.id, phase_for[batch.status]), daemon=True
-        ).start()
-
-
-def _run_sandbox_phase(batch_id, phase) -> None:
-    session = SessionLocal()
-    try:
-        phase(session, batch_id)
-    except Exception:  # noqa: BLE001 - background thread, must not raise
-        logger.exception("Resumed sandbox phase failed for batch %r", batch_id)
-    finally:
-        session.close()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
-    _resume_interrupted_sandbox_batches()
+    _backfill_scan_history()
     start_scheduler()
     try:
         yield
@@ -181,7 +189,11 @@ app.include_router(system.router)
 app.include_router(prioritization.router)
 app.include_router(remediation.router)
 app.include_router(ticket_status_options.router)
-app.include_router(sandbox.router)
+app.include_router(crowdstrike.router)
+app.include_router(risk_context.router)
+app.include_router(tracking.router)
+app.include_router(exceptions.router)
+app.include_router(tenable_sc.router)
 
 
 @app.get("/api/health")

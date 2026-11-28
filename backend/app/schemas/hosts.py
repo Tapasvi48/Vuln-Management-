@@ -1,3 +1,4 @@
+from datetime import datetime
 import uuid
 
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +24,13 @@ class HostSummaryOut(BaseModel):
     # Returned verbatim so the UI can build columns straight off the template.
     custom_fields: dict = {}
     severity_counts: list[CountBucket] = []
+    # Scanner identity and scan history (app/ingestion/asset_identity.py).
+    scanner_uuid: str | None = None
+    mac_address: str | None = None
+    operating_system: str | None = None
+    last_scanned_at: datetime | None = None
+    last_credentialed: bool | None = None
+    scan_count: int = 0
 
 
 class HostListResponse(BaseModel):
@@ -39,3 +47,19 @@ class HostUpdate(BaseModel):
 class HostDetailOut(HostSummaryOut):
     # custom_fields is inherited from HostSummaryOut.
     vulnerability_groups: list[VulnerabilityGroupOut]
+
+
+class HostScanOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    scan_import_id: uuid.UUID
+    scan_name: str | None = None
+    scan_source: str | None = None
+    scan_started_at: datetime | None
+    scan_ended_at: datetime | None
+    credentialed: bool | None
+    complete: bool
+    ip: str | None
+    fqdn: str | None
+    finding_count: int

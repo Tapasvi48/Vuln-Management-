@@ -43,6 +43,9 @@ _DEFAULTS = {
     "greynoise_cache_ttl_hours": "greynoise_cache_ttl_hours",
     "github_poc_cache_ttl_hours": "github_poc_cache_ttl_hours",
     "poc_ref_cache_ttl_hours": "poc_ref_cache_ttl_hours",
+    "crowdstrike_api_base": "crowdstrike_api_base",
+    "crowdstrike_client_id": "crowdstrike_client_id",
+    "crowdstrike_client_secret": "crowdstrike_client_secret",
 }
 
 DEDUP_FIELDS_KEY = "dedup_fields"
@@ -215,6 +218,80 @@ def set_criticality_rules(db: Session, rules: dict[str, dict[str, int]]) -> None
     set_setting(db, NODE_TYPE_CRITICALITY_KEY, rules)
 
 
+# Telecom criticality profile: whether the built-in telecom node catalog is used, the factor
+# weights of its method, admin re-ratings of built-in entries and admin-authored node types.
+# Shape and validation live in app/prioritization/telecom_catalog.py::normalize_profile.
+TELECOM_PROFILE_KEY = "telecom_criticality_profile"
+
+
+def get_telecom_profile(db: Session) -> dict:
+    from app.prioritization.telecom_catalog import normalize_profile
+
+    row = db.get(AppSetting, TELECOM_PROFILE_KEY)
+    return normalize_profile(dict(row.value) if row is not None and row.value else None)
+
+
+def set_telecom_profile(db: Session, profile: dict) -> None:
+    from app.prioritization.telecom_catalog import normalize_profile
+
+    set_setting(db, TELECOM_PROFILE_KEY, normalize_profile(profile))
+
+
+# CrowdStrike Falcon integration - non-secret settings and the last sync's outcome. The API
+# client id/secret are secrets (EXPLOIT_INTEL_SECRET_KEYS) and go through get_secret().
+CROWDSTRIKE_SETTINGS_KEY = "crowdstrike_settings"
+CROWDSTRIKE_SYNC_STATE_KEY = "crowdstrike_sync_state"
+
+# CrowdStrike adversary names known for intrusions into telecom operators. A CVE CrowdStrike
+# attributes to one of these earns the telecom_threat_actor evidence tier. Editable on the
+# CrowdStrike settings panel - this is a starting list, not a complete one.
+DEFAULT_TELECOM_ACTORS = [
+    "LIGHTBASIN",
+    "LIMINAL PANDA",
+    "OPERATOR PANDA",
+    "VANGUARD PANDA",
+    "SCATTERED SPIDER",
+    "REMIX KITTEN",
+]
+
+
+def get_crowdstrike_settings(db: Session) -> dict:
+    row = db.get(AppSetting, CROWDSTRIKE_SETTINGS_KEY)
+    stored = dict(row.value) if row is not None and row.value else {}
+    actors = stored.get("telecom_actors")
+    if not isinstance(actors, list):
+        actors = list(DEFAULT_TELECOM_ACTORS)
+    return {
+        "api_base": str(get_setting(db, "crowdstrike_api_base") or "").rstrip("/"),
+        # Falcon Intelligence lookup for CVEs Spotlight does not know. Needs the Intel: Read
+        # scope; switched off it is simply never attempted.
+        "use_intel_api": bool(stored.get("use_intel_api", True)),
+        "telecom_actors": [str(a).strip() for a in actors if str(a).strip()],
+    }
+
+
+def set_crowdstrike_settings(db: Session, values: dict) -> None:
+    current = get_crowdstrike_settings(db)
+    if values.get("api_base"):
+        set_setting(db, "crowdstrike_api_base", str(values["api_base"]).strip().rstrip("/"))
+    stored = {
+        "use_intel_api": bool(values.get("use_intel_api", current["use_intel_api"])),
+        "telecom_actors": (
+            [str(a).strip() for a in values["telecom_actors"] if str(a).strip()]
+            if isinstance(values.get("telecom_actors"), list)
+            else current["telecom_actors"]
+        ),
+    }
+    set_setting(db, CROWDSTRIKE_SETTINGS_KEY, stored)
+
+
+def get_crowdstrike_sync_state(db: Session) -> dict | None:
+    row = db.get(AppSetting, CROWDSTRIKE_SYNC_STATE_KEY)
+    if row is not None and row.value:
+        return dict(row.value)
+    return None
+
+
 # Deterministic risk-scoring configuration - the signal weights, evidence tiers, bucket
 # thresholds and options consumed by app/prioritization/scoring.py. Stored as one blob so a
 # save is atomic: a half-applied weight change would silently re-rank the whole estate.
@@ -287,6 +364,11 @@ EXPLOIT_INTEL_SECRET_KEYS = (
     "greynoise_api_key",
     "attackerkb_api_key",
     "nvd_api_key",
+    "crowdstrike_client_id",
+    "crowdstrike_client_secret",
+    "servicenow_password",
+    "tenable_sc_access_key",
+    "tenable_sc_secret_key",
 )
 
 

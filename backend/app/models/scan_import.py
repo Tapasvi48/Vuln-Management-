@@ -33,6 +33,15 @@ class ScanImport(Base):
     groups_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
     groups_prioritized: Mapped[int | None] = mapped_column(Integer, nullable=True)
     scan_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # upload | tenable_sc - and, for a pulled scan, the scanner's own id for the result
+    # ("tsc:<scanResult id>") so the same result is never imported twice.
+    source: Mapped[str] = mapped_column(String(16), default="upload")
+    external_ref: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    # The scan policy the result was produced with (.nessus <Policy><policyName>). A finding
+    # is only closed by a later scan run with the same policy - see lifecycle.rebuild_lob.
+    policy_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Hosts covered by this scan (host_scan rows), filled at ingestion.
+    host_count: Mapped[int] = mapped_column(Integer, default=0)
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

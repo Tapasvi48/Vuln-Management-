@@ -34,6 +34,14 @@ class ParsedHostFinding:
     host_id_ext: str | None = None
     vpr_score: float | None = None
     exploit_available: bool | None = None
+    # Every HostProperties tag of the ReportHost this row came from (.nessus only). Shared
+    # by all rows of one host. Drives the host-scan record: scan window, credentialed or
+    # not, scanner host UUID, OS - see app/ingestion/asset_identity.py.
+    host_properties: dict | None = None
+    # True for the single marker row emitted for a host the scan covered but reported no
+    # findings on. Records that the host WAS scanned (so its old findings can be closed);
+    # never becomes a finding itself.
+    host_only: bool = False
 
 
 def _text(el: Element, tag: str) -> str | None:
@@ -54,6 +62,19 @@ def _float(el: Element, tag: str) -> float | None:
         return None
 
 
+def read_policy_name(file_path: str) -> str | None:
+    """The <Policy><policyName> of a .nessus file, read without parsing the hosts."""
+    try:
+        for event, elem in ET.iterparse(file_path, events=("end",)):
+            if elem.tag == "policyName":
+                return (elem.text or "").strip() or None
+            if elem.tag in ("Preferences", "ReportHost"):
+                return None
+    except ET.ParseError:
+        return None
+    return None
+
+
 def parse_nessus_file(file_path: str) -> Iterator[ParsedHostFinding]:
     """Stream-parse a .nessus file, yielding one record per ReportItem.
 
@@ -70,10 +91,13 @@ def parse_nessus_file(file_path: str) -> Iterator[ParsedHostFinding]:
         mac_address: str | None = None
 
         props = elem.find("HostProperties")
+        host_properties: dict = {"report_host_name": elem.get("name")}
         if props is not None:
             for tag_el in props.findall("tag"):
                 name = tag_el.get("name")
                 value = (tag_el.text or "").strip() or None
+                if name and value is not None and len(host_properties) < 400:
+                    host_properties[name] = value[:2000]
                 if name == "host-ip":
                     host_ip = value or host_ip
                 elif name == "host-fqdn":
@@ -88,7 +112,16 @@ def parse_nessus_file(file_path: str) -> Iterator[ParsedHostFinding]:
         if host_ip is None and host_fqdn is None and netbios_name is None:
             host_ip = elem.get("name")
 
-        for item in elem.findall("ReportItem"):
+        items = elem.findall("ReportItem")
+        if not items:
+            yield ParsedHostFinding(
+                host_ip=host_ip, host_fqdn=host_fqdn, netbios_name=netbios_name,
+                mac_address=mac_address, plugin_id="", plugin_name="", severity=0,
+                cvss_v2_score=None, cvss_v3_score=None, cve_list=[], description=None,
+                solution=None, plugin_output=None, raw_row={},
+                host_properties=host_properties, host_only=True,
+            )
+        for item in items:
             cve_list = [(c.text or "").strip() for c in item.findall("cve") if c.text]
 
             yield ParsedHostFinding(
@@ -112,6 +145,7 @@ def parse_nessus_file(file_path: str) -> Iterator[ParsedHostFinding]:
                     "plugin_family": item.get("pluginFamily"),
                     "risk_factor": _text(item, "risk_factor"),
                 },
+                host_properties=host_properties,
             )
 
         elem.clear()
