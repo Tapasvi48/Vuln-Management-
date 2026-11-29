@@ -273,12 +273,6 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
       },
     },
     {
-      key: "remediation",
-      header: "Remediation",
-      group: GROUP_DERIVED,
-      render: (g) => <RemediationCell remediation={g.remediation} />,
-    },
-    {
       key: "priority_bucket",
       header: "Priority",
       group: GROUP_DERIVED,

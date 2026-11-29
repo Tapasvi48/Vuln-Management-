@@ -1,3 +1,4 @@
+import { Crit, RescoreButton } from "../components/uvm/kit";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -64,7 +65,6 @@ import { SelectFilterDef, useTableFilters } from "../components/tables/useTableF
 import { badgeInk, COLOR } from "../theme/stitch";
 import { VulnerabilityExplorer } from "../components/uvm/VulnerabilityExplorer";
 import { LobContactsTab } from "../components/lob/LobContactsTab";
-import { LobPrioritizationPanel } from "../components/lob/LobPrioritizationPanel";
 
 // Pipeline states are tonal, not hued: in-flight is the mid neutral, done is the darkest
 // ink, and only a genuine failure is allowed to be red.
@@ -635,7 +635,8 @@ function InventoryHostsTable({
   const columnDefs = useMemo<{ key: string; label: string }[]>(
     () => [
       { key: "node_type", label: "Node type" },
-      { key: "criticality", label: "Criticality" },
+      { key: "node_criticality", label: "Criticality" },
+      { key: "criticality", label: "Override" },
       { key: "owner", label: "Owner" },
       ...inventoryFields.map((f) => ({ key: f.field_key, label: f.label })),
       { key: "severity", label: "Vulnerabilities" },
@@ -651,6 +652,17 @@ function InventoryHostsTable({
       case "node_type":
         return h.node_type ? (
           <span className="chip chip-out">{h.node_type}</span>
+        ) : (
+          <span className="dash">—</span>
+        );
+      case "node_criticality":
+        return h.node_criticality != null ? (
+          <span title={`${h.node_criticality_reason ?? ""}`} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Crit value={h.node_criticality} />
+            <span className="sub">
+              {h.node_criticality_source === "telecom_catalog" ? "catalog" : h.node_criticality_source === "rule" ? "rule" : h.node_criticality_source === "asset_label" ? "set here" : "default"}
+            </span>
+          </span>
         ) : (
           <span className="dash">—</span>
         );
@@ -1249,7 +1261,12 @@ export function LobWorkspacePage() {
 
       {/* The run control AND its progress/error, in one place - a background job you can watch
           rather than a header button that silently flips label. */}
-      {lobName && <LobPrioritizationPanel lobName={lobName} />}
+      {lobName && (
+        <div className="panel panel-p row">
+          <span className="sub grow">Scores and deadlines update on every scan upload or pull. Rescore after changing settings.</span>
+          <RescoreButton />
+        </div>
+      )}
 
       {tab === 0 && <ScanTab lobId={lobId} />}
       {tab === 1 && <InventoryTab lobId={lobId} lobName={lobName} />}

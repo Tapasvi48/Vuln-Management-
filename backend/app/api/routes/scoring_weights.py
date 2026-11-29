@@ -44,6 +44,7 @@ def _config_out(config: dict) -> ScoringConfigOut:
         default_no_evidence_weights=dict(scoring.DEFAULT_NO_EVIDENCE_WEIGHTS),
         default_evidence_tiers=dict(scoring.DEFAULT_EVIDENCE_TIERS),
         default_thresholds=dict(scoring.DEFAULT_BUCKET_THRESHOLDS),
+        public_rating_rules=[{"rating": r, "rule": text} for r, text in scoring.PUBLIC_RATING_RULES],
     )
 
 

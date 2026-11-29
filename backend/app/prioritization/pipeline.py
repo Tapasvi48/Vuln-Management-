@@ -60,15 +60,13 @@ from app.prioritization.kev_client import get_kev_cve_set
 from app.prioritization.nvd_client import get_cve_enrichment
 from app.prioritization.lookup_stats import record_crowdstrike_lookups, record_intel_lookups
 from app.prioritization import scoring
-from app.prioritization.ollama_scorer import BUCKETS, score_with_ollama
+from app.prioritization.scoring import BUCKETS
 from app.prioritization.sop_matcher import find_matching_sop_rule
 from app.prioritization.telecom_catalog import TelecomCatalog
 from app.prioritization.trace import AI, COMPUTE, FEED, NULL_TRACE, ScoreTrace
 from app.settings_store import (
-    OLLAMA_LAST_ERROR_KEY,
     REPRIORITIZE_PROGRESS_KEY,
     clear_prioritization_cancel,
-    get_ai_config,
     get_criticality_rules,
     get_crowdstrike_settings,
     get_prioritization_tiers,
@@ -96,8 +94,6 @@ TAG_NVD_POC = "nvd_poc"
 TAG_ACTIVE_EXPLOITATION = "active_internet_exploitation"  # GreyNoise
 TAG_HIGH_EPSS = "high_epss_score"
 TAG_HIGH_CVSS = "high_cvss_score"
-TAG_LLM_EXPLOITED = "llm_suspected_exploited"
-TAG_LLM_POC = "llm_suspected_poc"
 # An SOP rule touched this group. In "adjust" mode the rule shifted the computed bucket rather
 # than replacing it, so the tag is what the UI highlights on - priority_source says which.
 TAG_SOP = "sop"
@@ -433,6 +429,28 @@ def resolve_node_criticality_detail(
     )
 
 
+def host_node_criticality(
+    host: HostAsset, rules: dict[str, dict[str, int]], catalog: TelecomCatalog
+) -> NodeCriticality:
+    """The same precedence as resolve_node_criticality_detail, for one asset on its own:
+    per-asset label, then the strongest field rule, then the telecom catalog, then 5."""
+    if host.criticality in CRITICALITY_RANK:
+        return NodeCriticality(CRITICALITY_RANK[host.criticality], "asset_label", "per-asset label")
+    best = None
+    custom = host.custom_fields or {}
+    for field_key, weights in rules.items():
+        value = host.node_type if field_key == "node_type" else custom.get(field_key)
+        weight = weights.get(value) if value not in (None, "") else None
+        if weight is not None and (best is None or weight > best[0]):
+            best = (weight, f"rule {field_key} = {value}")
+    if best is not None:
+        return NodeCriticality(best[0], "rule", best[1])
+    entry = catalog.match(host.node_type) if catalog.enabled and host.node_type else None
+    if entry is not None:
+        return NodeCriticality(entry.criticality, "telecom_catalog", entry.name)
+    return NodeCriticality(DEFAULT_NODE_CRITICALITY, "default", "no node type match")
+
+
 def resolve_node_criticality(
     db: Session,
     group_ids: list,
@@ -448,15 +466,6 @@ def _representative_raw_finding(db: Session, group_ids: list) -> RawFinding | No
         _joined_instances_query(db, group_ids)
         .order_by(RawFinding.cvss_v3_score.desc().nullslast())
         .first()
-    )
-
-
-def _record_ollama_error(db: Session, message: str) -> None:
-    """Persists the last Ollama failure so it's visible in AI Settings, not just server logs."""
-    set_setting(
-        db,
-        OLLAMA_LAST_ERROR_KEY,
-        {"message": message, "at": datetime.now(timezone.utc).isoformat()},
     )
 
 
@@ -488,7 +497,7 @@ _SEVERITY_ORDER = ["info", "low", "medium", "high", "critical"]
 
 
 def _evidence_set(
-    signals: Signals, ai_result, public_exploit_enabled: bool
+    signals: Signals, _unused=None, public_exploit_enabled: bool = True
 ) -> set[str]:
     """Maps gathered signals onto the evidence tier keys the weighted scorer understands.
 
@@ -532,11 +541,6 @@ def _evidence_set(
         evidence.add("telecom_campaign")
     if signals.telecom_weakness:
         evidence.add("telecom_weakness")
-    if ai_result is not None:
-        if ai_result.exploitation_assessment == "known_exploited":
-            evidence.add("llm_known_exploited")
-        elif ai_result.exploitation_assessment == "poc_or_exploit_likely":
-            evidence.add("llm_poc_likely")
     return evidence
 
 
@@ -574,92 +578,20 @@ def _build_rationale(
     floor_moved: bool,
     confirmed_sources: list[str],
     exploit_links: dict[str, list[str]],
-    ai_result,
 ) -> str:
-    """Human-readable "why this bucket", naming the signals that actually carried the score.
-
-    Ordered so the decisive fact comes first: an exploit floor or an SOP shift is what an
-    analyst needs to see before the arithmetic that preceded it.
-    """
-    parts: list[str] = []
-
+    """One line saying what decided the priority. The per-signal numbers are shown beside it
+    in the UI, so they are not repeated here."""
     if floor_moved:
-        note = f"Exploit evidence floors this at {final_bucket}: {', '.join(confirmed_sources)}."
-        sample_links = [url for src in confirmed_sources for url in exploit_links.get(src, [])][:3]
-        if sample_links:
-            note += f" See: {', '.join(sample_links)}."
-        parts.append(note)
-    elif sop_moved and rule is not None:
-        parts.append(
-            f"SOP rule moved this from {score_bucket} to {final_bucket}. {rule.rationale}".strip()
-        )
-    elif rule is not None:
-        parts.append(f"SOP rule matched and agrees with the computed {final_bucket}.")
-
-    top = sorted(
-        (c for c in scored.contributions if c.points > 0), key=lambda c: c.points, reverse=True
-    )[:3]
-    if top:
-        drivers = ", ".join(f"{c.label} {c.points:.0f}pt ({c.detail})" for c in top)
-        parts.append(f"Weighted score {scored.score:.0f}/100 - top drivers: {drivers}.")
-    else:
-        parts.append(f"Weighted score {scored.score:.0f}/100 - no signal contributed.")
-
-    if scored.evidence_tier is None:
-        parts.append("No exploit evidence found.")
-    if scored.control_reduction > 0:
-        parts.append(
-            f"Compensating control lowers the score {scored.control_reduction:.0%} "
-            f"(from {scored.base_score:.0f})."
-        )
-
-    if ai_result is not None and ai_result.rationale:
-        # Attributed, and flagged when the model disagrees with where the finding actually
-        # landed. The model contributes ONE weighted signal - it does not choose the bucket -
-        # so its prose regularly argues "this is critical" inside a row scored medium.
-        # Unlabelled, that reads as the platform contradicting itself; labelled, it reads as
-        # what it is: a second opinion the analyst can weigh against the arithmetic.
-        label = "AI assessment (advisory)"
-        ai_bucket = getattr(ai_result, "bucket", None)
-        if ai_bucket and ai_bucket != final_bucket:
-            label = (
-                f"AI assessment (advisory - the model argued {ai_bucket}, "
-                f"the weighted signals placed it at {final_bucket})"
-            )
-        parts.append(f"{label}: {ai_result.rationale}")
-
-    return " ".join(parts)
-
-
-def _context_rationale(criticality: NodeCriticality, cs, cs_telecom_actors: list[str]) -> str:
-    """The node and CrowdStrike context, in a sentence each, for the "why this bucket" text."""
-    parts: list[str] = []
-    if criticality.source == "telecom_catalog" and criticality.catalog_entry:
-        entry = criticality.catalog_entry
-        parts.append(
-            f"Node: {entry['name']}, criticality {criticality.value}/10 - {entry['rationale']}"
-        )
-    elif criticality.source in ("asset_label", "rule"):
-        parts.append(f"Node criticality {criticality.value}/10 ({criticality.reason}).")
-    if cs.has_data:
-        facts = []
-        if cs.exprt_rating:
-            facts.append(f"ExPRT {cs.exprt_rating.capitalize()}")
-        if cs.exploit_status_label:
-            facts.append(f"exploit status: {cs.exploit_status_label}")
-        if cs_telecom_actors:
-            facts.append("used by telecom-targeting adversary " + ", ".join(cs_telecom_actors))
-        elif cs.actors:
-            facts.append("attributed to " + ", ".join(cs.actors[:3]))
-        if facts:
-            parts.append("CrowdStrike: " + "; ".join(facts) + ".")
-    return " ".join(parts)
+        return f"{final_bucket.capitalize()}: exploited / exploit available ({', '.join(confirmed_sources[:4])})."
+    if sop_moved and rule is not None:
+        return f"{final_bucket.capitalize()}: SOP rule '{rule.name}' moved it from {score_bucket}."
+    return f"{final_bucket.capitalize()}: risk score {scored.score:.0f}/100."
 
 
 def score_dedup_key(
     db: Session,
     groups: list[VulnerabilityGroup],
-    ai_config: dict[str, str],
+    ai_config: dict[str, str] | None = None,
     tiers: dict[str, bool] | None = None,
     scoring_config: dict | None = None,
     criticality_rules: dict[str, dict[str, int]] | None = None,
@@ -901,7 +833,6 @@ def score_dedup_key(
     else:
         # The AI risk score was removed from prioritization: the score is the four signals
         # and nothing else, so it is the same every run and needs no model to be reachable.
-        ai_result = None
         evidence = _evidence_set(signals, None, public_exploit_enabled)
 
         with trace.step(
@@ -926,6 +857,8 @@ def score_dedup_key(
                     node_criticality=node_criticality,
                     node_criticality_reason=criticality.reason,
                     exprt_rating=cs.exprt_rating,
+                    cs_exploit_status=cs.exploit_status,
+                    cs_has_data=cs.has_data,
                     host_count=host_count,
                     control_reduction=control_reduction,
                     evidence=evidence,
@@ -943,11 +876,24 @@ def score_dedup_key(
         breakdown = _breakdown_dict(scored, evidence_cve_count=signals.evidence_cve_count)
         # The two context blocks behind the score, kept with it so the detail view can show
         # why this node is rated as it is and what CrowdStrike said, without re-deriving.
+        # What the catalog says about this node type even when a label or rule won, so the
+        # detail view can show both and why one took precedence.
+        catalog_view = criticality.catalog_entry
+        if catalog_view is None:
+            for nt in sorted(_group_node_types(db, group_ids)):
+                entry = catalog.match(nt)
+                if entry is not None:
+                    catalog_view = {"id": entry.id, "name": entry.name, "domain": entry.domain,
+                                    "factors": entry.factors, "rationale": entry.rationale,
+                                    "criticality": entry.criticality}
+                    break
         breakdown["node_criticality"] = {
             "value": criticality.value,
             "source": criticality.source,
             "reason": criticality.reason,
-            "catalog_entry": criticality.catalog_entry,
+            "catalog_entry": catalog_view,
+            "factor_weights": catalog.factor_weights,
+            "peak_share": catalog.peak_share,
         }
         breakdown["crowdstrike"] = {
             "covered_cves": cs.covered,
@@ -958,6 +904,9 @@ def score_dedup_key(
             "actors": cs.actors,
             "telecom_actors": cs_telecom_actors,
             "remediation": cs.remediation[:5],
+            "vendor_advisory": cs.vendor_advisory[:8],
+            "references": cs.references[:8],
+            "description": cs.description,
         }
         # What the CVE's own rating is made of: the decoded CVSS vector (reachable over the
         # network? login needed?) beside the numbers cve_risk was computed from.
@@ -965,7 +914,31 @@ def score_dedup_key(
             (e.cvss_v3_vector for e in enrichment.values() if e.cvss_v3_vector), None
         )
         decoded = decode_cvss_vector(vector)
+        # Every piece of exploit evidence found, not only the strongest one that scored -
+        # the detail view lists all of them, each with its source and links.
+        tier_strengths = scoring.normalize_evidence_tiers(config["evidence_tiers"])
+        breakdown["evidence"] = sorted(
+            (
+                {"tier": t, "label": scoring.EVIDENCE_TIER_LABELS.get(t, t),
+                 "strength": round(tier_strengths.get(t, 0.0), 2),
+                 "used": t == scored.evidence_tier}
+                for t in evidence
+            ),
+            key=lambda e: -e["strength"],
+        )
+        breakdown["exploit_sources"] = confirmed_sources
+        breakdown["exploit_links"] = {k: v[:3] for k, v in exploit_links.items() if k != "nvd"}
+        if scored.cve_risk_source == "crowdstrike":
+            rating, rating_facts = (cs.exprt_rating or "").upper(), ["CrowdStrike ExPRT"]
+        else:
+            rating, rating_facts = scoring.public_rating(scoring.ScoreInput(
+                epss_score=epss_score, cvss_v3=max_cvss_v3, evidence=evidence))
         breakdown["cve_profile"] = {
+            "rating": rating,
+            "rating_source": scored.cve_risk_source,
+            "rating_facts": rating_facts,
+            "is_kev": is_kev,
+            "cves": cve_list,
             "source": scored.cve_risk_source,
             "exprt_rating": cs.exprt_rating,
             "exploit_status_label": cs.exploit_status_label,
@@ -1025,23 +998,11 @@ def score_dedup_key(
             floor_moved=floor_moved,
             confirmed_sources=confirmed_sources,
             exploit_links=exploit_links,
-            ai_result=ai_result,
         )
-        rationale = " ".join(
-            part
-            for part in (
-                (
-                    f"Critical because it is exploited in the wild and sits on a node rated "
-                    f"{node_criticality}/10 (critical-node threshold "
-                    f"{options['critical_node_floor']})."
-                    if critical_node_escalated and floor_moved
-                    else ""
-                ),
-                _context_rationale(criticality, cs, cs_telecom_actors),
-                rationale,
+        if critical_node_escalated and floor_moved:
+            rationale = (
+                f"Critical: exploited in the wild on a node rated {node_criticality}/10."
             )
-            if part
-        )
 
     return ScoreResult(
         epss_score=epss_score,
@@ -1179,7 +1140,7 @@ def prioritize_dedup_keys(
     app/api/routes/vulnerability_groups.py's /reprioritize/stop. Returns False if stopped
     early, True if it ran to completion.
     """
-    ai_config = get_ai_config(db)
+    ai_config: dict = {}  # no model is consulted; kept for the worker signatures
     tiers = get_prioritization_tiers(db)
     # Read once per run, not once per dedup_key: a 7k-group reprioritize would otherwise issue
     # 14k redundant settings queries, and a mid-run weight change would score the first half of

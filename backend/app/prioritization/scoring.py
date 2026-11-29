@@ -1,83 +1,62 @@
-"""Deterministic weighted risk scoring - the arithmetic half of prioritization.
+"""Deterministic risk scoring - two signals, one score.
 
-Four questions, four signals, each normalized to 0..1, multiplied by an admin-set weight and
-summed into a 0..100 score:
+  threat            - how dangerous the CVE is, as a Critical / High / Medium / Low rating:
+                      CrowdStrike's ExPRT rating when CrowdStrike rates the CVE, otherwise a
+                      public rating built the same way from KEV, exploits, EPSS and CVSS.
+  node_criticality  - how much the node it sits on matters (1-10, telecom context).
 
-  exploit_evidence  - is anyone actually exploiting it, or able to?
-  cve_risk          - how dangerous is the CVE itself?
-  node_criticality  - how much does the node it sits on matter (telecom context)?
-  host_count        - how many nodes carry it?
+score = weighted average of the two (weights rescale to 100), less any compensating control.
 
-Pure functions, no DB and no network: the caller gathers the inputs (see
-app/prioritization/pipeline.py) and this module does the maths.
+Ratings and what they earn: Critical 1.0, High 0.75, Medium 0.4, Low 0.1. Unevenly spaced on
+purpose - most CVEs are Low or Medium, so the separation that matters is above those.
 
-Why cve_risk is one signal and not three
-----------------------------------------
-CrowdStrike's ExPRT rating is itself built from CVSS, exploit prediction and exploit status.
-Scoring ExPRT *and* EPSS *and* CVSS counts the same facts three times and lets a CVE's own
-attributes swamp the node it is on. So cve_risk uses exactly one source per finding:
+Public rating (CVEs CrowdStrike does not rate)
+----------------------------------------------
+CrowdStrike rates the CVEs in its database (~300k); a CVE it has no ExPRT rating for - very
+new, vendor-specific, or a scanner finding with no CVE at all - gets a rating from the first
+rule it meets (PUBLIC_RATING_RULES). The rules are fixed so the rating can be justified the
+same way every time; the breakdown lists which facts produced it.
 
-  * ExPRT, when CrowdStrike has rated any of the finding's CVEs;
-  * otherwise a blend of EPSS percentile and CVSS base score - the public equivalents.
-
-"CrowdStrike has no rating" is the normal case for CVEs on network elements with no Falcon
-sensor. It is missing data, not low risk, which is why the fallback exists rather than a zero.
-
-Why EPSS uses percentile, not the raw score
--------------------------------------------
-Raw EPSS is heavily skewed - most CVEs sit below 0.01 - so it gives almost no separation.
-The percentile spreads the same ordering across 0..1.
-
-Why host count is logarithmic
------------------------------
-Linear weighting lets a trivial finding on 3000 hosts outrank an exploited RCE on two HSS
-nodes. log10 scaling makes 200 hosts roughly twice one host, saturating at host_count_cap.
-
-Compensating controls
----------------------
-A control that genuinely lowers the risk (signalling firewall in front, service disabled,
-management-plane only) scales the final score down by its stated percentage. Reductions from
-several controls do not stack - the largest applies - and the total is capped so a control
-can lower a finding's rank but never erase it.
+CrowdStrike's exploit status (actively used / available) does not add to the score - ExPRT
+already includes it. It drives the bucket floors instead (pipeline._bucket_floor): actively
+used is never below High, and on a critical node never below Critical.
 """
 
 import math
 from dataclasses import dataclass, field
 
-# Signal keys, in the order the UI presents them. Every weight map is validated against this
-# set so a typo in a stored setting surfaces immediately instead of silently scoring 0.
-SIGNAL_KEYS = (
-    "exploit_evidence",
-    "cve_risk",
-    "node_criticality",
-    "host_count",
-)
+SIGNAL_KEYS = ("threat", "node_criticality")
 
 SIGNAL_LABELS = {
-    "exploit_evidence": "Exploit evidence",
-    "cve_risk": "CVE risk",
+    "threat": "Threat rating",
     "node_criticality": "Node criticality",
-    "host_count": "Hosts affected",
 }
 
 SIGNAL_HELP = {
-    "exploit_evidence": "Is it being exploited, or is an exploit available? Strongest source wins.",
-    "cve_risk": "CrowdStrike ExPRT rating. Without one, EPSS and CVSS are used instead.",
-    "node_criticality": "How important the affected node is, 1-10, from the telecom catalog.",
-    "host_count": "How many hosts carry it, log-scaled.",
+    "threat": "CrowdStrike ExPRT rating; a public rating when CrowdStrike does not rate the CVE.",
+    "node_criticality": "How important the affected node is, 1-10.",
 }
 
-# Points out of 100. The three questions that decide risk share the score evenly; blast
-# radius is a tie-breaker.
-DEFAULT_WEIGHTS = {
-    "exploit_evidence": 30,
-    "cve_risk": 30,
-    "node_criticality": 30,
-    "host_count": 10,
-}
+DEFAULT_WEIGHTS = {"threat": 50, "node_criticality": 50}
 
 # Retained only because stored configs and older callers still pass it; scoring ignores it.
 DEFAULT_NO_EVIDENCE_WEIGHTS = dict(DEFAULT_WEIGHTS)
+
+# Public rating thresholds - see public_rating().
+EPSS_HIGH = 0.10   # 10% chance of exploitation in 30 days
+EPSS_MEDIUM = 0.01
+CVSS_CRITICAL = 9.0
+CVSS_HIGH = 7.0
+
+# Shown on the Risk scoring page; must match public_rating() below.
+PUBLIC_RATING_RULES = [
+    ("CRITICAL", "Known exploited (CISA / VulnCheck KEV, GreyNoise, telecom watchlist), "
+                 "or a weaponized exploit for a CVSS 9.0+ CVE"),
+    ("HIGH", "Weaponized exploit (Metasploit / ExploitDB), or a public PoC for a CVSS 7.0+ CVE, "
+             "or EPSS 10%+, or CVSS 9.0+"),
+    ("MEDIUM", "Public PoC, or EPSS 1%+, or CVSS 7.0+, or a telecom weak-configuration pattern"),
+    ("LOW", "Anything else"),
+]
 
 # How strongly each kind of evidence counts, 0..1. The strongest applicable tier wins - they
 # are not additive, since "in KEV and has a PoC" is not meaningfully worse than "in KEV".
@@ -130,9 +109,7 @@ DEFAULT_EVIDENCE_TIERS = {
     "nvd_poc": 0.3,
 }
 
-# Score at or above which a group lands in each bucket; below the last is "low". Set against
-# what findings can reach: with no exploit evidence the ceiling is 70, so an unproven finding
-# tops out at High, and Critical needs evidence (or a floor - see pipeline._bucket_floor).
+# Score at or above which a group lands in each bucket; below the last is "low".
 DEFAULT_BUCKET_THRESHOLDS = {
     "critical": 80.0,
     "high": 60.0,
@@ -159,7 +136,7 @@ DEFAULT_OPTIONS = {
     "enabled_signals": list(SIGNAL_KEYS),
     "known_signals": list(SIGNAL_KEYS),
     "prioritize_threshold": DEFAULT_PRIORITIZE_THRESHOLD,
-    # Without an ExPRT rating, cve_risk = share * EPSS + (1 - share) * CVSS.
+    # Public fallback (no CrowdStrike data): EPSS share of the EPSS + CVSS blend.
     "fallback_epss_share": 0.5,
     # Node criticality at or above which a vulnerability exploited in the wild is floored at
     # Critical rather than High. 0 switches the rule off.
@@ -192,6 +169,10 @@ class ScoreInput:
     cvss_v3: float | None = None
     # CrowdStrike ExPRT rating (CRITICAL/HIGH/MEDIUM/LOW); None = CrowdStrike has no rating.
     exprt_rating: str | None = None
+    # CrowdStrike exploit status 0/30/60/90; None = no CrowdStrike data.
+    cs_exploit_status: int | None = None
+    # CrowdStrike has a record for at least one of the finding's CVEs.
+    cs_has_data: bool = False
     node_criticality: int | None = None  # 1..10
     # Where that number came from, shown in the breakdown so it is traceable.
     node_criticality_reason: str | None = None
@@ -231,8 +212,8 @@ class ScoreBreakdown:
     # Score before compensating controls, and the fraction they removed.
     base_score: float = 0.0
     control_reduction: float = 0.0
-    # "exprt" or "epss_cvss" - which source cve_risk used.
-    cve_risk_source: str = "epss_cvss"
+    # "crowdstrike" or "public" - where the threat value came from.
+    cve_risk_source: str = "public"
 
 
 def normalize_weights(
@@ -362,29 +343,46 @@ def _norm_epss(inp: ScoreInput, use_percentile: bool) -> tuple[float | None, str
     return None, "no EPSS"
 
 
-def cve_risk(inp: ScoreInput, opts: dict) -> tuple[float, str, str]:
-    """(normalized 0..1, detail text, source) for the cve_risk signal - see module docstring.
+def public_rating(inp: ScoreInput) -> tuple[str, list[str]]:
+    """(rating, the facts that produced it) for a CVE CrowdStrike does not rate."""
+    ev = inp.evidence
+    epss = inp.epss_score
+    cvss = inp.cvss_v3
+    exploited = [label for tier, label in (
+        ("cisa_kev", "CISA KEV"), ("vulncheck_kev", "VulnCheck KEV"),
+        ("active_exploitation", "GreyNoise active exploitation"),
+        ("telecom_campaign", "telecom watchlist"), ("telecom_threat_actor", "telecom adversary"),
+    ) if tier in ev]
+    weaponized = "weaponized_exploit" in ev
+    poc = bool({"public_poc", "nvd_poc"} & ev)
+    facts = exploited[:]
+    if weaponized:
+        facts.append("weaponized exploit")
+    elif poc:
+        facts.append("public PoC")
+    if epss is not None:
+        facts.append(f"EPSS {epss * 100:.1f}%")
+    if cvss is not None:
+        facts.append(f"CVSS {cvss:.1f}")
+    if "telecom_weakness" in ev:
+        facts.append("telecom weak configuration")
 
-    With neither EPSS nor CVSS the finding has no CVE data at all (a configuration finding);
-    it scores 0 here and is carried by evidence and node criticality instead.
-    """
+    if exploited or (weaponized and (cvss or 0) >= CVSS_CRITICAL):
+        return "CRITICAL", facts
+    if weaponized or (poc and (cvss or 0) >= CVSS_HIGH) or (epss or 0) >= EPSS_HIGH or (cvss or 0) >= CVSS_CRITICAL:
+        return "HIGH", facts
+    if poc or (epss or 0) >= EPSS_MEDIUM or (cvss or 0) >= CVSS_HIGH or "telecom_weakness" in ev:
+        return "MEDIUM", facts
+    return "LOW", facts or ["no CVSS, EPSS or exploit data"]
+
+
+def threat(inp: ScoreInput, opts: dict, evidence_strength: float, tier_key: str | None) -> tuple[float, str, str]:
+    """(0..1, detail, source) for the threat signal - see module docstring."""
     rating = (inp.exprt_rating or "").strip().upper()
     if rating in EXPRT_NORMALIZED:
-        return EXPRT_NORMALIZED[rating], f"ExPRT {rating.capitalize()} (CrowdStrike)", "exprt"
-
-    epss_norm, epss_detail = _norm_epss(inp, bool(opts["use_epss_percentile"]))
-    cvss_norm = None if inp.cvss_v3 is None else min(1.0, max(0.0, inp.cvss_v3 / 10))
-    cvss_detail = f"CVSS {inp.cvss_v3:.1f}" if inp.cvss_v3 is not None else "no CVSS"
-    detail = f"no ExPRT - {cvss_detail}, {epss_detail}"
-    if epss_norm is None and cvss_norm is None:
-        return 0.0, "no CVE data", "epss_cvss"
-    # One of the two missing: the other carries the whole signal rather than being halved.
-    if epss_norm is None:
-        return cvss_norm, detail, "epss_cvss"
-    if cvss_norm is None:
-        return epss_norm, detail, "epss_cvss"
-    share = float(opts["fallback_epss_share"])
-    return share * epss_norm + (1 - share) * cvss_norm, detail, "epss_cvss"
+        return EXPRT_NORMALIZED[rating], f"ExPRT {rating.capitalize()} (CrowdStrike)", "crowdstrike"
+    rating, facts = public_rating(inp)
+    return EXPRT_NORMALIZED[rating], f"Public rating {rating.capitalize()} - {', '.join(facts[:4])}", "public"
 
 
 def bucket_for_score(score: float, thresholds: dict[str, float]) -> str:
@@ -442,8 +440,6 @@ def compute_score(
         cluster_boost = min(cap * fraction, 1.0 - evidence_strength)
         evidence_strength += cluster_boost
 
-    # Disabled signals contribute 0; the enabled ones are rescaled to total 100, so the
-    # numbers an admin types are relative importances and a score is always out of 100.
     active = normalize_weights(weights)
     enabled = set(opts["enabled_signals"])
     active = {key: (value if key in enabled else 0.0) for key, value in active.items()}
@@ -454,39 +450,24 @@ def compute_score(
         if inp.node_criticality is None
         else min(1.0, max(0.0, (inp.node_criticality - 1) / 9))
     )
-    cve_norm, cve_detail, cve_source = cve_risk(inp, opts)
-    hosts_norm = _norm_host_count(inp.host_count, int(opts["host_count_cap"]))
+    threat_norm, threat_detail, threat_source = threat(inp, opts, evidence_strength, tier_key)
 
-    normalized = {
-        "exploit_evidence": evidence_strength,
-        "cve_risk": cve_norm,
-        "node_criticality": criticality_norm,
-        "host_count": hosts_norm,
-    }
+    normalized = {"threat": threat_norm, "node_criticality": criticality_norm}
     details = {
-        "exploit_evidence": (
-            EVIDENCE_TIER_LABELS.get(tier_key, tier_key) if tier_key else "none found"
-        )
-        + (f" (+{inp.evidence_cve_count} evidenced CVEs)" if cluster_boost > 0 else ""),
-        "cve_risk": cve_detail,
+        "threat": threat_detail,
         "node_criticality": (
             (f"{inp.node_criticality}/10" if inp.node_criticality is not None else "unrated")
             + (f" - {inp.node_criticality_reason}" if inp.node_criticality_reason else "")
         ),
-        "host_count": f"{inp.host_count} host(s)",
     }
-
     contributions = [
         SignalContribution(
-            key=key,
-            label=SIGNAL_LABELS[key],
-            weight=active[key],
-            normalized=normalized[key],
-            points=active[key] * normalized[key],
-            detail=details[key],
+            key=key, label=SIGNAL_LABELS[key], weight=active[key], normalized=normalized[key],
+            points=active[key] * normalized[key], detail=details[key],
         )
         for key in SIGNAL_KEYS
     ]
+    cve_source = threat_source
 
     base_score = min(100.0, max(0.0, sum(c.points for c in contributions)))
     reduction = min(

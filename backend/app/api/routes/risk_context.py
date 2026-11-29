@@ -206,3 +206,111 @@ def delete_control(control_id: uuid.UUID, db: Session = Depends(get_db)) -> None
         raise HTTPException(status_code=404, detail="Not found")
     db.delete(control)
     db.commit()
+
+
+# --- compensating controls: template + bulk import ------------------------------------
+
+CONTROL_COLUMNS = (
+    ("name", "Control Name", "Required. Unique - re-importing updates the control with this name"),
+    ("reduction_pct", "Lowers Score By (%)", "5-90. How much the control reduces the risk score"),
+    ("node_types", "Node Types", "Comma-separated, e.g. HSS, STP (catalog names or your inventory names)"),
+    ("lobs", "Line of Business", "Comma-separated LOB names"),
+    ("cves", "CVE IDs", "Comma-separated"),
+    ("plugin_ids", "Plugin IDs", "Comma-separated Nessus plugin IDs"),
+    ("name_contains", "Vulnerability Name Contains", "Text in the finding name, e.g. Telnet"),
+    ("review_by", "Review By", "YYYY-MM-DD. After this date the control stops applying until renewed"),
+    ("description", "Why It Lowers The Risk", "e.g. Signalling firewall blocks SS7 from interconnect"),
+)
+
+
+@router.get("/compensating-controls/template")
+def control_template():
+    import io
+
+    from fastapi.responses import Response
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Controls"
+    ws.append([label for _k, label, _h in CONTROL_COLUMNS])
+    ws.append(["Signalling firewall in front of STP/DRA", 30, "STP, DRA", "", "", "", "", "2027-06-30",
+               "SS7/Diameter firewall filters interconnect traffic"])
+    ws.append(["Telnet restricted to jump hosts", 40, "", "Core", "", "", "Telnet", "2027-03-31",
+               "ACL allows telnet only from the PAM jump servers"])
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1F2937")
+    for i, (_k, label, _h) in enumerate(CONTROL_COLUMNS, start=1):
+        ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = max(16, len(label) + 4)
+    guide = wb.create_sheet("How to fill")
+    guide.append(["Column", "What to enter"])
+    for _k, label, help_text in CONTROL_COLUMNS:
+        guide.append([label, help_text])
+    guide.append([])
+    guide.append(["Fill at least one of Node Types, Line of Business, CVE IDs, Plugin IDs or Vulnerability "
+                  "Name Contains. Every filled column must match; values within a column are OR."])
+    guide.column_dimensions["A"].width = 30
+    guide.column_dimensions["B"].width = 100
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="compensating-controls-template.xlsx"'},
+    )
+
+
+@router.post("/compensating-controls/import")
+async def import_controls(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+    """Upserts controls by name from the template (or any sheet with the same headers)."""
+    from datetime import datetime as _dt
+
+    from app.remediation.exceptions import _norm_header, read_table
+
+    try:
+        headers, rows = read_table(await file.read(), file.filename or "")
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"Could not read the file ({type(exc).__name__}).") from exc
+    by_norm = {_norm_header(h): h for h in headers}
+    column = {k: by_norm.get(_norm_header(label)) or by_norm.get(_norm_header(k)) for k, label, _h in CONTROL_COLUMNS}
+    if not column["name"]:
+        raise HTTPException(status_code=400, detail="No 'Control Name' column - use the template headers.")
+    result = {"created": 0, "updated": 0, "skipped": 0, "errors": []}
+    for index, row in enumerate(rows, start=2):
+        def cell(key):
+            col = column[key]
+            value = row.get(col) if col else None
+            return "" if value is None else str(value).strip()
+        name = cell("name")
+        try:
+            pct = int(float(cell("reduction_pct") or 20))
+            if not 5 <= pct <= 90:
+                raise ValueError("Lowers Score By must be 5-90")
+            review = cell("review_by")
+            review_by = _dt.strptime(review[:10], "%Y-%m-%d").date() if review else None
+            scope = controls_mod.normalize_scope({
+                "node_types": cell("node_types"), "lobs": cell("lobs"), "cves": cell("cves"),
+                "plugin_ids": cell("plugin_ids"), "name_contains": cell("name_contains"),
+            })
+            if not name:
+                raise ValueError("missing Control Name")
+            if not scope:
+                raise ValueError("does not say what it covers")
+        except ValueError as exc:
+            result["skipped"] += 1
+            result["errors"].append(f"Row {index}: {exc}")
+            continue
+        control = db.query(CompensatingControl).filter(CompensatingControl.name == name).one_or_none()
+        result["updated" if control else "created"] += 1
+        if control is None:
+            control = CompensatingControl(name=name)
+            db.add(control)
+        control.reduction_pct = pct
+        control.scope = scope
+        control.review_by = review_by
+        control.description = cell("description") or control.description
+        control.is_active = True
+    db.commit()
+    return result

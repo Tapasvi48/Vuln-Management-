@@ -14,7 +14,6 @@ import { ContactTypesPage } from "./pages/ContactTypesPage";
 import { UniqueVulnerabilitiesPage } from "./pages/UniqueVulnerabilitiesPage";
 import { LinesOfBusinessPage } from "./pages/LinesOfBusinessPage";
 import { LobWorkspacePage } from "./pages/LobWorkspacePage";
-import { AiSettingsPage } from "./pages/AiSettingsPage";
 import { ExploitabilitySettingsPage } from "./pages/ExploitabilitySettingsPage";
 import { NodeCriticalityPage } from "./pages/NodeCriticalityPage";
 import { ContactsPage } from "./pages/ContactsPage";
@@ -60,7 +59,7 @@ export function App() {
 
           {/* The AI model and AI test-run screens belonged to the old AI-scored method;
               scoring no longer calls a model, so they redirect to Settings. */}
-          <Route path="ai" element={<AiSettingsPage />} />
+          <Route path="ai" element={<Navigate to="/settings" replace />} />
           <Route path="ai/feeds" element={<ExploitabilitySettingsPage />} />
 
           <Route path="scoring" element={<Navigate to="/settings" replace />} />

@@ -42,9 +42,27 @@ def list_hosts(
             | (HostAsset.netbios_name.ilike(like))
         )
 
-    total = query.count()
-    hosts = query.order_by(HostAsset.host_key).offset(offset).limit(limit).all()
-    counts_by_host = get_severity_counts_by_host(db, [h.id for h in hosts])
+    # Ranked: most critical node first, then the worst open findings, so the asset list and
+    # the LOB workspace read as a to-do list rather than an alphabetical inventory.
+    from app.prioritization.pipeline import host_node_criticality
+    from app.prioritization.telecom_catalog import TelecomCatalog
+    from app.settings_store import get_criticality_rules, get_telecom_profile
+
+    rules = get_criticality_rules(db)
+    catalog = TelecomCatalog(get_telecom_profile(db))
+    all_hosts = query.all()
+    total = len(all_hosts)
+    crit = {h.id: host_node_criticality(h, rules, catalog) for h in all_hosts}
+    all_counts = get_severity_counts_by_host(db, [h.id for h in all_hosts])
+    sev_rank = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+
+    def worst(host_id) -> tuple:
+        buckets = {b.key: b.count for b in all_counts.get(host_id, [])}
+        return tuple(buckets.get(k, 0) for k in sorted(sev_rank, key=lambda k: -sev_rank[k]))
+
+    all_hosts.sort(key=lambda h: (-crit[h.id].value, tuple(-n for n in worst(h.id)), h.host_key))
+    hosts = all_hosts[offset: offset + limit]
+    counts_by_host = all_counts
 
     items = [
         HostSummaryOut(
@@ -64,6 +82,9 @@ def list_hosts(
             last_credentialed=h.last_credentialed,
             scan_count=h.scan_count or 0,
             severity_counts=counts_by_host.get(h.id, []),
+            node_criticality=crit[h.id].value,
+            node_criticality_source=crit[h.id].source,
+            node_criticality_reason=crit[h.id].reason,
         )
         for h in hosts
     ]

@@ -5,23 +5,31 @@ what is still missing.
 
 ## 1. Score (0–100)
 
-Four signals, each normalised to 0–1 and weighted. Weights are set in
-**Settings → Risk scoring** and always rescale to 100.
+Two signals. The balance between them is set in **Settings → Risk scoring** (default 50/50).
 
-| Signal | Default | What it measures |
-|---|---|---|
-| Exploit evidence | 30 | Strongest of: GreyNoise, CrowdStrike "actively used", CISA KEV, telecom campaign watchlist, telecom-targeting adversary, VulnCheck KEV, Metasploit/ExploitDB, telecom weak configuration, PoC feeds |
-| CVE risk | 30 | CrowdStrike ExPRT rating. Without one: EPSS percentile and CVSS blended 50/50 |
-| Node criticality | 30 | 1–10, from a per-asset label, then an explicit override, then the telecom catalog |
-| Hosts affected | 10 | Open hosts, log-scaled |
+| Signal | What it measures |
+|---|---|
+| Threat rating | CrowdStrike's ExPRT rating: Critical 1.0, High 0.75, Medium 0.4, Low 0.1. Exploit status is not part of the score. It only sets the floors below. |
+| Node criticality | 1–10: per-asset label > override/rule > telecom catalog > default 5 |
 
-CVE risk is one signal on purpose. ExPRT already combines CVSS (attack vector, privileges,
-user interaction), exploit prediction and exploit status, so scoring EPSS and CVSS beside it
-would count the same facts twice. The finding drawer shows the decoded CVSS vector
-("Remote, no login needed, no user action") next to the rating.
+**CrowdStrike lookup.** Each CrowdStrike sync looks up every CVE seen in the scans that has no
+ExPRT rating yet. It first queries Spotlight (`cve.id` filter) and then the Intel vulnerabilities
+API, so CVEs outside the Falcon-sensor estate are rated too wherever CrowdStrike has a record.
 
-A compensating control lowers the score by its percentage. Only the largest applying
-control counts, and the total is capped at 50% by default.
+**Public rating.** CVEs that CrowdStrike does not rate get a rating on the same
+Critical/High/Medium/Low scale. The first rule that matches wins:
+
+| Rating | Rule |
+|---|---|
+| Critical | Known exploited (CISA / VulnCheck KEV, GreyNoise, telecom watchlist), or a weaponized exploit for a CVSS 9.0+ CVE |
+| High | Weaponized exploit (Metasploit / ExploitDB), or a public PoC for a CVSS 7.0+ CVE, or EPSS 10%+, or CVSS 9.0+ |
+| Medium | Public PoC, or EPSS 1%+, or CVSS 7.0+, or a telecom weak-configuration pattern |
+| Low | Anything else |
+
+The breakdown ("Why this priority") and the CVEs tab show which rating was used: **ExPRT** or
+**public**. For a public rating, they also list the facts behind it.
+
+A compensating control lowers the score by its percentage. Only the largest applying control counts, and the total is capped at 50%.
 
 **Bucket floors** are applied after the score:
 
@@ -84,8 +92,10 @@ control counts, and the total is capped at 50% by default.
 - **Deadlines:** days from first seen, set per priority (default 7 / 30 / 60 / 90). Nodes
   with criticality ≥ 8 get half.
 - **States:** overdue, due soon, on track, exception, resolved.
-- **Awaiting vendor:** records the vendor, case reference and next follow-up date. The owner
-  is emailed automatically when a follow-up is due.
+- **Status categories:** "Solution available – rollout pending", "Solution not available",
+  "No remark" (every new vulnerability starts here), and "Resolved".
+- **Vendor follow-up** applies under "Solution not available": record the vendor, case
+  reference and next follow-up date, and the owner is emailed automatically when it is due.
 - **Event log:** every vulnerability keeps a history of status changes, follow-ups, notes,
   automatic closures and reopens.
 
@@ -105,6 +115,25 @@ control counts, and the total is capped at 50% by default.
 
 ## 6. Dashboard
 
+Three counts are used everywhere:
+
+| Count | Meaning |
+|---|---|
+| Total vulnerabilities | every vulnerability on every host (Log4Shell on 40 hosts = 40) |
+| Unique vulnerabilities | after dedup (one per vulnerability / node type / LOB) |
+| Unique CVEs | distinct CVE IDs; lower, because many scanner findings have no CVE |
+
+**Trends** shows any of the three as **new**, **remediated** or **open** (a snapshot at the
+end of each period):
+
+- **Period:** last 7 / 30 days, this or last month, last 3 / 6 / 12 months, or any from–to
+  range.
+- **Interval:** daily, weekly, monthly or automatic.
+- **Filters:** priority, status, LOB, OEM, node type.
+- **Split:** by any of those.
+- **Display:** bars, stacked bars, line, area or table, with CSV download.
+
+
 The dashboard can be filtered to one LOB. It shows:
 
 - open vulnerabilities, unique CVEs, overdue, and exploited in the wild;
@@ -123,7 +152,39 @@ The dashboard can be filtered to one LOB. It shows:
 
 **Host fixes** count each vulnerability-host pair a rescan confirmed fixed.
 
-## 7. Not done / not verified
+### Vulnerabilities page and explanations
+
+- The tabs follow the dedup chain:
+  - **Raw:** what the scanner reported.
+  - **Unique:** after dedup, ranked by risk score.
+  - **CVEs:** one row per CVE. It shows the highest priority, open hosts, ExPRT, CVSS, EPSS, KEV and telecom watchlist status. Expanding a row lists the vulnerabilities that carry the CVE.
+- Every row of **Why this priority** opens to show how it was worked out:
+  - **Node criticality:** which source won, the catalog entry, its five ratings and the formula with numbers.
+  - **CVE risk:** CrowdStrike's view, plus CVSS (decoded vector), EPSS and KEV beside it.
+  - **Exploit evidence:** every piece found, with its strength, source and links.
+  - **Hosts:** the number of open hosts.
+
+### Node criticality workbook
+
+**Download Excel** on the Node criticality page lists every inventory node type. The editable columns are:
+
+- **Read as:** a catalog dropdown.
+- **Override:** a criticality from 1 to 10.
+- **Five factor ratings:** each 1 to 5, pre-filled from the catalog.
+
+**Upload Excel** applies the changes:
+
+- **Mappings and overrides** are applied as entered.
+- **Changed ratings** create a rating for that inventory value only. The catalog entry and other node types are not affected.
+
+## 7. AI
+
+No model is used anywhere in prioritization. The AI risk score, AI ranking, AI batch test
+pages, AI remediation suggestions and the model-failure notice have been removed. The only
+remaining model code is the optional summary of email replies in the remediation mailbox,
+which is off unless that mailbox is configured.
+
+## 8. Not done / not verified
 
 - **Tenable.sc and ServiceNow** have not been tested against a real instance; they were
   tested against simulated responses only. Before relying on them:

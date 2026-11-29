@@ -20,7 +20,7 @@ vendor being slow does not make the node any safer.
 
 What happens without anyone doing anything
 ------------------------------------------
-* sweep(): when an awaiting-vendor follow-up date passes, the owner is emailed (if SMTP is
+* sweep(): when a vendor follow-up date passes (status Solution not available), the owner is emailed (if SMTP is
   configured), the event is logged and the next date is set. Exceptions need no sweep: one
   stops applying the moment its expiry date passes (app/remediation/exceptions.py).
 * app/remediation/lifecycle.py: after a scan is ingested, each vulnerability's hosts are
@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.models.app_setting import AppSetting
 from app.models.solution_status import (
-    AWAITING_VENDOR,
+    SOLUTION_NOT_AVAILABLE,
     RESOLVED,
 )
 from app.models.vulnerability_group import VulnEvent, VulnerabilityGroup
@@ -149,7 +149,7 @@ def tracking_for(
         "due_at": due_at,
         "days_left": None if days_left is None else round(days_left, 1),
         "age_days": round((now - first_seen).total_seconds() / 86400.0, 1),
-        "awaiting_vendor": group.solution_status == AWAITING_VENDOR,
+        "vendor_dependent": group.solution_status == SOLUTION_NOT_AVAILABLE,
         "exception": exception,
     }
 
@@ -186,7 +186,7 @@ def set_status(
     else:
         group.resolved_at = None
         group.closed_reason = None
-    if status != AWAITING_VENDOR:
+    if status != SOLUTION_NOT_AVAILABLE:
         group.next_followup_at = None
     label = status.replace("_", " ")
     log_event(
@@ -219,7 +219,7 @@ def sweep(db: Session, now: datetime | None = None) -> dict:
     due = (
         db.query(VulnerabilityGroup)
         .filter(
-            VulnerabilityGroup.solution_status == AWAITING_VENDOR,
+            VulnerabilityGroup.solution_status == SOLUTION_NOT_AVAILABLE,
             VulnerabilityGroup.next_followup_at.isnot(None),
             VulnerabilityGroup.next_followup_at <= now,
         )

@@ -4,7 +4,9 @@ import { BucketPill, Tone } from "../components/uvm/kit";
 import { Icon } from "../components/uvm/Icon";
 import { ConsoleDrawer } from "../components/uvm/ConsoleDrawer";
 import { STATE_LABEL, STATE_TONE, TrackingPanel, dueText } from "../components/uvm/DrawerPanels";
-import { listDeadlines, type DeadlineRow, type DeadlineState } from "../api/client";
+import { SOLUTION_STATUS_OPTIONS, listDeadlines, type DeadlineRow, type DeadlineState } from "../api/client";
+
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(SOLUTION_STATUS_OPTIONS.map((o) => [o.value, o.label]));
 
 /**
  * Remediation deadlines — every vulnerability against its due date, most urgent first.
@@ -12,12 +14,14 @@ import { listDeadlines, type DeadlineRow, type DeadlineState } from "../api/clie
  * stuck with a vendor, what has an exception.
  */
 
-type Filter = "" | DeadlineState | "vendor";
+type Filter = "" | DeadlineState | "status:solution_available" | "status:solution_not_available" | "status:no_remark";
 const TABS: { key: Filter; label: string }[] = [
   { key: "", label: "All open" },
   { key: "overdue", label: "Overdue" },
   { key: "due_soon", label: "Due soon" },
-  { key: "vendor", label: "Awaiting vendor" },
+  { key: "status:solution_available", label: "Rollout pending" },
+  { key: "status:solution_not_available", label: "No solution" },
+  { key: "status:no_remark", label: "No remark" },
   { key: "exception", label: "Exceptions" },
   { key: "resolved", label: "Closed" },
 ];
@@ -30,8 +34,8 @@ export function DeadlinesPage() {
     queryKey: ["deadlines", filter, search],
     queryFn: () =>
       listDeadlines({
-        state: filter === "vendor" ? "" : filter,
-        awaiting_vendor: filter === "vendor",
+        state: filter.startsWith("status:") ? "" : filter,
+        status: filter.startsWith("status:") ? filter.slice(7) : "",
         search,
         limit: 500,
       }),
@@ -40,9 +44,9 @@ export function DeadlinesPage() {
   const counts = data?.counts;
   const count = (key: Filter): number | undefined => {
     if (!counts) return undefined;
-    if (key === "vendor") return data!.awaiting_vendor;
+    if (key.startsWith("status:")) return data!.status_counts[key.slice(7)] ?? 0;
     if (key === "") return counts.overdue + counts.due_soon + counts.on_track + counts.exception + counts.unscored;
-    return counts[key];
+    return counts[key as DeadlineState];
   };
   const rows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
 
@@ -90,11 +94,11 @@ export function DeadlinesPage() {
                   </td>
                   <td className="num" style={{ textAlign: "center" }}>{r.due_at && r.state !== "resolved" ? new Date(r.due_at).toLocaleDateString() : "—"}</td>
                   <td>
-                    {r.solution_status === "awaiting_vendor"
-                      ? `Awaiting ${r.vendor_name ?? "vendor"}${r.next_followup_at ? ` · next ${new Date(r.next_followup_at).toLocaleDateString()}` : ""}`
+                    {r.solution_status === "solution_not_available" && r.vendor_name
+                      ? `No solution · ${r.vendor_name}${r.next_followup_at ? ` · next ${new Date(r.next_followup_at).toLocaleDateString()}` : ""}`
                       : r.exception_ref
                         ? `Exception ${r.exception_ref}`
-                        : r.solution_status.replace(/_/g, " ")}
+                        : (STATUS_LABEL[r.solution_status] ?? r.solution_status)}
                   </td>
                 </tr>
               ))}

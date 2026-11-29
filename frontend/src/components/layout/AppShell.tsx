@@ -17,7 +17,6 @@ import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
 import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
 import GppMaybeOutlinedIcon from "@mui/icons-material/GppMaybeOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import ContactMailOutlinedIcon from "@mui/icons-material/ContactMailOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
@@ -226,33 +225,6 @@ export function AppShell() {
               }
               sx={{ width: 250, height: 38, bgcolor: COLOR.surfaceContainerLowest }}
             />
-          </Box>
-
-          {/* Present as an affordance the console is expected to have. It routes to the
-              vulnerability search rather than pretending to be a model. */}
-          <Box
-            component="button"
-            onClick={() => navigate("/vulnerabilities")}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.9,
-              px: 1.6,
-              py: 0.9,
-              border: 0,
-              cursor: "pointer",
-              borderRadius: `${RADIUS.pill}px`,
-              fontSize: 13,
-              fontWeight: 500,
-              bgcolor: "transparent",
-              color: "#f9a8d4",
-              boxShadow: "inset 0 0 0 1px #6d2648",
-              transition: "background-color 150ms ease, color 150ms ease",
-              "&:hover": { color: "#fbcfe8", bgcolor: "rgba(236,72,153,0.09)" },
-            }}
-          >
-            <AutoAwesomeIcon sx={{ fontSize: 15 }} />
-            Ask AI
           </Box>
 
           <Menu

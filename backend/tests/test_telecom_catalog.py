@@ -253,3 +253,37 @@ def test_inventory_rows_mapping_and_override_via_api(client, db, group_on):
     ).json()
     rows = {r["value"]: r for r in cleared["inventory"]}
     assert rows["HHS"]["match"] == "none" and rows["HSS"]["rule_weight"] is None
+
+
+def test_workbook_round_trip(client, db, group_on):
+    import io
+
+    from openpyxl import load_workbook
+
+    group_on("HSS")
+    group_on("HHS")
+    group_on("Mystery Box")
+    wb = load_workbook(io.BytesIO(client.get("/api/settings/telecom-criticality/export").content))
+    ws = wb["Inventory node types"]
+    rows = {r[0].value: r for r in ws.iter_rows(min_row=2) if r[0].value}
+    assert set(rows) == {"HSS", "HHS", "Mystery Box"}
+    assert rows["HSS"][2].value.startswith("HSS") and rows["HSS"][4].value == 5
+    assert ws.data_validations.dataValidation  # dropdown + number checks are in the file
+
+    rows["HHS"][2].value = "HSS (Home Subscriber Server)"  # map the typo
+    rows["Mystery Box"][3].value = 7  # override
+    rows["HSS"][4].value = 2  # re-rate just this value's service impact
+    buf = io.BytesIO()
+    wb.save(buf)
+    result = client.post("/api/settings/telecom-criticality/import",
+                         files={"file": ("n.xlsx", buf.getvalue(), "application/octet-stream")}).json()
+    assert result["errors"] == [] and result["overrides"] == 1 and result["custom_ratings"] == 1
+
+    inv = {r["value"]: r for r in client.get("/api/settings/telecom-criticality").json()["inventory"]}
+    assert inv["HHS"]["entry_id"] == "hss" and inv["HHS"]["match"] == "manual"
+    assert inv["Mystery Box"]["effective_criticality"] == 7
+    assert inv["HSS"]["entry_id"] == "custom_hss" and inv["HSS"]["effective_criticality"] < 9
+
+    bad = client.post("/api/settings/telecom-criticality/import",
+                      files={"file": ("x.csv", b"a,b\n", "text/csv")})
+    assert bad.status_code == 400

@@ -13,7 +13,7 @@ def test_values():
     assert SOLUTION_STATUS_VALUES == (
         SOLUTION_AVAILABLE,
         SOLUTION_NOT_AVAILABLE,
-        "awaiting_vendor",
+        "no_remark",
         RESOLVED,
     )
 

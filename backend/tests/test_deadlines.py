@@ -13,7 +13,7 @@ NOW = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
 POLICY = deadlines.normalize_policy(None)
 
 
-def _group(db, name="v", *, bucket="high", age_days=0.0, node_crit=None, status="solution_not_available", **kw):
+def _group(db, name="v", *, bucket="high", age_days=0.0, node_crit=None, status="no_remark", **kw):
     group = VulnerabilityGroup(
         dedup_key=f"dk-{name}", group_key=f"dk-{name}::L", node_type="router",
         vulnerability_name=name, lob="L", max_severity="high", priority_bucket=bucket,
@@ -54,23 +54,23 @@ def test_states(db):
     late = _group(db, "f", age_days=31)
     assert deadlines.tracking_for(late, POLICY, NOW, exception=object())["state"] == "exception"
     # Awaiting a vendor does not stop the clock.
-    late = deadlines.tracking_for(_group(db, "h", age_days=31, status="awaiting_vendor"), POLICY, NOW)
-    assert (late["state"], late["awaiting_vendor"]) == ("overdue", True)
+    late = deadlines.tracking_for(_group(db, "h", age_days=31, status="solution_not_available"), POLICY, NOW)
+    assert (late["state"], late["vendor_dependent"]) == ("overdue", True)
 
 
 def test_set_status_keeps_resolution_fields_truthful_and_logs(db):
     group = _group(db)
     deadlines.set_status(db, group, "resolved", now=NOW)
     assert (group.resolved_at, group.closed_reason) == (NOW, "manual")
-    deadlines.set_status(db, group, "awaiting_vendor", now=NOW)
+    deadlines.set_status(db, group, "solution_not_available", now=NOW)
     assert group.resolved_at is None and group.closed_reason is None
-    deadlines.set_status(db, group, "awaiting_vendor", now=NOW)  # no change, no event
+    deadlines.set_status(db, group, "solution_not_available", now=NOW)  # no change, no event
     db.flush()
     assert db.query(VulnEvent).filter_by(vulnerability_group_id=group.id).count() == 2
 
 
 def test_sweep_follows_up_once_and_moves_the_date(db):
-    group = _group(db, status="awaiting_vendor", vendor_name="Cisco", vendor_case_ref="SR-1",
+    group = _group(db, status="solution_not_available", vendor_name="Cisco", vendor_case_ref="SR-1",
                    next_followup_at=NOW - timedelta(hours=1), owner=None)
     assert deadlines.sweep(db, NOW)["followups"] == 1
     assert group.followup_count == 1 and group.last_followup_at == NOW
@@ -83,9 +83,9 @@ def test_sweep_follows_up_once_and_moves_the_date(db):
 def test_tracking_api(client, db):
     group = _group(db, "api", age_days=1)
     base = f"/api/vulnerabilities/{group.id}"
-    body = client.patch(f"{base}/tracking", json={"solution_status": "awaiting_vendor",
+    body = client.patch(f"{base}/tracking", json={"solution_status": "solution_not_available",
                                                   "vendor_name": "Nokia", "note": "Raised with TAC"}).json()
-    assert body["solution_status"] == "awaiting_vendor" and body["vendor_name"] == "Nokia"
+    assert body["solution_status"] == "solution_not_available" and body["vendor_name"] == "Nokia"
     assert body["next_followup_at"] is not None  # set from the policy, not left blank
     assert {e["kind"] for e in body["events"]} == {"status", "followup", "note"}
 
@@ -119,12 +119,12 @@ def test_deadline_list_and_ciso_overview(client, db):
     closed.resolved_at = now - timedelta(days=1)
     waived = make("waived", age_days=40)
     db.add(RiskException(reference="SOD-1", status="approved", scope={"group_keys": [waived.group_key]}))
-    make("vendor", age_days=2, status="awaiting_vendor")
+    make("vendor", age_days=2, status="solution_not_available")
     db.flush()
 
     listing = client.get("/api/remediation/deadlines").json()
     assert listing["counts"]["overdue"] == 1 and listing["counts"]["exception"] == 1
-    assert listing["awaiting_vendor"] == 1
+    assert listing["status_counts"]["solution_not_available"] == 1
     assert listing["items"][0]["vulnerability_name"] == "late"  # most urgent first
     only = client.get("/api/remediation/deadlines", params={"state": "overdue"}).json()
     assert [r["vulnerability_name"] for r in only["items"]] == ["late"]
@@ -132,7 +132,7 @@ def test_deadline_list_and_ciso_overview(client, db):
     ciso = client.get("/api/dashboard/ciso", params={"by": "msp"}).json()
     assert ciso["open_total"] == 4 and ciso["closed_this_week"] == 1
     assert ciso["unique_cves_open"] == 2  # CVE-2024-1 counted once across two vulnerabilities
-    assert ciso["overdue"] == 1 and ciso["exceptions"] == 1 and ciso["awaiting_vendor"] == 1
+    assert ciso["overdue"] == 1 and ciso["exceptions"] == 1 and ciso["status_counts"]["solution_not_available"] == 1
     assert ciso["exploited_open"] == 1
     assert ciso["mean_days_to_close"] == pytest.approx(9.0, abs=0.1)
     assert ciso["dimension"] == "msp"

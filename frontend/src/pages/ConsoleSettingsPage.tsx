@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Icon, type IconName } from "../components/uvm/Icon";
 import { RescoreButton } from "../components/uvm/kit";
-import { getScoringConfig, type ScoringConfig } from "../api/client";
-import { IntelFeedsTable } from "../components/settings/ExploitIntelPanels";
 import { RiskScoringPanel } from "../components/settings/RiskScoringPanel";
 import { CrowdStrikePanel } from "../components/settings/CrowdStrikePanel";
 import { TelecomCriticalityPanel } from "../components/settings/TelecomCriticalityPanel";
@@ -26,25 +23,17 @@ import { TenableScPanel } from "../components/settings/TenableScPanel";
  */
 
 const SECTIONS: { key: string; icon: IconName; label: string; title: string; body: string }[] = [
-  { key: "scoring", icon: "scale", label: "Risk scoring", title: "Risk scoring", body: "Four signals make the 0–100 score. Set how much each one matters." },
+  { key: "scoring", icon: "scale", label: "Risk scoring", title: "Risk scoring", body: "Threat rating + node criticality → 0–100 score." },
   { key: "nodes", icon: "net", label: "Node criticality", title: "Node criticality", body: "What each inventory node type is, and how critical it is (1–10)." },
-  { key: "intel", icon: "shield", label: "Threat intel", title: "Threat intel", body: "Where exploit evidence and CVE risk come from." },
+  { key: "intel", icon: "shield", label: "CrowdStrike", title: "CrowdStrike", body: "Connect Falcon and pull its view of every CVE." },
   { key: "scanner", icon: "server", label: "Scanner sync", title: "Tenable Security Center", body: "Pull finished scans automatically and route each to its LOB." },
   { key: "controls", icon: "check", label: "Compensating controls", title: "Compensating controls", body: "Controls that lower the score of what they protect." },
   { key: "remediation", icon: "clock", label: "Remediation deadlines", title: "Remediation deadlines", body: "Days allowed per priority, and automatic follow-up." },
 ];
 
-const INTEL_TABS = [
-  { key: "crowdstrike", label: "CrowdStrike" },
-  { key: "telecom", label: "Telecom intel" },
-  { key: "feeds", label: "Public feeds (fallback)" },
-];
 
 export function ConsoleSettingsPage() {
   const [section, setSection] = useState("scoring");
-  const [intelTab, setIntelTab] = useState("crowdstrike");
-  const configQuery = useQuery({ queryKey: ["scoring-config"], queryFn: getScoringConfig });
-  const config = (configQuery.data ?? null) as ScoringConfig | null;
   const active = SECTIONS.find((s) => s.key === section)!;
 
   return (
@@ -58,17 +47,11 @@ export function ConsoleSettingsPage() {
             <button key={s.key} className="snav" aria-current={section === s.key} onClick={() => setSection(s.key)}>
               <Icon name={s.icon} size={16} strokeWidth={1.7} />
               <span>{s.label}</span>
-              {s.key === "scoring" && config && (
-                <small>
-                  {config.options.enabled_signals.length}/{config.signals.length}
-                </small>
-              )}
             </button>
           ))}
         </div>
         <div className="stack" style={{ padding: "10px 10px 0", gap: 6, borderTop: "1px solid var(--line)", marginTop: 10 }}>
           <Link className="sub" to="/settings/legacy/scoring/node-criticality">Criticality by OEM / MSP / site →</Link>
-          <Link className="sub" to="/settings/legacy/ai">AI remediation model →</Link>
         </div>
         <div style={{ padding: "12px 6px 4px" }}>
           <RescoreButton label="Rescore all" />
@@ -87,23 +70,14 @@ export function ConsoleSettingsPage() {
         {section === "nodes" && <TelecomCriticalityPanel />}
         {section === "intel" && (
           <>
-            <div className="seg" style={{ alignSelf: "flex-start" }}>
-              {INTEL_TABS.map((t) => (
-                <button key={t.key} aria-pressed={intelTab === t.key} onClick={() => setIntelTab(t.key)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            {intelTab === "crowdstrike" && <CrowdStrikePanel />}
-            {intelTab === "telecom" && <TelecomIntelPanel />}
-            {intelTab === "feeds" && (
-              <>
-                <div className="sub">
-                  Used for exploit evidence, and for CVE risk only where CrowdStrike has no rating.
-                </div>
-                <IntelFeedsTable />
-              </>
-            )}
+            <CrowdStrikePanel />
+            <details className="fold">
+              <summary>
+                Telecom watchlist
+                <span className="sub right" style={{ fontWeight: 400 }}>used only when CrowdStrike has no data</span>
+              </summary>
+              <div className="body"><TelecomIntelPanel /></div>
+            </details>
           </>
         )}
         {section === "scanner" && <TenableScPanel />}

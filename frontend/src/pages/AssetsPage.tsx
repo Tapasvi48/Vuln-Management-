@@ -1,3 +1,4 @@
+import { Crit } from "../components/uvm/kit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
@@ -240,6 +241,19 @@ export function AssetsPage() {
         },
       })),
       {
+        key: "node_criticality",
+        header: "Node criticality",
+        group: "Classification",
+        render: (h) =>
+          h.node_criticality != null ? (
+            <span title={h.node_criticality_reason ?? ""}>
+              <Crit value={h.node_criticality} />
+            </span>
+          ) : (
+            <span className="dash">—</span>
+          ),
+      },
+      {
         key: "last_scanned_at",
         header: "Last scanned",
         group: "Scanning",
@@ -280,7 +294,7 @@ export function AssetsPage() {
 
   const allKeys = useMemo(() => columns.map((c) => c.key), [columns]);
   const defaultVisible = useMemo(() => {
-    const on = ["host", "lob", "node_type", "criticality", "last_scanned_at", "last_credentialed", "vulnerabilities"];
+    const on = ["host", "lob", "node_type", "node_criticality", "last_scanned_at", "last_credentialed", "vulnerabilities"];
     return Object.fromEntries(columns.map((c) => [c.key, on.includes(c.key)]));
   }, [columns]);
 

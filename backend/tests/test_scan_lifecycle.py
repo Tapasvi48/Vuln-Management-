@@ -172,7 +172,7 @@ def test_same_ip_in_another_lob_is_another_asset(db, ingest):
 def test_regroup_keeps_status_follow_up_and_history(db, ingest):
     ingest(nessus(host("a.core", "10.0.0.1", [X, INFO])))
     group = _group(db)
-    group.solution_status = "awaiting_vendor"
+    group.solution_status = "solution_not_available"
     group.vendor_name = "Nokia"
     db.add(VulnEvent(vulnerability_group_id=group.id, kind="note", detail="raised TAC", actor="user"))
     db.commit()
@@ -182,7 +182,7 @@ def test_regroup_keeps_status_follow_up_and_history(db, ingest):
     db.expire_all()
     group = _group(db)
     assert group.id == group_id  # same row: nothing deleted
-    assert (group.solution_status, group.vendor_name) == ("awaiting_vendor", "Nokia")
+    assert (group.solution_status, group.vendor_name) == ("solution_not_available", "Nokia")
     assert db.query(VulnEvent).filter_by(vulnerability_group_id=group.id, kind="note").count() == 1
 
 

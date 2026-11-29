@@ -131,3 +131,21 @@ def test_telecom_intel_and_controls_api(client):
     assert updated["reduction_pct"] == 40 and updated["scope"]["cves"] == ["CVE-2021-1"]
     assert client.delete(f"/api/compensating-controls/{control['id']}").status_code == 204
     assert client.get("/api/compensating-controls").json() == []
+
+
+def test_controls_template_and_import(client):
+    template = client.get("/api/compensating-controls/template")
+    assert template.status_code == 200
+    first = client.post("/api/compensating-controls/import",
+                        files={"file": ("c.xlsx", template.content,
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}).json()
+    assert first == {"created": 2, "updated": 0, "skipped": 0, "errors": []}
+    again = client.post("/api/compensating-controls/import",
+                        files={"file": ("c.xlsx", template.content, "application/octet-stream")}).json()
+    assert again["updated"] == 2
+    names = {c["name"]: c for c in client.get("/api/compensating-controls").json()}
+    assert names["Signalling firewall in front of STP/DRA"]["scope"]["node_types"] == ["DRA", "STP"]
+    assert names["Telnet restricted to jump hosts"]["reduction_pct"] == 40
+    bad = client.post("/api/compensating-controls/import",
+                      files={"file": ("c.csv", "Control Name,Lowers Score By (%)\nX,95\nY,20\n", "text/csv")}).json()
+    assert bad["skipped"] == 2 and "5-90" in bad["errors"][0]

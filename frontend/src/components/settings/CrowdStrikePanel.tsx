@@ -515,6 +515,14 @@ export function CrowdStrikePanel() {
                             .join("; ")}
                         </p>
                       )}
+                      {(row.vendor_advisory.length > 0 || row.references.length > 0) && (
+                        <div className="stack" style={{ gap: 2, marginTop: 6 }}>
+                          <b className="sub">Advisories &amp; references</b>
+                          {[...row.vendor_advisory, ...row.references].slice(0, 12).map((u) => (
+                            <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="sub" style={{ textDecoration: "underline", wordBreak: "break-all" }}>{u}</a>
+                          ))}
+                        </div>
+                      )}
                       <p className="sub" style={{ marginTop: 6 }}>
                         Source: {row.source} · synced {when(row.synced_at)}
                       </p>

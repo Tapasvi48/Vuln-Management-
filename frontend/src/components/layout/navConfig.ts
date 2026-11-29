@@ -34,12 +34,6 @@ export const SETTINGS_NAV: SettingsSection[] = [
     description: "Weights for any inventory field value (OEM, MSP, site).",
     tabs: [{ label: "Field rules", path: "/settings/legacy/scoring/node-criticality" }],
   },
-  {
-    label: "AI remediation (optional)",
-    path: "/settings/legacy/ai",
-    description: "On-prem model used only for the drawer's fix suggestions - never for scoring.",
-    tabs: [{ label: "Model", path: "/settings/legacy/ai" }],
-  },
 ];
 
 /** Every settings screen, flattened - used for "is this path a settings path" checks. */
