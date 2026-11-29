@@ -61,7 +61,7 @@ const EMPTY: RiskExceptionInput & { cvesText: string; hostsText: string; nodesTe
   name_contains: "", cvesText: "", hostsText: "", nodesText: "", lobsText: "",
 };
 
-function Register() {
+function Register({ onImport }: { onImport: () => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["exceptions"], queryFn: listExceptions });
   const [filter, setFilter] = useState<Filter>("in_force");
@@ -212,7 +212,15 @@ function Register() {
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={8} className="empty">{query.isLoading ? "Loading…" : all.length ? "None in this view." : "No exceptions yet. Import your SOD register or add one."}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8} className="empty">{query.isLoading ? "Loading…" : all.length ? "None in this view." : (
+                <div className="stack" style={{ alignItems: "center", gap: 10, padding: "20px 0" }}>
+                  <span>No exceptions yet.</span>
+                  <span className="row" style={{ gap: 8 }}>
+                    <button className="btn btn-primary btn-sm" onClick={onImport}>Import SOD register</button>
+                    <button className="btn btn-sm" onClick={() => edit()}>Add one</button>
+                  </span>
+                </div>
+              )}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -386,8 +394,7 @@ export function ExceptionsPage() {
     <div className="stack">
       <div className="row wrap">
         <div className="grow">
-          <div className="sect-title">Exceptions (SOD)</div>
-          <div className="sub" style={{ marginTop: 4 }}>{covered} open vulnerabilities covered by an exception in force — not counted as overdue.</div>
+          <div className="sub">{covered.toLocaleString()} open vulnerabilities covered — not counted as overdue.</div>
         </div>
         <div className="seg">
           {([["register", "Register"], ["import", "Import"], ["servicenow", "ServiceNow"]] as [Tab, string][]).map(([k, label]) => (
@@ -395,7 +402,7 @@ export function ExceptionsPage() {
           ))}
         </div>
       </div>
-      {tab === "register" && <Register />}
+      {tab === "register" && <Register onImport={() => setTab("import")} />}
       {tab === "import" && <ImportPanel />}
       {tab === "servicenow" && <ServiceNowPanel />}
     </div>

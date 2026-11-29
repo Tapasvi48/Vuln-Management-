@@ -420,13 +420,13 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/AssetsPage.tsx": {
-    "mtime": 1795979993.294875,
-    "ast_hash": "ea1d15198966089b82b098671744e377",
+    "mtime": 1795983305.5806277,
+    "ast_hash": "9c61e7800b81cfe8ffaafa91c61ab356",
     "semantic_hash": ""
   },
   "frontend/src/pages/DashboardPage.tsx": {
-    "mtime": 1795799284.1657975,
-    "ast_hash": "363df8605bb41fd3b7bf059946d73f11",
+    "mtime": 1795983108.2250347,
+    "ast_hash": "a8704cde0dfcc8b11d51087e7903b24f",
     "semantic_hash": ""
   },
   "frontend/src/pages/FindingsPage.tsx": {
@@ -435,8 +435,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/LinesOfBusinessPage.tsx": {
-    "mtime": 1792558894.816307,
-    "ast_hash": "d793a8966fc540597c71b03085ade84c",
+    "mtime": 1795983357.5724728,
+    "ast_hash": "3504adc63c94fd8d2e6d9ec05100d7fe",
     "semantic_hash": ""
   },
   "frontend/src/pages/LobWorkspacePage.tsx": {
@@ -740,8 +740,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/UniqueVulnerabilitiesPage.tsx": {
-    "mtime": 1794553070.5201275,
-    "ast_hash": "c9508dd4549b8411b61cc4ecf3b95d49",
+    "mtime": 1795983178.5900595,
+    "ast_hash": "e0890faeea5575db53b47242abb253ae",
     "semantic_hash": ""
   },
   "designs/uvm-dashboard.html": {
@@ -7835,8 +7835,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/Icon.tsx": {
-    "mtime": 1795978236.1919496,
-    "ast_hash": "90011385af17fe167d2980d1549fe95e",
+    "mtime": 1795983241.0968838,
+    "ast_hash": "1c67221018d36a54fb618081db86c68b",
     "semantic_hash": ""
   },
   "frontend/src/data/demo.ts": {
@@ -8275,8 +8275,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/VulnerabilityExplorer.tsx": {
-    "mtime": 1795979503.4668186,
-    "ast_hash": "57b12ce3c16c98faadbac8dcee090042",
+    "mtime": 1795983178.5769792,
+    "ast_hash": "1a0634ca86965b7a68e697fe9e5ae1a0",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/findingColumns.tsx": {
@@ -9025,8 +9025,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/CisoOverview.tsx": {
-    "mtime": 1795960448.151195,
-    "ast_hash": "0d9170f2e6a72d6977e7c60ec1251a2a",
+    "mtime": 1795983206.6525733,
+    "ast_hash": "c05c9eab29720afbf28aaaf1e9ff6d97",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/DrawerPanels.tsx": {
