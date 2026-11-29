@@ -1,5 +1,6 @@
-"""Two-signal scoring: CrowdStrike risk (ExPRT or exploit status, public fallback when
-CrowdStrike has no data) and node criticality; floors; compensating controls."""
+"""Three-signal scoring: threat rating (CrowdStrike ExPRT placed within its band by CVSS,
+public rating when CrowdStrike has no rating), node criticality and blast radius; floors;
+compensating controls."""
 
 import pytest
 
@@ -15,19 +16,48 @@ def _part(result, key):
     return next(c for c in result.contributions if c.key == key)
 
 
-def test_two_signals_only():
-    assert scoring.SIGNAL_KEYS == ("threat", "node_criticality")
+def _band(rating):
+    lo, hi = scoring.EXPRT_BANDS[rating]
+    return lambda v: lo <= v <= hi
+
+
+def test_three_signals_40_40_20():
+    assert scoring.SIGNAL_KEYS == ("threat", "node_criticality", "blast_radius")
     r = _score(exprt_rating="CRITICAL", cs_has_data=True)
     assert sum(r.weights_used.values()) == pytest.approx(100)
-    assert [c.key for c in r.contributions] == ["threat", "node_criticality"]
+    assert r.weights_used == pytest.approx({"threat": 40, "node_criticality": 40, "blast_radius": 20})
+    assert [c.key for c in r.contributions] == ["threat", "node_criticality", "blast_radius"]
+
+
+def test_cvss_orders_within_a_rating_and_bands_never_overlap():
+    a = _part(_score(exprt_rating="CRITICAL", cs_has_data=True, rating_cvss=9.8), "threat").normalized
+    b = _part(_score(exprt_rating="CRITICAL", cs_has_data=True, rating_cvss=9.7), "threat").normalized
+    assert a > b and _band("CRITICAL")(a) and _band("CRITICAL")(b)
+    worst_critical = scoring.in_band("CRITICAL", 0.0)
+    best_high = scoring.in_band("HIGH", 10.0)
+    assert worst_critical > best_high
+
+
+def test_blast_radius_is_log_scaled_and_saturates():
+    one = _part(_score(exprt_rating="HIGH", cs_has_data=True, open_host_count=1), "blast_radius").normalized
+    ten = _part(_score(exprt_rating="HIGH", cs_has_data=True, open_host_count=10), "blast_radius").normalized
+    two_hundred = _part(_score(exprt_rating="HIGH", cs_has_data=True, open_host_count=200), "blast_radius").normalized
+    full = _part(_score(exprt_rating="HIGH", cs_has_data=True, open_host_count=5000), "blast_radius").normalized
+    assert one == 0 and 0 < ten < two_hundred < full == 1.0
+    assert two_hundred < 3 * ten  # 20x the hosts is not 20x the weight
+
+
+def test_old_two_signal_weights_keep_their_balance():
+    w = scoring.normalize_weights({"threat": 60, "node_criticality": 40})
+    assert w == pytest.approx({"threat": 48, "node_criticality": 32, "blast_radius": 20})
 
 
 def test_exprt_alone_rates_the_cve():
     r = _score(exprt_rating="MEDIUM", cs_exploit_status=90, cs_has_data=True)
-    assert _part(r, "threat").normalized == 0.4 and r.cve_risk_source == "crowdstrike"
+    assert _band("MEDIUM")(_part(r, "threat").normalized) and r.cve_risk_source == "crowdstrike"
     # Public facts are ignored while CrowdStrike rates the CVE.
     a = _score(exprt_rating="LOW", cs_has_data=True, cvss_v3=10.0, epss_score=0.9, evidence={"cisa_kev"})
-    assert _part(a, "threat").normalized == scoring.EXPRT_NORMALIZED["LOW"]
+    assert _band("LOW")(_part(a, "threat").normalized)
 
 
 @pytest.mark.parametrize(
@@ -51,13 +81,13 @@ def test_exprt_alone_rates_the_cve():
 def test_public_rating_rules(kw, rating):
     assert scoring.public_rating(scoring.ScoreInput(**kw))[0] == rating
     r = _score(**kw)
-    assert r.cve_risk_source == "public" and _part(r, "threat").normalized == scoring.EXPRT_NORMALIZED[rating]
+    assert r.cve_risk_source == "public" and _band(rating)(_part(r, "threat").normalized)
     assert _part(r, "threat").detail.startswith(f"Public rating {rating.capitalize()}")
 
 
 def test_crowdstrike_record_without_exprt_uses_the_public_rating():
     r = _score(cs_has_data=True, cs_exploit_status=30, cvss_v3=9.5)
-    assert r.cve_risk_source == "public" and _part(r, "threat").normalized == 0.75
+    assert r.cve_risk_source == "public" and _band("HIGH")(_part(r, "threat").normalized)
 
 
 def test_unknown_to_crowdstrike_is_not_scored_as_low():
@@ -73,7 +103,7 @@ def test_node_criticality_drives_the_ranking():
 
 def test_retired_weight_keys_are_dropped():
     weights = scoring.normalize_weights({"cve_risk": 40, "exploit_evidence": 30, "node_criticality": 70})
-    assert set(weights) == {"threat", "node_criticality"} and weights["node_criticality"] == 70
+    assert set(weights) == {"threat", "node_criticality", "blast_radius"} and weights["node_criticality"] == 70
 
 
 def test_compensating_control_scales_the_score_and_is_capped():

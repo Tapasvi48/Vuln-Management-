@@ -155,9 +155,27 @@ def run_ingestion(
         # Replay this LOB's scan history: per-host open/fixed, auto-close, reopen, and
         # first-seen dates - see app/remediation/lifecycle.py.
         try:
+            from sqlalchemy import func as _f
+
+            from app.models.host_scan import VulnHostState
+            from app.models.vulnerability_group import VulnerabilityGroup
             from app.remediation.lifecycle import refresh_after_scan
 
+            def _open_counts() -> dict:
+                return dict(db.query(VulnHostState.group_key, _f.count(VulnHostState.id))
+                            .filter(VulnHostState.status == "open").group_by(VulnHostState.group_key).all())
+
+            before = _open_counts()
             refresh_after_scan(db, scan_import_id)
+            after = _open_counts()
+            # Blast radius = open hosts: a rescan that closed (or reopened) hosts of OTHER
+            # vulnerabilities changes their score too, so they are rescored with this scan's.
+            changed = {k for k in set(before) | set(after) if before.get(k, 0) != after.get(k, 0)}
+            if changed:
+                touched_dedup_keys |= {
+                    row[0] for row in db.query(VulnerabilityGroup.dedup_key)
+                    .filter(VulnerabilityGroup.group_key.in_(changed)).all()
+                }
         except Exception:
             logger.exception("Post-scan reconcile failed for scan_import=%s", scan_import_id)
             db.rollback()

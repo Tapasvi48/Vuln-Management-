@@ -297,6 +297,10 @@ export interface UniqueVulnerabilityFilters {
   solution_status?: string;
   tag?: string[];
   search?: string;
+  /** ranked (default) | prioritized | kev | unresolved - the server picks the rows. */
+  tab?: string;
+  /** Column filters as JSON: {"column": {"text": "...", "values": [...]}}. */
+  cf?: string;
 }
 
 export interface UniqueVulnerabilityUpdate {
@@ -487,11 +491,39 @@ export async function deleteScan(scanId: string): Promise<void> {
 export async function listFindings(
   limit = 100,
   offset = 0,
-  lob?: string
+  lob?: string,
+  extra: { search?: string; severity?: string; cf?: string } = {}
 ): Promise<FindingListResponse> {
   const { data } = await apiClient.get<FindingListResponse>("/api/findings", {
-    params: { limit, offset, ...(lob ? { lob } : {}) },
+    params: { limit, offset, ...(lob ? { lob } : {}), ...extra },
   });
+  return data;
+}
+
+export type Facet = { value: string; count: number };
+
+export async function getVulnerabilityFacets(column: string, params: Record<string, unknown>): Promise<Facet[]> {
+  const { data } = await apiClient.get<Facet[]>("/api/vulnerabilities/facets", { params: { ...params, column } });
+  return data;
+}
+
+export async function getFindingFacets(column: string, params: Record<string, unknown>): Promise<Facet[]> {
+  const { data } = await apiClient.get<Facet[]>("/api/findings/facets", { params: { ...params, column } });
+  return data;
+}
+
+export interface VulnerabilityCounts {
+  ranked: number;
+  prioritized: number;
+  kev: number;
+  unresolved: number;
+  unscored: number;
+  top_score: number | null;
+  prioritize_threshold: number;
+}
+
+export async function getVulnerabilityCounts(params: Record<string, unknown>): Promise<VulnerabilityCounts> {
+  const { data } = await apiClient.get<VulnerabilityCounts>("/api/vulnerabilities/counts", { params });
   return data;
 }
 
@@ -933,6 +965,13 @@ export interface AssetFilters {
   search?: string;
   /** "yes" = scanned at least once, "no" = only known from an inventory. */
   scanned?: string;
+  /** Column filters as JSON. */
+  cf?: string;
+}
+
+export async function getHostFacets(column: string, params: Record<string, unknown>): Promise<{ value: string; count: number }[]> {
+  const { data } = await apiClient.get("/api/hosts/facets", { params: { ...params, column } });
+  return data;
 }
 
 export async function listHosts(
@@ -2600,7 +2639,9 @@ export interface CveRow {
   items: CveVuln[];
 }
 
-export async function listCves(params: { lob?: string; search?: string; open_only?: boolean }): Promise<{ total: number; open: number; items: CveRow[] }> {
+export async function listCves(params: {
+  lob?: string; search?: string; open_only?: boolean; priority?: string; rating?: string; kev_only?: boolean; limit?: number; offset?: number;
+}): Promise<{ total: number; open: number; items: CveRow[] }> {
   const { data } = await apiClient.get("/api/cves", { params });
   return data;
 }

@@ -143,15 +143,20 @@ def rebuild_lob(db: Session, lob_name: str) -> dict:
         for key, st in host_states.items():
             states[(key, host_id)] = st
 
+    import uuid
+
+    from sqlalchemy import insert
+
     db.query(VulnHostState).filter(VulnHostState.lob == lob_name).delete(synchronize_session=False)
-    db.add_all(
-        VulnHostState(
-            lob=lob_name, group_key=key, host_asset_id=host_id, status=st["status"],
-            first_seen_at=st["first"], last_seen_at=st["last"], fixed_at=st["fixed"],
-            fixed_by_scan_id=st["fixed_by"], times_reopened=st["reopened"],
-        )
+    # Bulk insert: a LOB can have lakhs of (vulnerability, host) pairs.
+    payload = [
+        {"id": uuid.uuid4(), "lob": lob_name, "group_key": key, "host_asset_id": host_id, "status": st["status"],
+         "first_seen_at": st["first"], "last_seen_at": st["last"], "fixed_at": st["fixed"],
+         "fixed_by_scan_id": st["fixed_by"], "times_reopened": st["reopened"]}
         for (key, host_id), st in states.items()
-    )
+    ]
+    for start in range(0, len(payload), 5000):
+        db.execute(insert(VulnHostState.__table__), payload[start:start + 5000])
     db.flush()
     return {"pairs": len(states), "open": sum(1 for s in states.values() if s["status"] == OPEN)}
 
@@ -162,8 +167,9 @@ def apply_lifecycle(db: Session, lob_name: str, *, auto_close: bool | None = Non
 
     if auto_close is None:
         auto_close = deadlines.get_policy(db)["auto_close"]
-    pairs: dict[str, list[VulnHostState]] = {}
-    for st in db.query(VulnHostState).filter(VulnHostState.lob == lob_name).all():
+    pairs: dict[str, list] = {}
+    for st in db.query(VulnHostState.group_key, VulnHostState.status, VulnHostState.first_seen_at,
+                       VulnHostState.last_seen_at, VulnHostState.fixed_at).filter(VulnHostState.lob == lob_name):
         pairs.setdefault(st.group_key, []).append(st)
 
     result = {"closed": 0, "reopened": 0}

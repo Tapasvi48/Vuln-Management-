@@ -34,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -676,7 +677,7 @@ def score_dedup_key(
                   matched_cves=sorted(c for c in cve_list if c.upper() in kev_set))
 
     with trace.step("Exploit intel", FEED, {"cves": cve_list}) as _s:
-        intel = get_exploit_intel(db, cve_list) if cve_list else {}
+        intel = get_exploit_intel(db, cve_list, fetch_missing=False) if cve_list else {}
         record_intel_lookups(db, cve_list, kev_set=kev_set, epss_scores=epss_scores, intel=intel)
         exploit_sources = sorted({s for i in intel.values() for s in i.exploit_sources})
         _s.update(
@@ -793,6 +794,16 @@ def score_dedup_key(
     # Blast radius across every group sharing this dedup_key: the same vulnerability on the same
     # node type in two LOBs is two rows but one remediation job, so the host counts add.
     host_count = sum(g.host_count or 0 for g in groups)
+    # Blast radius: hosts with it open now, across every LOB sharing this vulnerability.
+    from app.models.host_scan import VulnHostState
+
+    _keys = [g.group_key for g in groups]
+    open_host_count = (
+        db.query(func.count(VulnHostState.id))
+        .filter(VulnHostState.group_key.in_(_keys), VulnHostState.status == "open").scalar()
+    )
+    if not open_host_count and not db.query(VulnHostState.id).filter(VulnHostState.group_key.in_(_keys)).first():
+        open_host_count = host_count  # per-host state not built yet: every host counts as open
     catalog = TelecomCatalog(get_telecom_profile(db))
     criticality = resolve_node_criticality_detail(db, group_ids, criticality_rules, catalog)
     node_criticality = criticality.value
@@ -860,6 +871,8 @@ def score_dedup_key(
                     cs_exploit_status=cs.exploit_status,
                     cs_has_data=cs.has_data,
                     host_count=host_count,
+                    open_host_count=open_host_count,
+                    rating_cvss=cs.rating_cvss,
                     control_reduction=control_reduction,
                     evidence=evidence,
                     evidence_cve_count=signals.evidence_cve_count,
@@ -1036,6 +1049,21 @@ def _apply_score_result(group: VulnerabilityGroup, result: ScoreResult) -> None:
     group.sop_rule_id = result.sop_rule_id
     if result.cwe_ids is not None:
         group.cwe_ids = result.cwe_ids
+    profile = (result.score_breakdown or {}).get("cve_profile") or {}
+    group.rating_source = profile.get("rating_source") if result.risk_score is not None else None
+    # Open hosts of THIS group (its LOB); the score's blast radius sums every LOB sharing it.
+    from sqlalchemy.orm import object_session
+
+    from app.models.host_scan import VulnHostState
+
+    session = object_session(group)
+    if session is not None:
+        states = dict(
+            session.query(VulnHostState.status, func.count(VulnHostState.id))
+            .filter(VulnHostState.group_key == group.group_key).group_by(VulnHostState.status).all()
+        )
+        # No per-host state yet (built after the scan's replay): every host counts as open.
+        group.open_host_count = states.get("open", 0) if states else (group.host_count or 0)
 
 
 def _prewarm_feeds(db: Session, dedup_keys: set[str]) -> None:
@@ -1063,15 +1091,13 @@ def _prewarm_feeds(db: Session, dedup_keys: set[str]) -> None:
     get_kev_cve_set(db)
     if cve_set:
         cves = sorted(cve_set)
-        get_exploit_intel(db, cves)
+        # Bulk feeds (KEV, ExploitDB, Metasploit) and batched EPSS only. The per-CVE PoC
+        # lookups (GitHub, trickest, CIRCL) are one request per CVE and run afterwards in the
+        # background enricher, so scoring never waits on them.
+        get_exploit_intel(db, cves, fetch_missing=False)
         get_epss_scores(db, cves)
-        # Enrich a bounded batch per run. Rate-limited, so a large first import fills the CWE
-        # cache over several runs rather than blocking one for hours; a free NVD key is ~10x
-        # faster. The scoring workers only ever read this cache, never fetch.
-        try:
-            get_cve_enrichment(db, cves, fetch_missing=True, max_fetch=200)
-        except Exception:
-            logger.exception("NVD enrichment pre-warm failed; continuing without it")
+        # NVD (CWE, exploit-tagged references) is rate-limited to ~6 s a request without a
+        # key, so it is not fetched here either - the background enricher does it.
     logger.info("Pre-warmed intel caches for %d unique CVE(s)", len(cve_set))
 
 
@@ -1168,6 +1194,7 @@ def prioritize_dedup_keys(
     session_factory: Callable[[], Session] | None = None,
     max_workers: int | None = None,
     label: str = "Scoring vulnerabilities",
+    enrich: bool = True,
 ) -> bool:
     """Scores every VulnerabilityGroup sharing each dedup_key, writing the same
     priority/tags onto all of them (they represent one vulnerability across LOBs/owners).
@@ -1237,6 +1264,8 @@ def prioritize_dedup_keys(
             writer.write(current)
 
     writer.write(done, status="cancelled" if cancelled else "complete", phase="Done", force=True)
+    if not cancelled and enrich:
+        start_public_enrichment(dedup_keys, session_factory)
     logger.info(
         "Prioritized %d/%d dedup_key(s) across %d worker(s)%s",
         done,
@@ -1419,3 +1448,85 @@ def rescore_for_cves(db: Session, cve_ids: set[str], session_factory: Callable[[
     if keys:
         prioritize_dedup_keys(db, keys, session_factory=session_factory, label="Rescoring after CrowdStrike sync")
     return len(keys)
+
+
+_enrich_lock = threading.Lock()
+
+
+def start_public_enrichment(dedup_keys: set[str], session_factory) -> None:
+    """Background: per-CVE public PoC lookups for these vulnerabilities' CVEs, then a rescore
+    of those whose evidence changed. One run at a time; a no-op when every CVE is cached."""
+    if not _enrich_lock.acquire(blocking=False):
+        return  # a run is already going; the hourly unscored/rescore pass picks up the rest
+    def run():
+        try:
+            enrich_public_intel(dedup_keys, session_factory)
+        except Exception:  # noqa: BLE001
+            logger.exception("Public intel enrichment failed")
+        finally:
+            _enrich_lock.release()
+    threading.Thread(target=run, name="public-enrichment", daemon=True).start()
+
+
+def enrich_public_intel(dedup_keys: set[str], session_factory, chunk: int = 25, workers: int = 16) -> int:
+    """Looks up uncached CVEs in the per-CVE public sources, 16 chunks in parallel, then
+    rescores the vulnerabilities whose exploit evidence changed. Returns keys rescored."""
+    db = session_factory()
+    try:
+        cves: set[str] = set()
+        for (cve_list,) in db.query(VulnerabilityGroup.cve_list).filter(VulnerabilityGroup.dedup_key.in_(list(dedup_keys))):
+            cves.update(c.upper() for c in (cve_list or []))
+        if not cves:
+            return 0
+        ordered = sorted(cves)
+        before = {c: set(i.exploit_sources) for c, i in get_exploit_intel(db, ordered, fetch_missing=False).items()}
+    finally:
+        db.close()
+
+    writer = _ProgressWriter(session_factory, "Checking public exploit sources", len(ordered))
+    after: dict[str, set] = {}
+    done = 0
+
+    def work(part: list[str]) -> dict[str, set]:
+        s = session_factory()
+        try:
+            return {c: set(i.exploit_sources) for c, i in get_exploit_intel(s, part, fetch_missing=True).items()}
+        finally:
+            s.close()
+
+    parts = [ordered[i:i + chunk] for i in range(0, len(ordered), chunk)]
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="enrich") as pool:
+        for result in pool.map(work, parts):
+            after.update(result)
+            done += len(result)
+            writer.write(done)
+    # NVD last: rate-limited, so a bounded batch per run; later runs fill the rest.
+    db = session_factory()
+    try:
+        writer.write(done, phase="NVD details (rate-limited)", force=True)
+        get_cve_enrichment(db, ordered, fetch_missing=True, max_fetch=200)
+        nvd_after = {c: set(i.exploit_sources) for c, i in get_exploit_intel(db, ordered, fetch_missing=False).items()}
+        for c, srcs in nvd_after.items():
+            after[c] = after.get(c, set()) | srcs
+    except Exception:  # noqa: BLE001
+        logger.exception("NVD enrichment failed; continuing without it")
+    finally:
+        db.close()
+    writer.write(done, status="complete", phase="Done", force=True)
+
+    changed = {c for c in ordered if after.get(c, set()) != before.get(c, set())}
+    if not changed:
+        return 0
+    db = session_factory()
+    try:
+        keys = {
+            key for key, cve_list in db.query(VulnerabilityGroup.dedup_key, VulnerabilityGroup.cve_list)
+            .filter(VulnerabilityGroup.dedup_key.in_(list(dedup_keys)))
+            if any((c or "").upper() in changed for c in (cve_list or []))
+        }
+        if keys:
+            prioritize_dedup_keys(db, keys, session_factory=session_factory,
+                                  label="Rescoring with new exploit evidence", enrich=False)
+        return len(keys)
+    finally:
+        db.close()

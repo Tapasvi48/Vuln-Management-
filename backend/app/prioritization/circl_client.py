@@ -159,6 +159,8 @@ def get_circl_references(
 
     if max_fetch is not None:
         missing = missing[:max_fetch]
+    if not missing:  # max_fetch=0: cache only
+        return result
 
     api_base = str(get_setting(db, "circl_api_base"))
     with httpx.Client(timeout=15.0) as client:

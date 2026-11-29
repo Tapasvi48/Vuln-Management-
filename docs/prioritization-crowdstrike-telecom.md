@@ -5,12 +5,16 @@ what is still missing.
 
 ## 1. Score (0–100)
 
-Two signals. The balance between them is set in **Settings → Risk scoring** (default 50/50).
+Three metrics, weighted 40 / 40 / 20 by default (**Settings → Risk scoring**):
 
-| Signal | What it measures |
+| Metric | What it measures |
 |---|---|
-| Threat rating | CrowdStrike's ExPRT rating: Critical 1.0, High 0.75, Medium 0.4, Low 0.1. Exploit status is not part of the score. It only sets the floors below. |
-| Node criticality | 1–10: per-asset label > override/rule > telecom catalog > default 5 |
+| Threat rating | CrowdStrike's ExPRT level, placed within its band by the CVSS of the CVE that set it: Critical 0.85–1.0, High 0.62–0.84, Medium 0.32–0.60, Low 0.05–0.30. Exploit status is not part of the score; it only sets the floors below. |
+| Node criticality | 1–10, in this order of precedence: per-asset label, then override or rule, then the telecom catalog, then the default of 5 |
+| Blast radius | Hosts where it is open now, log-scaled: 1 host scores 0 and the cap (default 500 hosts) scores in full. It is recalculated whenever a rescan closes hosts. |
+
+The bands never overlap, so the lowest Critical (CVSS 0) still outranks the highest High.
+Within a level, a CVSS of 9.8 scores above 9.7.
 
 **CrowdStrike lookup.** The sync asks CrowdStrike only about CVEs that appear in your scans.
 It does not page through the whole Falcon estate. It works in batches of 200 CVEs:

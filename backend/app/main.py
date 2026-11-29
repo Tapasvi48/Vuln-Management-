@@ -215,12 +215,15 @@ async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
     _backfill_scan_history()
     _clear_ai_state()
-    threading.Thread(target=_startup_scoring, name="startup-scoring", daemon=True).start()
-    start_scheduler()
+    background = os.environ.get("DISABLE_BACKGROUND_JOBS", "").lower() not in ("1", "true", "yes")
+    if background:  # tests turn these off: they would run against the real DB and network
+        threading.Thread(target=_startup_scoring, name="startup-scoring", daemon=True).start()
+        start_scheduler()
     try:
         yield
     finally:
-        stop_scheduler()
+        if background:
+            stop_scheduler()
 
 
 from app import net_guard  # noqa: E402

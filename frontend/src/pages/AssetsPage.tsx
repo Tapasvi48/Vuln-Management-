@@ -1,6 +1,9 @@
-import { Crit, Pager, usePaged } from "../components/uvm/kit";
-import { applyColumnFilters, ColumnFilterButton, ColumnFilterChips, type ColumnFilterState } from "../components/uvm/ColumnFilter";
-import { useMemo, useState, type ReactNode } from "react";
+import { Crit, Pager } from "../components/uvm/kit";
+import { ColumnFilterButton, ColumnFilterChips, type ColumnFilterState } from "../components/uvm/ColumnFilter";
+
+const HOST_FILTERABLE = new Set(["host", "host_ip", "host_fqdn", "netbios_name", "lob", "node_type", "owner", "criticality",
+  "operating_system", "scanner_uuid", "last_credentialed", "last_scanned_at", "scan_count"]);
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
 import { ColumnPicker, type PickerColumn } from "../components/uvm/ColumnPicker";
@@ -11,7 +14,7 @@ import { severityColor } from "../theme/theme";
 import {
   ASSET_CRITICALITY_LEVELS,
   getNodeCriticalityValues,
-  fetchAllPages,
+  getHostFacets,
   listHosts,
   listLobs,
   type AssetSummary,
@@ -103,21 +106,23 @@ export function AssetsPage() {
   const [filters, setFilters] = useState<AssetFilters>({});
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
 
-  // All matching assets are loaded (in 500-row pages) so any column can be filtered; the
-  // table shows one page of them.
+  // Server-side: the server filters (incl. column filters), ranks and pages; one page here.
+  const [colFilters, setColFilters] = useState<ColumnFilterState>({});
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  const cf = Object.keys(colFilters).length ? JSON.stringify(colFilters) : undefined;
+  useEffect(() => setPage(0), [filters, cf]);
   const hostsQuery = useQuery({
-    queryKey: ["assets", filters],
-    queryFn: () => fetchAllPages((l, o) => listHosts(filters, l, o)),
+    queryKey: ["assets", filters, cf, page, pageSize],
+    queryFn: () => listHosts({ ...filters, cf }, pageSize, page * pageSize),
     placeholderData: (prev) => prev,
   });
-  const [colFilters, setColFilters] = useState<ColumnFilterState>({});
   const lobsQuery = useQuery({ queryKey: ["lobs"], queryFn: () => listLobs() });
   const lobs: LineOfBusiness[] = lobsQuery.data ?? [];
 
-  const allHosts: AssetSummary[] = hostsQuery.data?.items ?? [];
-  const filteredHosts = useMemo(() => applyColumnFilters(allHosts, colFilters), [allHosts, colFilters]);
-  const { pageRows: hosts, pager } = usePaged(filteredHosts, [filters, colFilters]);
-  const total = filteredHosts.length;
+  const hosts: AssetSummary[] = hostsQuery.data?.items ?? [];
+  const total = hostsQuery.data?.total ?? 0;
+  const pager = { page, pageSize, total, onPage: setPage, onPageSize: setPageSize };
 
   /**
    * Filter vocabularies, and the inventory fields available as extra columns.
@@ -470,8 +475,11 @@ export function AssetsPage() {
                   {visibleColumns.map((c) => (
                     <th key={c.key} style={{ whiteSpace: "nowrap" }}>
                       {c.header}
-                      <ColumnFilterButton columnKey={c.key} label={c.header} rows={allHosts as unknown[]}
-                        filters={colFilters} onChange={setColFilters} />
+                      {(HOST_FILTERABLE.has(c.key) || c.key.startsWith("cf.")) && (
+                        <ColumnFilterButton columnKey={c.key} label={c.header}
+                          loadOptions={() => getHostFacets(c.key, { ...filters, cf })}
+                          filters={colFilters} onChange={setColFilters} />
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -506,7 +514,7 @@ export function AssetsPage() {
             </table>
           </div>
           <div className="tfoot">
-            <Pager {...pager} label={total !== allHosts.length ? `assets (filtered from ${allHosts.length.toLocaleString()})` : "assets"} />
+            <Pager {...pager} label={cf ? "assets (filtered)" : "assets"} />
           </div>
         </section>
       </div>

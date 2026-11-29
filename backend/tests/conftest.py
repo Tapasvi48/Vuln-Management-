@@ -8,6 +8,11 @@ Each test runs inside a transaction that is rolled back, so tests never see each
 """
 
 import os
+
+os.environ.setdefault("DISABLE_BACKGROUND_JOBS", "1")  # no startup/scheduler threads in tests
+
+
+import os
 from collections.abc import Generator
 
 import psycopg

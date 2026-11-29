@@ -81,11 +81,13 @@ export function applyColumnFilters<T>(rows: T[], filters: ColumnFilterState, exc
   );
 }
 
-export function ColumnFilterButton<T>({ columnKey, label, rows, filters, onChange }: {
+export function ColumnFilterButton<T>({ columnKey, label, rows, loadOptions, filters, onChange }: {
   columnKey: string;
   label: string;
-  /** The rows other column filters leave, so the value list matches what is on screen. */
-  rows: T[];
+  /** Client-side tables: the rows, so the value list matches what is on screen. */
+  rows?: T[];
+  /** Server-side tables: fetches the column's values (with counts) under the other filters. */
+  loadOptions?: () => Promise<{ value: string; count: number }[]>;
   filters: ColumnFilterState;
   onChange: (next: ColumnFilterState) => void;
 }) {
@@ -96,14 +98,25 @@ export function ColumnFilterButton<T>({ columnKey, label, rows, filters, onChang
   const current = filters[columnKey] ?? {};
   const activeNow = Boolean(current.text?.trim() || current.values?.length);
 
+  const [remote, setRemote] = useState<[string, number][] | null>(null);
+  useEffect(() => {
+    if (!open || !loadOptions) return;
+    let alive = true;
+    setRemote(null);
+    loadOptions().then((list) => alive && setRemote(list.map((x) => [String(x.value), x.count]))).catch(() => alive && setRemote([]));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, JSON.stringify(filters)]);
+
   const options = useMemo(() => {
     if (!open) return [];
+    if (loadOptions) return remote ?? [];
     const counts = new Map<string, number>();
-    for (const row of applyColumnFilters(rows, filters, columnKey)) {
+    for (const row of applyColumnFilters(rows ?? [], filters, columnKey)) {
       for (const x of new Set(cellValues(row as Record<string, unknown>, columnKey))) counts.set(x, (counts.get(x) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [open, rows, filters, columnKey]);
+  }, [open, rows, filters, columnKey, loadOptions, remote]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,7 +160,8 @@ export function ColumnFilterButton<T>({ columnKey, label, rows, filters, onChang
               style={{ width: "100%", marginBottom: 6 }} aria-label="Find a value" />
           )}
           <div style={{ maxHeight: 220, overflow: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
-            {shown.length === 0 && <span className="sub">No values</span>}
+            {loadOptions && remote === null && <span className="sub">Loading values…</span>}
+            {shown.length === 0 && !(loadOptions && remote === null) && <span className="sub">No values</span>}
             {shown.map(([value, count]) => (
               <label key={value} className="row" style={{ gap: 8, fontSize: 13, padding: "3px 4px", borderRadius: 6, cursor: "pointer" }}>
                 <input type="checkbox" checked={(current.values ?? []).includes(value)} onChange={() => toggle(value)} />

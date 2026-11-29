@@ -25,19 +25,21 @@ used is never below High, and on a critical node never below Critical.
 import math
 from dataclasses import dataclass, field
 
-SIGNAL_KEYS = ("threat", "node_criticality")
+SIGNAL_KEYS = ("threat", "node_criticality", "blast_radius")
 
 SIGNAL_LABELS = {
     "threat": "Threat rating",
     "node_criticality": "Node criticality",
+    "blast_radius": "Blast radius",
 }
 
 SIGNAL_HELP = {
-    "threat": "CrowdStrike ExPRT rating; a public rating when CrowdStrike does not rate the CVE.",
+    "threat": "CrowdStrike ExPRT rating, placed within its level by the CVE's CVSS; a public rating when CrowdStrike does not rate the CVE.",
     "node_criticality": "How important the affected node is, 1-10.",
+    "blast_radius": "How many hosts have it open, log-scaled: 1 host scores nothing, the cap scores full.",
 }
 
-DEFAULT_WEIGHTS = {"threat": 50, "node_criticality": 50}
+DEFAULT_WEIGHTS = {"threat": 40, "node_criticality": 40, "blast_radius": 20}
 
 # Retained only because stored configs and older callers still pass it; scoring ignores it.
 DEFAULT_NO_EVIDENCE_WEIGHTS = dict(DEFAULT_WEIGHTS)
@@ -156,6 +158,22 @@ NEUTRAL_CRITICALITY = 0.5  # what an unweighted node type scores
 # large majority of CVEs Low or Medium, so the separation that matters is above those.
 EXPRT_NORMALIZED = {"CRITICAL": 1.0, "HIGH": 0.75, "MEDIUM": 0.4, "LOW": 0.1}
 
+# Each rating is a band, not a single value: within it the CVE's CVSS (the one CrowdStrike
+# shows next to the rating, e.g. 9.7 vs 9.8) places it. Bands do not overlap, so the lowest
+# Critical still outranks the highest High - the rating stays the deciding signal.
+EXPRT_BANDS = {
+    "CRITICAL": (0.85, 1.0),
+    "HIGH": (0.62, 0.84),
+    "MEDIUM": (0.32, 0.60),
+    "LOW": (0.05, 0.30),
+}
+
+
+def in_band(rating: str, cvss: float | None) -> float:
+    lo, hi = EXPRT_BANDS[rating]
+    position = 0.5 if cvss is None else min(1.0, max(0.0, cvss / 10.0))
+    return round(lo + (hi - lo) * position, 4)
+
 # Evidenced-CVE count at which the cluster boost reaches its cap.
 _CLUSTER_FULL_AT = 9
 
@@ -177,6 +195,10 @@ class ScoreInput:
     # Where that number came from, shown in the breakdown so it is traceable.
     node_criticality_reason: str | None = None
     host_count: int = 0
+    # Hosts with it open right now (blast radius); None falls back to host_count.
+    open_host_count: int | None = None
+    # CVSS of the CVE that set the ExPRT rating - places the score within the rating's band.
+    rating_cvss: float | None = None
     # Which evidence tiers apply, e.g. {"cisa_kev", "public_poc"}.
     evidence: set[str] = field(default_factory=set)
     # How many distinct CVEs behind this finding carry exploitation evidence.
@@ -225,7 +247,16 @@ def normalize_weights(
     Weights are not rescaled here; compute_score rescales the enabled set to 100.
     """
     merged = dict(base if base is not None else DEFAULT_WEIGHTS)
-    for key, value in (weights or {}).items():
+    weights = dict(weights or {})
+    # Saved before blast radius existed (threat + node only): keep their balance between the
+    # two and give blast radius its default share, rather than tacking it on top.
+    if weights and "blast_radius" not in weights and {"threat", "node_criticality"} <= set(weights):
+        t, n = max(0.0, float(weights["threat"])), max(0.0, float(weights["node_criticality"]))
+        share = 100.0 - DEFAULT_WEIGHTS["blast_radius"]
+        if t + n > 0:
+            weights = {"threat": share * t / (t + n), "node_criticality": share * n / (t + n),
+                       "blast_radius": DEFAULT_WEIGHTS["blast_radius"]}
+    for key, value in weights.items():
         if key in merged:
             try:
                 merged[key] = max(0.0, float(value))
@@ -379,10 +410,12 @@ def public_rating(inp: ScoreInput) -> tuple[str, list[str]]:
 def threat(inp: ScoreInput, opts: dict, evidence_strength: float, tier_key: str | None) -> tuple[float, str, str]:
     """(0..1, detail, source) for the threat signal - see module docstring."""
     rating = (inp.exprt_rating or "").strip().upper()
-    if rating in EXPRT_NORMALIZED:
-        return EXPRT_NORMALIZED[rating], f"ExPRT {rating.capitalize()} (CrowdStrike)", "crowdstrike"
+    if rating in EXPRT_BANDS:
+        cvss = inp.rating_cvss if inp.rating_cvss is not None else inp.cvss_v3
+        where = f" · CVSS {cvss:.1f}" if cvss is not None else ""
+        return in_band(rating, cvss), f"ExPRT {rating.capitalize()}{where} (CrowdStrike)", "crowdstrike"
     rating, facts = public_rating(inp)
-    return EXPRT_NORMALIZED[rating], f"Public rating {rating.capitalize()} - {', '.join(facts[:4])}", "public"
+    return in_band(rating, inp.cvss_v3), f"Public rating {rating.capitalize()} - {', '.join(facts[:4])}", "public"
 
 
 def bucket_for_score(score: float, thresholds: dict[str, float]) -> str:
@@ -452,8 +485,11 @@ def compute_score(
     )
     threat_norm, threat_detail, threat_source = threat(inp, opts, evidence_strength, tier_key)
 
-    normalized = {"threat": threat_norm, "node_criticality": criticality_norm}
+    open_hosts = inp.open_host_count if inp.open_host_count is not None else inp.host_count
+    blast_norm = _norm_host_count(open_hosts - 1, int(opts["host_count_cap"]) - 1) if open_hosts > 1 else 0.0
+    normalized = {"threat": threat_norm, "node_criticality": criticality_norm, "blast_radius": blast_norm}
     details = {
+        "blast_radius": f"{open_hosts} open host{'' if open_hosts == 1 else 's'} (full at {int(opts['host_count_cap'])})",
         "threat": threat_detail,
         "node_criticality": (
             (f"{inp.node_criticality}/10" if inp.node_criticality is not None else "unrated")

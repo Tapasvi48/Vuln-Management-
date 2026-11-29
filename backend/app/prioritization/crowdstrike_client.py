@@ -410,6 +410,8 @@ class CsIntel:
     # CVEs CrowdStrike had a row for - empty means "no CrowdStrike data", not "low risk".
     covered: list[str] = field(default_factory=list)
     exprt_rating: str | None = None  # the most severe rating across the CVEs
+    # CVSS of the CVE that set that rating (highest among ties) - places the score in the band.
+    rating_cvss: float | None = None
     exploit_status: int | None = None  # the highest status across the CVEs
     is_cisa_kev: bool = False
     base_score: float | None = None
@@ -438,10 +440,14 @@ def get_cs_intel(db: Session, cve_ids: list[str]) -> CsIntel:
         return result
     for row in db.query(CrowdStrikeCve).filter(CrowdStrikeCve.cve_id.in_(unique)).all():
         result.covered.append(row.cve_id)
-        if _EXPRT_RANK.get(row.exprt_rating or "", 0) > _EXPRT_RANK.get(
-            result.exprt_rating or "", 0
-        ):
+        rank, best = _EXPRT_RANK.get(row.exprt_rating or "", 0), _EXPRT_RANK.get(result.exprt_rating or "", 0)
+        if rank > best:
             result.exprt_rating = row.exprt_rating
+            result.rating_cvss = row.base_score
+        elif rank and rank == best and row.base_score is not None and (
+            result.rating_cvss is None or row.base_score > result.rating_cvss
+        ):
+            result.rating_cvss = row.base_score
         if row.exploit_status is not None and (
             result.exploit_status is None or row.exploit_status > result.exploit_status
         ):

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "./Icon";
-import { BucketPill, Pager, Tone, usePaged } from "./kit";
+import { BucketPill, Pager, Tone } from "./kit";
 import { listCves } from "../../api/client";
 
 /** Unique CVEs - one row per CVE ID, most urgent first; open a row to see the
@@ -12,14 +12,22 @@ export function CveTable({ lob, onOpen }: { lob?: string; onOpen: (groupId: stri
   const [search, setSearch] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const query = useQuery({ queryKey: ["cves", lob ?? "", search, openOnly], queryFn: () => listCves({ lob, search, open_only: openOnly }) });
   const [priority, setPriority] = useState("");
   const [rating, setRating] = useState("");
   const [kevOnly, setKevOnly] = useState(false);
-  const rows = (query.data?.items ?? []).filter((r) =>
-    (!priority || (r.open ? r.priority_bucket ?? "unscored" : "resolved") === priority)
-    && (!rating || r.rating === rating) && (!kevOnly || r.is_kev));
-  const { pageRows, pager } = usePaged(rows, [lob, search, openOnly, priority, rating, kevOnly]);
+  // Filtered and paged on the server.
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  useEffect(() => setPage(0), [lob, search, openOnly, priority, rating, kevOnly]);
+  const query = useQuery({
+    queryKey: ["cves", lob ?? "", search, openOnly, priority, rating, kevOnly, page, pageSize],
+    queryFn: () => listCves({ lob, search, open_only: openOnly, priority: priority || undefined, rating: rating || undefined,
+      kev_only: kevOnly || undefined, limit: pageSize, offset: page * pageSize }),
+    placeholderData: (prev) => prev,
+  });
+  const pageRows = query.data?.items ?? [];
+  const rows = pageRows;
+  const pager = { page, pageSize, total: query.data?.total ?? 0, onPage: setPage, onPageSize: setPageSize };
 
   return (
     <section className="tablewrap" style={{ marginTop: 12 }}>

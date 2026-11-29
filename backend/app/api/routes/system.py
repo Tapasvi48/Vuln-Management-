@@ -217,9 +217,11 @@ def scoring_coverage(db: Session = Depends(get_db)) -> dict:
     total = db.query(func.count(VulnerabilityGroup.id)).scalar() or 0
     scored = db.query(func.count(VulnerabilityGroup.id)).filter(VulnerabilityGroup.risk_score.isnot(None)).scalar() or 0
     by_source = {"crowdstrike": 0, "public": 0}
-    for (bd,) in db.query(VulnerabilityGroup.score_breakdown).filter(VulnerabilityGroup.risk_score.isnot(None)).all():
-        src = ((bd or {}).get("cve_profile") or {}).get("rating_source")
-        by_source["crowdstrike" if src == "crowdstrike" else "public"] += 1
+    for src, n in (
+        db.query(VulnerabilityGroup.rating_source, func.count(VulnerabilityGroup.id))
+        .filter(VulnerabilityGroup.risk_score.isnot(None)).group_by(VulnerabilityGroup.rating_source).all()
+    ):
+        by_source["crowdstrike" if src == "crowdstrike" else "public"] += n
     return {"total": total, "scored": scored, "unscored": total - scored, "by_source": by_source,
             "public_sources": net_guard.status()}
 

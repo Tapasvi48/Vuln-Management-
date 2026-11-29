@@ -23,7 +23,7 @@ import { TenableScPanel } from "../components/settings/TenableScPanel";
  */
 
 const SECTIONS: { key: string; icon: IconName; label: string; title: string; body: string }[] = [
-  { key: "scoring", icon: "scale", label: "Risk scoring", title: "Risk scoring", body: "Threat rating + node criticality → 0–100 score." },
+  { key: "scoring", icon: "scale", label: "Risk scoring", title: "Risk scoring", body: "Threat rating + node criticality + blast radius → 0–100 score." },
   { key: "nodes", icon: "net", label: "Node criticality", title: "Node criticality", body: "What each inventory node type is, and how critical it is (1–10)." },
   { key: "intel", icon: "shield", label: "CrowdStrike", title: "CrowdStrike", body: "Connect Falcon and pull its view of every CVE." },
   { key: "scanner", icon: "server", label: "Scanner sync", title: "Tenable Security Center", body: "Pull finished scans automatically and route each to its LOB." },
