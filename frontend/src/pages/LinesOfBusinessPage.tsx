@@ -70,9 +70,9 @@ function ownerCount(summary: DashboardSummary | undefined): number {
 }
 
 const SOLUTION_META: { key: string; label: string; color: string }[] = [
-  { key: "solution_available", label: "solution available", color: "#22c55e" },
-  { key: "solution_not_available", label: "not available", color: "#e0402a" },
-  { key: "resolved", label: "resolved", color: "#3f4650" },
+  { key: "solution_available", label: "rollout pending", color: "#5fae86" },
+  { key: "solution_not_available", label: "no solution", color: "#dfa13a" },
+  { key: "no_remark", label: "no remark", color: "#59606b" },
 ];
 
 /** The design's single meter + legend: fixable / stuck / done, left to right on every card. */

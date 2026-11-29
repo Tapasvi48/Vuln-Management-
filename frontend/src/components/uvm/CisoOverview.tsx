@@ -31,7 +31,7 @@ const PRIORITIES: [string, string, string][] = [
 const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
 /** The exposure strip: every open unique vulnerability, split by priority, counts on it. */
-function ExposureStrip({ counts, onPick }: { counts: Record<string, number>; onPick: (p: string) => string }) {
+export function ExposureStrip({ counts, onPick }: { counts: Record<string, number>; onPick: (p: string) => string }) {
   const total = PRIORITIES.reduce((n, [k]) => n + (counts[k] ?? 0), 0);
   if (total === 0) return <div className="pb-empty">No open vulnerabilities.</div>;
   return (
@@ -90,7 +90,7 @@ function FlowChart({ trend }: { trend: Overview["trend"] }) {
   );
 }
 
-function ActionTile({ value, label, hint, color, to }: { value: number; label: string; hint?: ReactNode; color: string; to: string }) {
+export function ActionTile({ value, label, hint, color, to }: { value: number; label: string; hint?: ReactNode; color: string; to: string }) {
   const hot = value > 0;
   return (
     <Link to={to} className={`pb-act${hot ? " hot" : ""}`} style={{ ["--act" as string]: color }}>
