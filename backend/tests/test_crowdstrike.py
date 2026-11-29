@@ -201,6 +201,65 @@ def test_sync_looks_up_scan_cves_only_and_records_misses(db, monkeypatch):
     assert fake.filters == [batch]
 
 
+def test_full_sync_resumes_after_a_broken_connection(db, monkeypatch):
+    """100 CVEs, connection drops after the first batch: the next Full sync continues with
+    the rest instead of starting again."""
+    cves = [f"CVE-2024-{n:05d}" for n in range(1, 301)]  # two batches of 200 and 100
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: cves)
+    monkeypatch.setattr(cs, "_collect_intel", lambda *a: 0)
+    asked: list[list[str]] = []
+
+    class Flaky(_FakeClient):
+        def request(self, method, path, params=None, **kw):
+            fql = dict(params)["filter"]
+            batch = fql[len("cve.id:["):-1].replace("'", "").split(",")
+            asked.append(batch)
+            if len(asked) == 2 and self.fail:
+                raise httpx.ConnectError("connection reset")
+            return super().request(method, path, params=params, **kw)
+
+    fake = Flaky({})
+    fake.fail = True
+    monkeypatch.setattr(cs, "_open_client", lambda _db: fake)
+    first = cs.sync(db, full=True)
+    assert first["status"] == "failed" and first["looked_up"] == 200
+
+    fake.fail = False
+    asked.clear()
+    second = cs.sync(db, full=True)
+    assert second["status"] == "complete", second
+    assert second["looked_up"] == 100 and asked == [cves[200:]]
+    assert "Continued" in second["notes"][0]
+
+    # Once complete, the next Full sync is a fresh one over everything.
+    asked.clear()
+    third = cs.sync(db, full=True)
+    assert third["looked_up"] == 300 and len(asked) == 2
+
+
+def test_capped_spotlight_batch_asks_again_for_the_cves_not_seen(monkeypatch):
+    busy = {**SPOTLIGHT_ROW}
+    quiet = {**SPOTLIGHT_ROW, "cve": {**SPOTLIGHT_ROW["cve"], "id": "CVE-2022-0002"}}
+    filters = []
+
+    class Paged:
+        def request(self, method, path, params=None, **kw):
+            fql = dict(params)["filter"]
+            filters.append(fql)
+            if "CVE-2021-44228" in fql:  # busy CVE fills every page
+                body = {"resources": [busy], "meta": {"pagination": {"after": "more"}}}
+            else:
+                body = {"resources": [quiet], "meta": {"pagination": {}}}
+            return httpx.Response(200, json=body, request=httpx.Request(method, "https://x" + path))
+
+    monkeypatch.setattr(cs, "_MAX_PAGES_PER_BATCH", 2)
+    merged: dict = {}
+    cs._collect_spotlight(Paged(), "cve.id:['CVE-2021-44228','CVE-2022-0002']", merged,
+                          wanted={"CVE-2021-44228", "CVE-2022-0002"})
+    assert set(merged) == {"CVE-2021-44228", "CVE-2022-0002"}
+    assert filters[-1] == "cve.id:['CVE-2022-0002']"
+
+
 def test_sync_with_no_scan_cves_finishes_without_calling_crowdstrike(db, monkeypatch):
     def boom(_db):
         raise AssertionError("must not connect")

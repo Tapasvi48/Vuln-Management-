@@ -92,7 +92,9 @@ _SPOTLIGHT_PATH = "/spotlight/combined/vulnerabilities/v1"
 _INTEL_QUERY_PATH = "/intel/queries/vulnerabilities/v1"
 _INTEL_ENTITY_PATH = "/intel/entities/vulnerabilities/GET/v1"
 _PAGE_LIMIT = 5000  # Spotlight's maximum page size
-_CVE_FILTER_BATCH = 50  # CVE ids per targeted FQL filter - keeps the URL well under limits
+# CVE ids per request. The list travels in the URL's filter; 200 ids is ~5 KB encoded,
+# comfortably under the 8 KB a request line can usually carry.
+_CVE_FILTER_BATCH = 200
 _UPSERT_BATCH = 500
 # A CVE looked up within this window is skipped by the incremental sync (not by a full one).
 LOOKUP_FRESH_HOURS = 24
@@ -573,8 +575,10 @@ def _request(client: httpx.Client, method: str, path: str, **kwargs) -> httpx.Re
     return resp
 
 
-def _iter_spotlight(client: httpx.Client, fql: str, max_pages: int | None = None):
-    """Pages a Spotlight query, yielding resources. Stops after max_pages when given."""
+def _iter_spotlight(client: httpx.Client, fql: str, max_pages: int | None = None,
+                    capped: dict | None = None):
+    """Pages a Spotlight query, yielding resources. Stops after max_pages when given, and
+    then sets capped["hit"] so the caller knows the result is incomplete."""
     after: str | None = None
     pages = 0
     while True:
@@ -589,7 +593,11 @@ def _iter_spotlight(client: httpx.Client, fql: str, max_pages: int | None = None
         yield from resources
         pages += 1
         after = ((body.get("meta") or {}).get("pagination") or {}).get("after")
-        if not after or not resources or (max_pages and pages >= max_pages):
+        if not after or not resources:
+            return
+        if max_pages and pages >= max_pages:
+            if capped is not None:
+                capped["hit"] = True
             return
 
 
@@ -598,23 +606,31 @@ def _collect_spotlight(client: httpx.Client, fql: str, merged: dict[str, dict],
     """Runs one Spotlight query into `merged`, counting distinct sensor hosts per CVE.
 
     With `wanted`, paging stops as soon as every wanted CVE has been seen: Spotlight returns
-    one row per host, and a CVE on 10,000 hosts needs only one of them for its rating."""
+    one row per host, and a CVE on 10,000 hosts needs only one of them for its rating. If the
+    page cap is hit first, the CVEs not yet seen are asked again on their own - the busy CVEs
+    are out of that filter, so their rows no longer crowd the pages."""
     hosts: dict[str, set[str]] = {}
     seen = 0
     pending = set(wanted) if wanted else None
-    for resource in _iter_spotlight(client, fql, _MAX_PAGES_PER_BATCH if wanted else None):
-        seen += 1
-        row = parse_spotlight_row(resource)
-        if row is None:
-            continue
-        cve_id = row["cve_id"]
-        merged[cve_id] = merge_rows(merged.get(cve_id), row)
-        if resource.get("aid"):
-            hosts.setdefault(cve_id, set()).add(str(resource["aid"]))
-        if pending is not None:
-            pending.discard(cve_id)
-            if not pending:
-                break
+    query = fql
+    while True:
+        capped: dict = {}
+        for resource in _iter_spotlight(client, query, _MAX_PAGES_PER_BATCH if wanted else None, capped):
+            seen += 1
+            row = parse_spotlight_row(resource)
+            if row is None:
+                continue
+            cve_id = row["cve_id"]
+            merged[cve_id] = merge_rows(merged.get(cve_id), row)
+            if resource.get("aid"):
+                hosts.setdefault(cve_id, set()).add(str(resource["aid"]))
+            if pending is not None:
+                pending.discard(cve_id)
+                if not pending:
+                    break
+        if not pending or not capped.get("hit"):
+            break  # all seen, or Spotlight ran out of rows: the rest are not in Spotlight
+        query = "cve.id:[" + ",".join(f"'{c}'" for c in sorted(pending)) + "]"
     for cve_id, aids in hosts.items():
         merged[cve_id]["sensor_host_count"] = max(
             int(merged[cve_id].get("sensor_host_count") or 0), len(aids)
@@ -670,15 +686,17 @@ def _set_state(db: Session, **state) -> None:
     set_setting(db, CROWDSTRIKE_SYNC_STATE_KEY, state)
 
 
-def cves_to_look_up(db: Session, full: bool = False) -> tuple[list[str], int]:
+def cves_to_look_up(db: Session, full: bool = False,
+                    since: datetime | None = None) -> tuple[list[str], int]:
     """(CVEs to ask CrowdStrike about, how many scan CVEs there are). Incremental skips any
-    looked up within LOOKUP_FRESH_HOURS, found or not; full asks about every scan CVE."""
+    looked up within LOOKUP_FRESH_HOURS, found or not; full asks about every scan CVE, except
+    those already done since `since` (resuming a full sync that stopped part way)."""
     from datetime import timedelta
 
     wanted = scan_cves(db)
-    if full or not wanted:
+    if not wanted or (full and since is None):
         return wanted, len(wanted)
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=LOOKUP_FRESH_HOURS)
+    cutoff = since if full else datetime.now(timezone.utc) - timedelta(hours=LOOKUP_FRESH_HOURS)
     fresh = {
         cve for (cve,) in db.query(CrowdStrikeLookup.cve_id)
         .filter(CrowdStrikeLookup.checked_at >= cutoff).all()
@@ -727,17 +745,31 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
         full = full or include_estate
     started = datetime.now(timezone.utc).isoformat()
     mode = "full" if full else "incremental"
-    todo, total_scan = cves_to_look_up(db, full)
+    notes: list[str] = []
+    # A full sync that failed or was interrupted is continued, not restarted: CVEs it already
+    # looked up (since it began) are skipped. The incremental sync resumes by itself, because
+    # every finished batch is recorded as looked up.
+    resume_from = None
+    previous = get_crowdstrike_sync_state(db) or {}
+    if full and previous.get("mode") == "full" and previous.get("status") == "failed" \
+            and previous.get("started_at"):
+        try:
+            resume_from = datetime.fromisoformat(previous["started_at"])
+            started = previous["started_at"]
+            notes.append("Continued the full sync that stopped part way.")
+        except ValueError:
+            resume_from = None
+    todo, total_scan = cves_to_look_up(db, full, resume_from)
     base = {"mode": mode, "started_at": started, "scan_cves": total_scan}
     stats = {"looked_up": 0, "targeted_cves": 0, "intel_cves": 0, "cves_written": 0}
-    notes: list[str] = []
 
     if not todo:
         note = ("No CVEs in your scans yet - nothing to look up." if not total_scan else
+                "Every CVE had already been looked up by the stopped full sync." if resume_from else
                 f"All {total_scan} scan CVE(s) were looked up in the last {LOOKUP_FRESH_HOURS} h. "
                 "Use Full sync to ask again.")
         state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
-                 "scan_cves_covered": _covered(db, scan_cves(db)), "notes": [note], "to_look_up": 0,
+                 "scan_cves_covered": _covered(db, scan_cves(db)), "notes": notes + [note], "to_look_up": 0,
                  **stats}
         _set_state(db, **state)
         return state

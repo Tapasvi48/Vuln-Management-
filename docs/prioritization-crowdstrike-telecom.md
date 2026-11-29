@@ -13,7 +13,7 @@ Two signals. The balance between them is set in **Settings → Risk scoring** (d
 | Node criticality | 1–10: per-asset label > override/rule > telecom catalog > default 5 |
 
 **CrowdStrike lookup.** The sync asks CrowdStrike only about CVEs that appear in your scans.
-It does not page through the whole Falcon estate. It works in batches of 50:
+It does not page through the whole Falcon estate. It works in batches of 200 CVEs:
 
 1. Spotlight is queried with a `cve.id` filter. Paging stops once every CVE in the batch has
    been seen.
@@ -25,6 +25,11 @@ Each batch is saved as soon as it finishes. A rate limit (HTTP 429) is retried, 
 - **Sync new CVEs** (it also runs every hour) skips any CVE that was looked up in the last
   24 hours, whether CrowdStrike knew it or not.
 - **Full sync** looks up every scan CVE again.
+- **After a broken connection or a restart**, both kinds of sync continue where they stopped.
+  Every finished batch is recorded as looked up. A failed Full sync skips, on its next run,
+  the CVEs it had already done.
+- **A CVE found on many hosts** can fill Spotlight's page limit before the rest of its batch
+  appears. When that happens, the CVEs not yet seen are asked about again on their own.
 - With no CVEs in the scans, a sync finishes immediately without calling CrowdStrike.
 
 **Public rating.** CVEs that CrowdStrike does not rate get a rating on the same
