@@ -8,6 +8,7 @@ from app.api.deps import get_db
 from app.config import settings
 from app.db.session import SessionLocal
 from app.grouping.pipeline import regroup_lob
+from app.models.host_asset import HostAsset
 from app.ingestion.pipeline import run_ingestion
 from app.models.finding import NormalizedFinding, RawFinding
 from app.models.line_of_business import LineOfBusiness
@@ -112,12 +113,29 @@ def delete_scan_data(db: Session, scan_import: ScanImport) -> None:
     db.query(RawFinding).filter(RawFinding.scan_import_id == scan_id).delete(
         synchronize_session=False
     )
+    from app.models.host_scan import HostScan
+
+    db.query(HostScan).filter(HostScan.scan_import_id == scan_id).delete(synchronize_session=False)
 
     storage_path = scan_import.storage_path
     db.delete(scan_import)
     db.commit()
 
     Path(storage_path).unlink(missing_ok=True)
+
+
+def _cleanup_hosts(db: Session, lob_id) -> None:
+    """After a scan is gone: assets nothing else backs are removed, the rest get their scan
+    count / last-scanned date recomputed (an inventory asset becomes 'never scanned' again)."""
+    from app.ingestion.host_cleanup import prune_orphan_hosts, refresh_scan_stats
+    from app.models.line_of_business import LineOfBusiness
+
+    lob = db.get(LineOfBusiness, lob_id) if lob_id else None
+    lob_name = lob.name if lob is not None else None
+    prune_orphan_hosts(db, lob_name)
+    host_ids = [r[0] for r in db.query(HostAsset.id).filter(
+        (HostAsset.lob == lob_name) if lob_name else HostAsset.lob.is_(None)).all()]
+    refresh_scan_stats(db, host_ids)
 
 
 @router.delete("/{scan_id}", status_code=204)
@@ -133,5 +151,6 @@ def delete_scan(scan_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
     # regroup_lob handles lob_id=None (the pre-LOB "Unassigned" bucket) too, so this always
     # cleans up groups the deleted scan contributed to, not just LOB-scoped ones.
     touched = regroup_lob(db, lob_id)
+    _cleanup_hosts(db, lob_id)
     if touched:
         prioritize_dedup_keys(db, touched)

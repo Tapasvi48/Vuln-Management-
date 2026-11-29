@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "./Icon";
-import { BucketPill, Tone } from "./kit";
+import { BucketPill, Pager, Tone, usePaged } from "./kit";
 import { listCves } from "../../api/client";
 
 /** Unique CVEs - one row per CVE ID, most urgent first; open a row to see the
@@ -13,7 +13,13 @@ export function CveTable({ lob, onOpen }: { lob?: string; onOpen: (groupId: stri
   const [openOnly, setOpenOnly] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const query = useQuery({ queryKey: ["cves", lob ?? "", search, openOnly], queryFn: () => listCves({ lob, search, open_only: openOnly }) });
-  const rows = query.data?.items ?? [];
+  const [priority, setPriority] = useState("");
+  const [rating, setRating] = useState("");
+  const [kevOnly, setKevOnly] = useState(false);
+  const rows = (query.data?.items ?? []).filter((r) =>
+    (!priority || (r.open ? r.priority_bucket ?? "unscored" : "resolved") === priority)
+    && (!rating || r.rating === rating) && (!kevOnly || r.is_kev));
+  const { pageRows, pager } = usePaged(rows, [lob, search, openOnly, priority, rating, kevOnly]);
 
   return (
     <section className="tablewrap" style={{ marginTop: 12 }}>
@@ -22,10 +28,21 @@ export function CveTable({ lob, onOpen }: { lob?: string; onOpen: (groupId: stri
           <Icon name="search" size={16} strokeWidth={1.8} />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search CVE or vulnerability name" aria-label="Search CVEs" />
         </label>
+        <select className="sel" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filter by priority">
+          <option value="">All priorities</option>
+          {["critical", "high", "medium", "low", "unscored", "resolved"].map((b) => <option key={b} value={b}>{b[0].toUpperCase() + b.slice(1)}</option>)}
+        </select>
+        <select className="sel" value={rating} onChange={(e) => setRating(e.target.value)} aria-label="Filter by rating">
+          <option value="">All ratings</option>
+          {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((b) => <option key={b} value={b}>{b[0] + b.slice(1).toLowerCase()}</option>)}
+        </select>
+        <label className="row" style={{ gap: 6, fontSize: 13 }}>
+          <input type="checkbox" checked={kevOnly} onChange={(e) => setKevOnly(e.target.checked)} /> KEV only
+        </label>
         <label className="row" style={{ gap: 6, fontSize: 13 }}>
           <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> Open only
         </label>
-        <span className="sub right">{query.data ? `${query.data.total} CVE(s)` : ""} · findings without a CVE are not listed here</span>
+        <span className="sub right">findings without a CVE are not listed here</span>
       </div>
       <div className="tscroll" style={{ maxHeight: "calc(100vh - 300px)" }}>
         <table>
@@ -44,7 +61,7 @@ export function CveTable({ lob, onOpen }: { lob?: string; onOpen: (groupId: stri
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => [
+            {pageRows.map((r) => [
               <tr key={r.cve_id} className="clickable" onClick={() => setExpanded(expanded === r.cve_id ? null : r.cve_id)} style={{ opacity: r.open ? 1 : 0.55 }}>
                 <td className="num" style={{ padding: "9px 14px", fontWeight: 600 }}>
                   {expanded === r.cve_id ? "▾ " : "▸ "}{r.cve_id}
@@ -85,6 +102,7 @@ export function CveTable({ lob, onOpen }: { lob?: string; onOpen: (groupId: stri
           </tbody>
         </table>
       </div>
+      <div className="tfoot"><Pager {...pager} label="CVEs" /></div>
     </section>
   );
 }

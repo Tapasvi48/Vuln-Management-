@@ -1,4 +1,4 @@
-import { Crit, RescoreButton } from "../components/uvm/kit";
+import { Crit, RescoreButton, Pager, usePaged } from "../components/uvm/kit";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -45,6 +45,7 @@ import {
   getInventory,
   getLob,
   listHosts,
+  fetchAllPages,
   listInventory,
   listInventoryRecords,
   listScans,
@@ -591,6 +592,7 @@ function InventoryHostsTable({
   const filterDefs = useMemo<SelectFilterDef<AssetSummary>[]>(
     () => [
       { key: "node_type", label: "Node type", get: (h) => h.node_type },
+      { key: "scanned", label: "Scan status", get: (h) => ((h.scan_count ?? 0) > 0 || h.last_scanned_at ? "Scanned" : "Never scanned") },
       { key: "criticality", label: "Criticality", get: (h) => h.criticality },
       {
         key: "hardware_make_oem",
@@ -626,6 +628,7 @@ function InventoryHostsTable({
   );
 
   const filters = useTableFilters(hosts, filterDefs, searchText);
+  const { pageRows, pager } = usePaged(filters.rows, filters.rows.length);
 
   const [columnMenu, setColumnMenu] = useState<HTMLElement | null>(null);
   const [hiddenCols, setHiddenCols] = useState<Record<string, boolean>>({});
@@ -752,7 +755,7 @@ function InventoryHostsTable({
                 </td>
               </tr>
             ) : (
-              filters.rows.map((h) => (
+              pageRows.map((h) => (
                 <tr
                   key={h.id}
                   className="clickable"
@@ -806,10 +809,7 @@ function InventoryHostsTable({
         </table>
       </div>
       <div className="tfoot">
-        <span>
-          {filters.rows.length} of {hosts.length} hosts
-        </span>
-        <span className="r">{1 + visibleCols.length} columns</span>
+        <Pager {...pager} label={filters.rows.length !== hosts.length ? `hosts (filtered from ${hosts.length})` : "hosts"} />
       </div>
     </section>
   );
@@ -941,7 +941,7 @@ function InventoryTab({ lobId, lobName }: { lobId: string; lobName: string }) {
   });
   const hostsQuery = useQuery({
     queryKey: ["hosts", { lob: lobName }],
-    queryFn: () => listHosts({ lob: lobName }, 500, 0),
+    queryFn: () => fetchAllPages((l, o) => listHosts({ lob: lobName }, l, o)),
     enabled: Boolean(lobName),
   });
 

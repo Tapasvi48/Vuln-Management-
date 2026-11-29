@@ -148,6 +148,12 @@ def run_inventory_match(
         inv.unmatched_count = unmatched
         db.commit()
 
+        # Re-applying with a different mapping can leave assets an earlier run created and
+        # nothing names any more.
+        from app.ingestion.host_cleanup import prune_orphan_hosts
+
+        prune_orphan_hosts(db, lob_name)
+
         # node_type/custom fields just changed on the hosts -> rebuild this LOB's groups so
         # the dedup_key reflects the classification, then rescore them: node criticality
         # comes from the node type, so scores carried over from before the inventory are

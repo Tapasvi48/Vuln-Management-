@@ -251,3 +251,35 @@ def test_hosts_api_lists_never_scanned_inventory_assets(db, client, ingest, tmp_
     assert [h["host_ip"] for h in scanned["items"]] == ["10.0.0.6"]
     page = client.get("/api/hosts", params={"lob": "Core", "limit": 1, "offset": 1}).json()
     assert page["total"] == 2 and len(page["items"]) == 1
+
+
+def test_deleting_scan_and_inventory_in_either_order_leaves_no_assets(db, client, ingest, tmp_path):
+    from app.models.inventory_import import InventoryImport
+
+    def core_hosts():
+        db.expire_all()
+        return {h.host_ip: h for h in db.query(HostAsset).filter(HostAsset.lob == "Core").all()}
+
+    # inventory, then scan; delete scan first, then inventory
+    inv = _inventory(db, tmp_path, ingest.lob, "10.0.0.1,MME,Core Ops\n10.0.0.9,HLR,Core Ops\n")
+    scan = ingest(nessus(host(ip="10.0.0.1", items=[X]), host(ip="10.0.0.2", items=[X])))
+    assert set(core_hosts()) == {"10.0.0.1", "10.0.0.2", "10.0.0.9"}
+    assert client.delete(f"/api/scans/{scan.id}").status_code == 204
+    hosts = core_hosts()
+    assert set(hosts) == {"10.0.0.1", "10.0.0.9"}  # .2 was only in the scan
+    assert hosts["10.0.0.1"].scan_count == 0 and hosts["10.0.0.1"].last_scanned_at is None
+    assert db.query(VulnerabilityGroup).filter(VulnerabilityGroup.lob == "Core").count() == 0
+    assert client.delete(f"/api/inventory/{inv.id}").status_code == 204
+    assert core_hosts() == {}
+
+    # scan, then inventory; delete inventory first, then scan
+    scan = ingest(nessus(host(ip="10.0.0.1", items=[X])))
+    inv = _inventory(db, tmp_path, ingest.lob, "10.0.0.1,MME,Core Ops\n10.0.0.9,HLR,Core Ops\n")
+    assert core_hosts()["10.0.0.1"].node_type == "MME"
+    assert client.delete(f"/api/inventory/{inv.id}").status_code == 204
+    hosts = core_hosts()
+    assert set(hosts) == {"10.0.0.1"}  # the inventory-only asset is gone
+    assert hosts["10.0.0.1"].node_type is None  # its classification was undone
+    assert db.query(InventoryImport).count() == 0
+    assert client.delete(f"/api/scans/{scan.id}").status_code == 204
+    assert core_hosts() == {}

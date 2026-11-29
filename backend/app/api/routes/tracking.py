@@ -301,7 +301,7 @@ def list_deadlines(
             _BUCKET_ORDER.get(gt[0].priority_bucket or "", 9),
         )
     )
-    limit = max(1, min(1000, limit))
+    limit = max(1, min(50000, limit))  # the page pages it client-side
     return DeadlineList(
         counts=counts,
         status_counts=status_counts,

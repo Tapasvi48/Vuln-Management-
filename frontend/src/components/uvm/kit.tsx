@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getReprioritizeStatus, reprioritizeAll } from "../../api/client";
@@ -178,4 +178,20 @@ export function Pager({ page, pageSize, total, onPage, onPageSize, label }: {
       </span>
     </>
   );
+}
+
+/** Client-side paging for a table that already holds its rows: returns the current page's
+ *  slice and the props for <Pager>. The page resets to 1 whenever `resetKey` changes
+ *  (pass the filters), so a filter never leaves you on an empty page. */
+export function usePaged<T>(rows: T[], resetKey: unknown, initialSize = 100) {
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(initialSize);
+  const key = JSON.stringify(resetKey ?? null);
+  useEffect(() => setPage(0), [key]);
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  return {
+    pageRows: rows.slice(current * pageSize, (current + 1) * pageSize),
+    pager: { page: current, pageSize, total: rows.length, onPage: setPage, onPageSize: setPageSize },
+  };
 }

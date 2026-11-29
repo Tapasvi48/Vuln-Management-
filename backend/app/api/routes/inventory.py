@@ -194,22 +194,43 @@ def get_inventory(inventory_id: uuid.UUID, db: Session = Depends(get_db)) -> Inv
 
 @router.delete("/inventory/{inventory_id}", status_code=204)
 def delete_inventory(inventory_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
-    """Deletes an inventory import and its row-level match history.
+    """Deletes an inventory import, undoes the classification it wrote, and removes the
+    assets that only it created.
 
-    Does NOT revert node_type/owner/custom_fields already written onto matched hosts - with
-    no per-field provenance tracking there's no reliable way to know which import contributed
-    which value if a host was touched by more than one import, so hosts are left as currently
-    classified.
+    * A node type / owner / inventory field is cleared on each host it matched - but only if
+      the host still holds this inventory's value (so a later edit is kept), and another
+      inventory of the host supplies its value instead when there is one.
+    * Assets only this inventory backed (never scanned, in no other inventory) are deleted.
+    * The LOB is regrouped and rescored, since node types feed deduplication and criticality.
     """
+    from app.grouping.pipeline import regroup_lob
+    from app.ingestion.host_cleanup import prune_orphan_hosts, revert_inventory_fields
+
     inv = db.get(InventoryImport, inventory_id)
     if inv is None:
         raise HTTPException(status_code=404, detail="Inventory import not found")
 
+    lob_id = inv.lob_id
+    lob = db.get(LineOfBusiness, lob_id)
+    records = db.query(InventoryRecord).filter(InventoryRecord.inventory_import_id == inv.id).all()
+    keep = {r[0] for r in db.query(InventoryImport.id).filter(InventoryImport.id != inv.id).all()}
+    revert_inventory_fields(db, records, keep)
+
     storage_path = inv.storage_path
+    db.query(InventoryRecord).filter(InventoryRecord.inventory_import_id == inv.id).delete(synchronize_session=False)
     db.delete(inv)
     db.commit()
-
     Path(storage_path).unlink(missing_ok=True)
+
+    prune_orphan_hosts(db, lob.name if lob is not None else None)
+    touched = regroup_lob(db, lob_id)
+    if touched:
+        try:
+            from app.prioritization.pipeline import prioritize_dedup_keys
+
+            prioritize_dedup_keys(db, touched)
+        except Exception:  # noqa: BLE001 - the delete itself has succeeded
+            db.rollback()
 
 
 @router.get("/inventory/{inventory_id}/records", response_model=list[InventoryRecordOut])

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BucketPill, Tone } from "../components/uvm/kit";
+import { BucketPill, Tone, Pager, usePaged } from "../components/uvm/kit";
 import { Icon } from "../components/uvm/Icon";
 import { ConsoleDrawer } from "../components/uvm/ConsoleDrawer";
 import { STATE_LABEL, STATE_TONE, TrackingPanel, dueText } from "../components/uvm/DrawerPanels";
@@ -37,7 +37,7 @@ export function DeadlinesPage() {
         state: filter.startsWith("status:") ? "" : filter,
         status: filter.startsWith("status:") ? filter.slice(7) : "",
         search,
-        limit: 500,
+        limit: 50000,
       }),
   });
   const data = query.data;
@@ -48,7 +48,15 @@ export function DeadlinesPage() {
     if (key === "") return counts.overdue + counts.due_soon + counts.on_track + counts.exception + counts.unscored;
     return counts[key as DeadlineState];
   };
-  const rows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
+  const [priority, setPriority] = useState("");
+  const [lob, setLob] = useState("");
+  const [nodeType, setNodeType] = useState("");
+  const base = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
+  const lobs = useMemo(() => [...new Set(base.map((r) => r.lob).filter(Boolean))].sort(), [base]);
+  const nodeTypes = useMemo(() => [...new Set(base.map((r) => r.node_type).filter(Boolean))].sort(), [base]);
+  const rows = base.filter((r) =>
+    (!priority || (r.priority_bucket ?? "unscored") === priority) && (!lob || r.lob === lob) && (!nodeType || r.node_type === nodeType));
+  const { pageRows, pager } = usePaged(rows, [filter, search, priority, lob, nodeType]);
 
   return (
     <div className="stack">
@@ -62,7 +70,19 @@ export function DeadlinesPage() {
               </button>
             ))}
           </div>
-          <input className="input input-sm right" style={{ maxWidth: 260 }} placeholder="Search name, node type or CVE" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select className="sel right" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filter by priority">
+            <option value="">All priorities</option>
+            {["critical", "high", "medium", "low", "unscored"].map((b) => <option key={b} value={b}>{b[0].toUpperCase() + b.slice(1)}</option>)}
+          </select>
+          <select className="sel" value={lob} onChange={(e) => setLob(e.target.value)} aria-label="Filter by LOB">
+            <option value="">All LOBs</option>
+            {lobs.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <select className="sel" value={nodeType} onChange={(e) => setNodeType(e.target.value)} aria-label="Filter by node type">
+            <option value="">All node types</option>
+            {nodeTypes.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <input className="input input-sm" style={{ maxWidth: 240 }} placeholder="Search name, node type or CVE" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="tscroll" style={{ maxHeight: "calc(100vh - 210px)" }}>
           <table>
@@ -79,7 +99,7 @@ export function DeadlinesPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {pageRows.map((r) => (
                 <tr key={r.group_id} onClick={() => setOpen(r)} style={{ cursor: "pointer" }}>
                   <td className="wrapcell" style={{ padding: "9px 14px", fontWeight: 500, maxWidth: 380 }}>
                     {r.vulnerability_name}
@@ -110,6 +130,7 @@ export function DeadlinesPage() {
             </tbody>
           </table>
         </div>
+        <div className="tfoot"><Pager {...pager} label="vulnerabilities" /></div>
       </div>
 
       <ConsoleDrawer open={open !== null} onClose={() => setOpen(null)} icon={<Icon name="clock" size={18} />} title={open?.vulnerability_name ?? ""}>
