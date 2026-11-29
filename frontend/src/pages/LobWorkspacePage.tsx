@@ -45,7 +45,6 @@ import {
   getInventory,
   getLob,
   listHosts,
-  fetchAllPages,
   listInventory,
   listInventoryRecords,
   listScans,
@@ -941,7 +940,7 @@ function InventoryTab({ lobId, lobName }: { lobId: string; lobName: string }) {
   });
   const hostsQuery = useQuery({
     queryKey: ["hosts", { lob: lobName }],
-    queryFn: () => fetchAllPages((l, o) => listHosts({ lob: lobName }, l, o)),
+    queryFn: () => listHosts({ lob: lobName }, 50000, 0),
     enabled: Boolean(lobName),
   });
 

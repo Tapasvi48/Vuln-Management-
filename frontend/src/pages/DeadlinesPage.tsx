@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BucketPill, Tone, Pager, usePaged } from "../components/uvm/kit";
+import { BucketPill, Tone, Pager } from "../components/uvm/kit";
 import { Icon } from "../components/uvm/Icon";
 import { ConsoleDrawer } from "../components/uvm/ConsoleDrawer";
 import { STATE_LABEL, STATE_TONE, TrackingPanel, dueText } from "../components/uvm/DrawerPanels";
@@ -30,15 +30,23 @@ export function DeadlinesPage() {
   const [filter, setFilter] = useState<Filter>("");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<DeadlineRow | null>(null);
+  const [priority, setPriority] = useState("");
+  const [lob, setLob] = useState("");
+  const [nodeType, setNodeType] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  useEffect(() => setPage(0), [filter, search, priority, lob, nodeType]);
+  // Filtered and paged on the server.
   const query = useQuery({
-    queryKey: ["deadlines", filter, search],
+    queryKey: ["deadlines", filter, search, priority, lob, nodeType, page, pageSize],
     queryFn: () =>
       listDeadlines({
         state: filter.startsWith("status:") ? "" : filter,
         status: filter.startsWith("status:") ? filter.slice(7) : "",
-        search,
-        limit: 50000,
+        search, priority: priority || undefined, lob: lob || undefined, node_type: nodeType || undefined,
+        limit: pageSize, offset: page * pageSize,
       }),
+    placeholderData: (prev) => prev,
   });
   const data = query.data;
   const counts = data?.counts;
@@ -48,15 +56,10 @@ export function DeadlinesPage() {
     if (key === "") return counts.overdue + counts.due_soon + counts.on_track + counts.exception + counts.unscored;
     return counts[key as DeadlineState];
   };
-  const [priority, setPriority] = useState("");
-  const [lob, setLob] = useState("");
-  const [nodeType, setNodeType] = useState("");
-  const base = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
-  const lobs = useMemo(() => [...new Set(base.map((r) => r.lob).filter(Boolean))].sort(), [base]);
-  const nodeTypes = useMemo(() => [...new Set(base.map((r) => r.node_type).filter(Boolean))].sort(), [base]);
-  const rows = base.filter((r) =>
-    (!priority || (r.priority_bucket ?? "unscored") === priority) && (!lob || r.lob === lob) && (!nodeType || r.node_type === nodeType));
-  const { pageRows, pager } = usePaged(rows, [filter, search, priority, lob, nodeType]);
+  const lobs = data?.lobs ?? [];
+  const nodeTypes = data?.node_types ?? [];
+  const pageRows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
+  const pager = { page, pageSize, total: data?.total ?? 0, onPage: setPage, onPageSize: setPageSize };
 
   return (
     <div className="stack">
@@ -122,7 +125,7 @@ export function DeadlinesPage() {
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && (
+              {pageRows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="empty">{query.isLoading ? "Loading…" : "Nothing here."}</td>
                 </tr>

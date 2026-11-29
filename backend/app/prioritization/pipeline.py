@@ -1468,7 +1468,7 @@ def start_public_enrichment(dedup_keys: set[str], session_factory) -> None:
     threading.Thread(target=run, name="public-enrichment", daemon=True).start()
 
 
-def enrich_public_intel(dedup_keys: set[str], session_factory, chunk: int = 25, workers: int = 16) -> int:
+def enrich_public_intel(dedup_keys: set[str], session_factory, chunk: int = 25, workers: int = 8) -> int:
     """Looks up uncached CVEs in the per-CVE public sources, 16 chunks in parallel, then
     rescores the vulnerabilities whose exploit evidence changed. Returns keys rescored."""
     db = session_factory()

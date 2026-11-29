@@ -261,7 +261,10 @@ def list_deadlines(
     lob: str = "",
     status: str = "",
     search: str = "",
+    priority: str = "",
+    node_type: str = "",
     limit: int = 200,
+    offset: int = 0,
     db: Session = Depends(get_db),
 ) -> DeadlineList:
     """Every vulnerability with its deadline state, most urgent first. `counts` covers the
@@ -287,6 +290,8 @@ def list_deadlines(
         for g, t in rows
         if (not state or t["state"] == state)
         and (not status or g.solution_status == status)
+        and (not priority or (g.priority_bucket or "unscored") == priority)
+        and (not node_type or g.node_type == node_type)
         and (
             not needle
             or needle in g.vulnerability_name.lower()
@@ -301,11 +306,13 @@ def list_deadlines(
             _BUCKET_ORDER.get(gt[0].priority_bucket or "", 9),
         )
     )
-    limit = max(1, min(50000, limit))  # the page pages it client-side
+    limit = max(1, min(1000, limit))
     return DeadlineList(
         counts=counts,
         status_counts=status_counts,
         total=len(selected),
+        lobs=sorted({g.lob for g, _ in rows if g.lob}),
+        node_types=sorted({g.node_type for g, _ in rows if g.node_type}),
         items=[
             DeadlineRow(
                 **t,
@@ -318,7 +325,7 @@ def list_deadlines(
                 host_count=g.host_count or 0,
                 cve_list=list(g.cve_list or []),
             )
-            for g, t in selected[:limit]
+            for g, t in selected[offset:offset + limit]
         ],
     )
 

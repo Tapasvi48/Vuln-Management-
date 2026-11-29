@@ -95,7 +95,9 @@ def list_hosts(
     search: str | None = None,
     scanned: str | None = None,  # "yes" | "no" - "no" = only known from an inventory
     cf: str | None = None,
-    limit: int = Query(default=100, le=500),
+    # Up to 50k in one response for the LOB workspace, which filters its hosts in the
+    # browser: one request means criticality is worked out once, not once per 500-row page.
+    limit: int = Query(default=100, le=50000),
     offset: int = Query(default=0, ge=0),
 ) -> HostListResponse:
     query = _host_filters(db.query(HostAsset), cf)

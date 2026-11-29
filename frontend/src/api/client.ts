@@ -2197,6 +2197,8 @@ export interface DeadlineList {
   status_counts: Record<string, number>;
   total: number;
   items: DeadlineRow[];
+  lobs?: string[];
+  node_types?: string[];
 }
 
 export interface CisoBreakdownRow {
@@ -2274,7 +2276,10 @@ export async function listDeadlines(params: {
   lob?: string;
   status?: string;
   search?: string;
+  priority?: string;
+  node_type?: string;
   limit?: number;
+  offset?: number;
 }): Promise<DeadlineList> {
   const { data } = await apiClient.get<DeadlineList>("/api/remediation/deadlines", { params });
   return data;
