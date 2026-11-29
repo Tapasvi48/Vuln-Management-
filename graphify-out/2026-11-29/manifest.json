@@ -7845,8 +7845,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ConsoleSettingsPage.tsx": {
-    "mtime": 1795963112.2221127,
-    "ast_hash": "cbaae5568b590ca3bce8502196324153",
+    "mtime": 1795963202.5919027,
+    "ast_hash": "645fbca3f93ff15c774422eb249e906b",
     "semantic_hash": ""
   },
   "frontend/src/pages/QueryResultsPage.tsx": {
