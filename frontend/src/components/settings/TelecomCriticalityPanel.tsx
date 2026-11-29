@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../uvm/Icon";
 import { Crit, SaveBar, Toggle, Tone } from "../uvm/kit";
 import {
   CATALOG_EXPORT_URL,
+  importNodeCriticality,
   getTelecomProfile,
   telecomCriticality,
   updateTelecomProfile,
@@ -103,6 +104,20 @@ export function TelecomCriticalityPanel() {
   const critOf = (entry: TelecomEntry) =>
     telecomCriticality(ratings[entry.id] ?? entry.factors, weights, peakShare);
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+  const upload = useMutation({
+    mutationFn: importNodeCriticality,
+    onSuccess: (r) => {
+      setUploadMsg(
+        `Applied: ${r.mapped} mapped, ${r.overrides} overrides, ${r.custom_ratings} re-rated, ${r.unmapped} unmapped` +
+          (r.errors.length ? ` · ${r.errors.length} row(s) skipped: ${r.errors[0]}` : "") + " — rescore to apply to scores."
+      );
+      queryClient.invalidateQueries({ queryKey: ["telecom-profile"] });
+    },
+    onError: (e: any) => setUploadMsg(e?.response?.data?.detail ?? "Upload failed"),
+  });
+
   const save = useMutation({
     mutationFn: async () => {
       if (!profile) return;
@@ -196,9 +211,17 @@ export function TelecomCriticalityPanel() {
               Needs mapping {todo}
             </button>
           </div>
-          <a className="btn btn-ghost btn-sm right" href={CATALOG_EXPORT_URL("xlsx")} download title="Catalog, inventory mapping and method as Excel">
-            <Icon name="ext" size={14} /> Download catalog
+        {uploadMsg && <div className="sub" style={{ padding: "8px 14px", borderBottom: "1px solid var(--line)" }}>{uploadMsg}</div>}
+          <a className="btn btn-ghost btn-sm right" href={CATALOG_EXPORT_URL("xlsx")} download
+            title="Every inventory node type with dropdowns to map, override or re-rate it - edit and upload back">
+            <Icon name="ext" size={14} /> Download Excel
           </a>
+          <button className="btn btn-ghost btn-sm" disabled={upload.isPending} onClick={() => fileRef.current?.click()}
+            title="Upload the edited Excel to apply mappings, overrides and ratings">
+            <Icon name="upload" size={14} /> {upload.isPending ? "Applying…" : "Upload Excel"}
+          </button>
+          <input ref={fileRef} type="file" accept=".xlsx" hidden
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
           <input
             className="input input-sm"
             style={{ maxWidth: 220 }}
@@ -319,65 +342,39 @@ export function TelecomCriticalityPanel() {
       <details className="fold">
         <summary>
           How criticality is calculated
-          <span className="sub right" style={{ fontWeight: 400 }}>
-            Five factors, rated 1–5
-          </span>
+          <span className="sub right" style={{ fontWeight: 400 }}>5 factors × weight → 1–10</span>
         </summary>
         <div className="body">
-          <div className="num sub" style={{ padding: "9px 12px", borderRadius: 8, background: "#15171a" }}>
-            {profile.formula}
-          </div>
-          {profile.factors.map((factor) => {
-            const total = Object.values(weights).reduce((a, b) => a + b, 0);
-            const pct = total > 0 ? ((weights[factor.key] ?? 0) / total) * 100 : 0;
-            return (
-              <div key={factor.key} className="row">
-                <div className="grow">
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>{factor.label}</div>
-                  <div className="sub">{factor.help}</div>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  step={5}
-                  value={weights[factor.key] ?? 0}
-                  aria-label={`${factor.label} weight`}
-                  onChange={(e) => { setWeights((p) => ({ ...p, [factor.key]: Number(e.target.value) })); change(); }}
-                  style={{ width: 160 }}
-                />
-                <span className="num" style={{ width: 42, textAlign: "right" }}>{Math.round(pct)}%</span>
+          <div className="grid2" style={{ alignItems: "start" }}>
+            <div className="stack" style={{ gap: 8 }}>
+              {profile.factors.map((factor) => {
+                const total = Object.values(weights).reduce((a, b) => a + b, 0);
+                const pct = total > 0 ? ((weights[factor.key] ?? 0) / total) * 100 : 0;
+                return (
+                  <div key={factor.key} className="row" title={factor.help}>
+                    <span style={{ width: 150, fontSize: 13 }}>{factor.label}</span>
+                    <input type="range" min={0} max={50} step={5} value={weights[factor.key] ?? 0} aria-label={`${factor.label} weight`}
+                      className="grow" onChange={(e) => { setWeights((p) => ({ ...p, [factor.key]: Number(e.target.value) })); change(); }} />
+                    <span className="num" style={{ width: 40, textAlign: "right" }}>{Math.round(pct)}%</span>
+                  </div>
+                );
+              })}
+              <div className="row" title="Share taken from the single highest factor, so a node extreme on one factor is not averaged down">
+                <span style={{ width: 150, fontSize: 13 }}>Highest factor</span>
+                <input type="range" min={0} max={100} step={5} value={Math.round(peakShare * 100)} aria-label="Highest-factor share"
+                  className="grow" onChange={(e) => { setPeakShare(Number(e.target.value) / 100); change(); }} />
+                <span className="num" style={{ width: 40, textAlign: "right" }}>{Math.round(peakShare * 100)}%</span>
               </div>
-            );
-          })}
-          <div className="row">
-            <div className="grow">
-              <div style={{ fontSize: 13, fontWeight: 500 }}>Peak share</div>
-              <div className="sub">How much comes from the single highest factor instead of the average.</div>
+              <div className="row">
+                <span className="sub grow num">1 + 9 × ({Math.round((1 - peakShare) * 100)}% average + {Math.round(peakShare * 100)}% highest)</span>
+                <button className="btn btn-ghost btn-sm" onClick={() => {
+                  setWeights(Object.fromEntries(profile.factors.map((f) => [f.key, f.default_weight])));
+                  setPeakShare(profile.default_peak_share);
+                  change();
+                }}>Reset</button>
+              </div>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(peakShare * 100)}
-              aria-label="Peak share"
-              onChange={(e) => { setPeakShare(Number(e.target.value) / 100); change(); }}
-              style={{ width: 160 }}
-            />
-            <span className="num" style={{ width: 42, textAlign: "right" }}>{Math.round(peakShare * 100)}%</span>
-          </div>
-          <div>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setWeights(Object.fromEntries(profile.factors.map((f) => [f.key, f.default_weight])));
-                setPeakShare(profile.default_peak_share);
-                change();
-              }}
-            >
-              Reset method
-            </button>
+            <WorkedExample entries={profile.entries} factors={profile.factors} weights={weights} peakShare={peakShare} ratings={ratings} />
           </div>
         </div>
       </details>
@@ -504,5 +501,46 @@ export function TelecomCriticalityPanel() {
         onSave={() => save.mutate()}
       />
     </>
+  );
+}
+
+
+/** Pick any node type and see its five ratings turned into a criticality, step by step. */
+function WorkedExample({
+  entries, factors, weights, peakShare, ratings,
+}: {
+  entries: TelecomEntry[];
+  factors: { key: string; label: string }[];
+  weights: Record<string, number>;
+  peakShare: number;
+  ratings: Record<string, Record<string, number>>;
+}) {
+  const [id, setId] = useState(entries.find((e) => e.id === "hss")?.id ?? entries[0]?.id ?? "");
+  const entry = entries.find((e) => e.id === id);
+  if (!entry) return null;
+  const r = ratings[entry.id] ?? entry.factors;
+  const total = factors.reduce((a, f) => a + (weights[f.key] ?? 0), 0) || 1;
+  const scaled = (k: string) => ((r[k] ?? 3) - 1) / 4;
+  const avg = factors.reduce((a, f) => a + (weights[f.key] ?? 0) * scaled(f.key), 0) / total;
+  const peak = Math.max(...factors.filter((f) => (weights[f.key] ?? 0) > 0).map((f) => scaled(f.key)));
+  const result = Math.min(10, Math.max(1, Math.round(1 + 9 * ((1 - peakShare) * avg + peakShare * peak))));
+  return (
+    <div className="stack" style={{ gap: 8, padding: 12, borderRadius: 12, background: "var(--panel-2)" }}>
+      <div className="row">
+        <span className="sub">Example</span>
+        <select className="input input-sm grow" aria-label="Example node type" value={id} onChange={(e) => setId(e.target.value)}>
+          {entries.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select>
+        <Crit value={result} />
+      </div>
+      {factors.map((f) => (
+        <div key={f.key} className="row" style={{ gap: 8 }}>
+          <span className="sub" style={{ width: 130 }}>{f.label}</span>
+          <div className="meter grow"><i style={{ width: `${((r[f.key] ?? 3) / 5) * 100}%`, background: (r[f.key] ?? 3) >= 5 ? "#ff6b57" : (r[f.key] ?? 3) >= 4 ? "#fbbf24" : "#60a5fa" }} /></div>
+          <span className="num" style={{ width: 28, textAlign: "right" }}>{r[f.key] ?? 3}/5</span>
+        </div>
+      ))}
+      <span className="sub num">average {avg.toFixed(2)} · highest {peak.toFixed(2)} → {(1 + 9 * ((1 - peakShare) * avg + peakShare * peak)).toFixed(1)}</span>
+    </div>
   );
 }

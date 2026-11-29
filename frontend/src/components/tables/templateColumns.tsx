@@ -349,7 +349,6 @@ export function buildGroupColumns(
       },
       { field: "priority_source", headerName: "Priority Source", group: GROUP_DERIVED, width: 130, ...plain() },
       { field: "risk_score", headerName: "Risk Score", group: GROUP_DERIVED, width: 110, ...numeric() },
-      { field: "ai_risk_score", headerName: "AI Risk Score", group: GROUP_DERIVED, width: 120, ...numeric() },
       { field: "epss_score", headerName: "EPSS", group: GROUP_DERIVED, width: 100, ...numeric() },
       {
         field: "is_kev",

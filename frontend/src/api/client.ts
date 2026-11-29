@@ -109,7 +109,12 @@ export interface ScoreBreakdown {
   compensating_controls?: { id: string; name: string; reduction_pct: number }[];
   /** What the CVE's own rating is made of. */
   cve_profile?: {
-    source: "exprt" | "epss_cvss";
+    rating?: string;
+    rating_source?: "crowdstrike" | "public";
+    rating_facts?: string[];
+    is_kev?: boolean;
+    cves?: string[];
+    source: "crowdstrike" | "public" | "exprt" | "epss_cvss";
     exprt_rating: string | null;
     exploit_status_label: string | null;
     cvss_v3: number | null;
@@ -123,13 +128,28 @@ export interface ScoreBreakdown {
     value: number;
     source: string;
     reason: string;
-    catalog_entry: { id: string; name: string; domain: string; rationale: string } | null;
+    catalog_entry: {
+      id: string; name: string; domain: string; rationale: string;
+      factors?: Record<string, number>; criticality?: number;
+    } | null;
+    factor_weights?: Record<string, number>;
+    peak_share?: number;
   };
+  /** Every piece of exploit evidence found; `used` marks the one that scored. */
+  evidence?: { tier: string; label: string; strength: number; used: boolean }[];
+  exploit_sources?: string[];
+  exploit_links?: Record<string, string[]>;
   crowdstrike?: {
     covered_cves: string[];
+    exprt_rating?: string | null;
+    exploit_status_label?: string | null;
+    is_cisa_kev?: boolean;
     actors: string[];
     telecom_actors: string[];
     remediation: { title?: string; action?: string }[];
+    vendor_advisory?: string[];
+    references?: string[];
+    description?: string | null;
   };
   telecom_intel?: {
     campaign: { cve_id: string; campaign: string | null; source: string | null; url: string | null }[];
@@ -240,9 +260,9 @@ export interface UniqueVulnerabilityUpdate {
 }
 
 export const SOLUTION_STATUS_OPTIONS = [
-  { value: "solution_available", label: "Solution available" },
+  { value: "solution_available", label: "Solution available – rollout pending" },
   { value: "solution_not_available", label: "Solution not available" },
-  { value: "awaiting_vendor", label: "Awaiting vendor" },
+  { value: "no_remark", label: "No remark" },
   { value: "resolved", label: "Resolved" },
 ] as const;
 
@@ -454,14 +474,6 @@ export async function getUniqueVulnerability(id: string): Promise<UniqueVulnerab
  *
  * Synchronous and slow — one LLM call, minutes on a local model — so callers must show a
  * pending state rather than assuming this returns promptly. */
-export async function generateRemediation(id: string): Promise<UniqueVulnerabilityDetail> {
-  const { data } = await apiClient.post<UniqueVulnerabilityDetail>(
-    `/api/vulnerabilities/${id}/remediation`,
-    undefined,
-    { timeout: 900_000 }
-  );
-  return data;
-}
 
 export async function updateUniqueVulnerability(
   id: string,
@@ -599,16 +611,7 @@ export interface RankTestStatus {
 
 // Starts the Prioritization Test batch as a background job (scoring every selected group,
 // then one AI ranking pass). Poll getRankTestStatus for progress and, finally, results.
-export async function startRankTestRun(groupIds: string[]): Promise<void> {
-  await apiClient.post("/api/vulnerabilities/rank-test-run", { group_ids: groupIds });
-}
 
-export async function getRankTestStatus(): Promise<RankTestStatus> {
-  const { data } = await apiClient.get<RankTestStatus>(
-    "/api/vulnerabilities/rank-test-run/status"
-  );
-  return data;
-}
 
 export interface PrioritizationTiers {
   sop: boolean;
@@ -731,20 +734,7 @@ export interface PrioritizationCoverage {
   backfill: AiBackfillStatus;
 }
 
-export async function getPrioritizationCoverage(
-  lob?: string
-): Promise<PrioritizationCoverage> {
-  const { data } = await apiClient.get<PrioritizationCoverage>(
-    "/api/prioritization/coverage",
-    { params: lob ? { lob } : {} }
-  );
-  return data;
-}
 
-export async function startAiBackfill(): Promise<AiBackfillStatus> {
-  const { data } = await apiClient.post<AiBackfillStatus>("/api/prioritization/backfill-ai");
-  return data;
-}
 
 /** One line in the notification centre — see backend/app/api/routes/system.py. */
 export interface SystemNotification {
@@ -850,6 +840,10 @@ export interface AssetSummary {
    */
   custom_fields: Record<string, unknown>;
   severity_counts: CountBucket[];
+  /** Effective node criticality 1-10 used by scoring, and where it came from. */
+  node_criticality?: number | null;
+  node_criticality_source?: "asset_label" | "rule" | "telecom_catalog" | "default" | null;
+  node_criticality_reason?: string | null;
   scanner_uuid?: string | null;
   mac_address?: string | null;
   operating_system?: string | null;
@@ -1497,6 +1491,7 @@ export interface ScoringConfig {
   default_no_evidence_weights: Record<string, number>;
   default_evidence_tiers: Record<string, number>;
   default_thresholds: Record<string, number>;
+  public_rating_rules?: { rating: string; rule: string }[];
 }
 
 export interface ScoringConfigUpdate {
@@ -1874,6 +1869,8 @@ export interface CrowdStrikeCve {
   telecom_actors: string[];
   description: string | null;
   remediation: { title?: string; action?: string; reference?: string; link?: string }[];
+  vendor_advisory: string[];
+  references: string[];
   sensor_host_count: number;
   source: string;
   synced_at: string | null;
@@ -2093,7 +2090,7 @@ export interface DeadlineRow extends Tracking {
 
 export interface DeadlineList {
   counts: Record<DeadlineState, number>;
-  awaiting_vendor: number;
+  status_counts: Record<string, number>;
   total: number;
   items: DeadlineRow[];
 }
@@ -2105,7 +2102,9 @@ export interface CisoBreakdownRow {
   high: number;
   overdue: number;
   exceptions: number;
-  awaiting_vendor: number;
+  rollout_pending: number;
+  no_solution: number;
+  no_remark: number;
   new_this_month: number;
   closed_this_week: number;
   remediated_this_month: number;
@@ -2136,7 +2135,10 @@ export interface CisoOverview {
   due_soon: number;
   within_sla: number;
   exceptions: number;
-  awaiting_vendor: number;
+  status_counts: Record<string, number>;
+  open_instances: number;
+  open_instances_by_priority: Record<string, number>;
+  cves_by_priority: Record<string, number>;
   exploited_open: number;
   assets_total: number;
   assets_stale_30d: number;
@@ -2166,7 +2168,7 @@ export async function runFollowups(): Promise<{ followups: number }> {
 export async function listDeadlines(params: {
   state?: string;
   lob?: string;
-  awaiting_vendor?: boolean;
+  status?: string;
   search?: string;
   limit?: number;
 }): Promise<DeadlineList> {
@@ -2433,3 +2435,116 @@ export async function syncTenableSc(): Promise<void> {
 
 export const CATALOG_EXPORT_URL = (format: "xlsx" | "csv") =>
   `${apiClient.defaults.baseURL}/api/settings/telecom-criticality/export?format=${format}`;
+
+// --- Analytics ------------------------------------------------------------------
+// Mirrors backend/app/api/routes/analytics.py.
+
+export type AnalyticsMeasure = "open" | "new" | "remediated";
+export type AnalyticsUnit = "vulnerabilities" | "unique" | "cves";
+export type AnalyticsSplit = "none" | "priority" | "status" | "lob" | "oem_vendor" | "node_type";
+
+export interface AnalyticsQuery {
+  measure: AnalyticsMeasure;
+  unit: AnalyticsUnit;
+  date_from: string;
+  date_to: string;
+  interval: "auto" | "day" | "week" | "month";
+  split_by: AnalyticsSplit;
+  priority?: string[];
+  status?: string[];
+  lob?: string[];
+  oem_vendor?: string[];
+  node_type?: string[];
+}
+
+export interface AnalyticsResult {
+  measure: AnalyticsMeasure;
+  unit: AnalyticsUnit;
+  interval: "day" | "week" | "month";
+  date_from: string;
+  date_to: string;
+  split_by: AnalyticsSplit;
+  series_keys: string[];
+  points: { period_start: string; period_end: string; values: Record<string, number>; total: number }[];
+  totals: Record<AnalyticsUnit, number>;
+  by_series: Record<string, number>;
+}
+
+export interface AnalyticsOptions {
+  priority: string[];
+  status: { value: string; label: string }[];
+  lob: string[];
+  oem_vendor: string[];
+  node_type: string[];
+}
+
+export async function getAnalytics(q: AnalyticsQuery): Promise<AnalyticsResult> {
+  const { data } = await apiClient.get<AnalyticsResult>("/api/analytics", {
+    params: q,
+    paramsSerializer: { indexes: null },
+  });
+  return data;
+}
+
+export async function getAnalyticsOptions(): Promise<AnalyticsOptions> {
+  const { data } = await apiClient.get<AnalyticsOptions>("/api/analytics/options");
+  return data;
+}
+
+export const CONTROLS_TEMPLATE_URL = `${apiClient.defaults.baseURL}/api/compensating-controls/template`;
+
+export async function importControls(file: File): Promise<ImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await apiClient.post<ImportResult>("/api/compensating-controls/import", form);
+  return data;
+}
+
+// --- Unique CVEs ---------------------------------------------------------------------
+
+export interface CveVuln {
+  id: string;
+  vulnerability_name: string;
+  node_type: string;
+  lob: string;
+  priority_bucket: string | null;
+  risk_score: number | null;
+  solution_status: string;
+  hosts_open: number;
+}
+
+export interface CveRow {
+  cve_id: string;
+  priority_bucket: string | null;
+  max_risk_score: number | null;
+  open: boolean;
+  vulnerabilities: number;
+  vulnerabilities_open: number;
+  hosts_open: number;
+  cvss_v3: number | null;
+  epss_score: number | null;
+  is_kev: boolean;
+  exprt_rating: string | null;
+  rating: string | null;
+  rating_source: "crowdstrike" | "public" | null;
+  exploit_status: string | null;
+  telecom_campaign: string | null;
+  lobs: string[];
+  node_types: string[];
+  first_seen_at: string | null;
+  items: CveVuln[];
+}
+
+export async function listCves(params: { lob?: string; search?: string; open_only?: boolean }): Promise<{ total: number; open: number; items: CveRow[] }> {
+  const { data } = await apiClient.get("/api/cves", { params });
+  return data;
+}
+
+export async function importNodeCriticality(file: File): Promise<{
+  mapped: number; unmapped: number; overrides: number; custom_ratings: number; unchanged: number; errors: string[];
+}> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await apiClient.post("/api/settings/telecom-criticality/import", form);
+  return data;
+}

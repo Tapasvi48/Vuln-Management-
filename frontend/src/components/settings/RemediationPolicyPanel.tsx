@@ -115,7 +115,7 @@ export function RemediationPolicyPanel() {
         <div className="row">
           <div className="grow">
             <div style={{ fontSize: 13.5, fontWeight: 500 }}>Vendor follow-up every</div>
-            <div className="sub">For "awaiting vendor": the owner is emailed and the follow-up logged.</div>
+            <div className="sub">For "Solution not available" with a vendor named: the owner is emailed and the follow-up logged.</div>
           </div>
           <input className="input num" style={{ width: 80 }} type="number" min={1} aria-label="Follow-up interval in days" value={policy.followup_interval_days} onChange={(e) => set({ followup_interval_days: num(e.target.value, 1, 365) })} />
           <span className="sub">days</span>

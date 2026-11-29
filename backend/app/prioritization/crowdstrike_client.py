@@ -408,6 +408,9 @@ class CsIntel:
     vector: str | None = None
     actors: list[str] = field(default_factory=list)
     remediation: list[dict] = field(default_factory=list)
+    vendor_advisory: list[str] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)
+    description: str | None = None
 
     @property
     def has_data(self) -> bool:
@@ -448,6 +451,14 @@ def get_cs_intel(db: Session, cve_ids: list[str]) -> CsIntel:
         for item in row.remediation or []:
             if item not in result.remediation:
                 result.remediation.append(item)
+        for url in row.vendor_advisory or []:
+            if url not in result.vendor_advisory:
+                result.vendor_advisory.append(url)
+        for url in row.references or []:
+            if url not in result.references:
+                result.references.append(url)
+        if result.description is None and row.description:
+            result.description = row.description
     result.covered.sort()
     return result
 
@@ -579,9 +590,9 @@ def _collect_intel(client: httpx.Client, cve_ids: list[str], merged: dict[str, d
         detail.raise_for_status()
         for resource in detail.json().get("resources") or []:
             row = parse_intel_row(resource)
-            if row is None or row["cve_id"] in merged:
+            if row is None:
                 continue
-            merged[row["cve_id"]] = merge_rows(None, row)
+            merged[row["cve_id"]] = merge_rows(merged.get(row["cve_id"]), row)
             found += 1
     return found
 
@@ -635,10 +646,13 @@ def sync(db: Session, *, include_estate: bool = True) -> dict:
                     client, "status:['open','reopen']", merged
                 )
 
-            known = {
-                row[0] for row in db.query(CrowdStrikeCve.cve_id).all()
-            } if not include_estate else set()
-            missing = [c for c in wanted if c not in merged and c not in known]
+            # Every scan CVE CrowdStrike has not yet given an ExPRT rating - its CVE database
+            # covers far more than the CVEs found on Falcon hosts, so ask for all of them.
+            rated = {
+                row[0] for row in db.query(CrowdStrikeCve.cve_id)
+                .filter(CrowdStrikeCve.exprt_rating.isnot(None)).all()
+            }
+            missing = [c for c in wanted if not (merged.get(c) or {}).get("exprt_rating") and c not in rated]
             before = len(merged)
             for start in range(0, len(missing), _CVE_FILTER_BATCH):
                 batch = missing[start:start + _CVE_FILTER_BATCH]
@@ -646,7 +660,7 @@ def sync(db: Session, *, include_estate: bool = True) -> dict:
                 _collect_spotlight(client, fql, merged)
             stats["targeted_cves"] = len(merged) - before
 
-            still_missing = [c for c in missing if c not in merged]
+            still_missing = [c for c in missing if not (merged.get(c) or {}).get("exprt_rating")]
             if cfg["use_intel_api"] and still_missing:
                 try:
                     stats["intel_cves"] = _collect_intel(client, still_missing, merged)

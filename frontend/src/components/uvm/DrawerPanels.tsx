@@ -196,7 +196,7 @@ export function TrackingPanel({ groupId }: { groupId: string }) {
         </select>
       </div>
 
-      {t.solution_status === "awaiting_vendor" && (
+      {t.solution_status === "solution_not_available" && (
         <div className="stack" style={{ gap: 10, padding: 12, borderRadius: 10, background: "var(--panel-2)" }}>
           <div className="grid3">
             <div className="field">
@@ -214,7 +214,7 @@ export function TrackingPanel({ groupId }: { groupId: string }) {
           </div>
           <div className="row">
             <span className="sub grow">
-              {t.followup_count > 0 ? `${t.followup_count} follow-up(s), last ${day(t.last_followup_at)}` : "Follow-ups are sent automatically on that date."}
+              {t.followup_count > 0 ? `${t.followup_count} follow-up(s), last ${day(t.last_followup_at)}` : "Name the vendor to start automatic follow-ups."}
             </span>
             <button className="btn btn-sm" disabled={!vendorDirty || update.isPending} onClick={() => update.mutate({ vendor_name: vendor, vendor_case_ref: caseRef, next_followup_at: followup ? new Date(followup).toISOString() : null })}>
               Save

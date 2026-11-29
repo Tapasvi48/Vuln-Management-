@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getCisoOverview, type CisoOverview as Overview } from "../../api/client";
+import { getCisoOverview } from "../../api/client";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 
 /**
  * The estate in the numbers a CISO asks for. Everything comes from /api/dashboard/ciso;
@@ -28,6 +29,17 @@ function Kpi({ label, value, sub, tone, to }: { label: string; value: ReactNode;
   return to ? <Link to={to} style={{ display: "block" }}>{body}</Link> : body;
 }
 
+/** Critical and high, in their colours, as the line under a headline count. */
+function CritHigh({ by, note }: { by: Record<string, number>; note: string }) {
+  return (
+    <span className="row" style={{ gap: 10 }}>
+      <span><b className="num" style={{ color: C.crit, fontSize: 15 }}>{by.critical ?? 0}</b> critical</span>
+      <span><b className="num" style={{ color: C.high, fontSize: 15 }}>{by.high ?? 0}</b> high</span>
+      <span className="sub">· {note}</span>
+    </span>
+  );
+}
+
 function PriorityBar({ counts }: { counts: Record<string, number> }) {
   const parts: [string, string, number][] = [
     ["Critical", C.crit, counts.critical ?? 0], ["High", C.high, counts.high ?? 0],
@@ -44,35 +56,6 @@ function PriorityBar({ counts }: { counts: Record<string, number> }) {
           <span key={l} className="sub row" style={{ gap: 6 }}>
             <i style={{ width: 8, height: 8, borderRadius: 2, background: c, display: "inline-block" }} />{l} <b className="num" style={{ color: "var(--fg)" }}>{n}</b>
           </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Trend({ data }: { data: Overview["trend"] }) {
-  const max = Math.max(1, ...data.flatMap((p) => [p.opened, p.closed]));
-  return (
-    <div className="panel panel-p stack" style={{ gap: 12 }}>
-      <div className="row">
-        <span className="h2 grow">New vs remediated, by week</span>
-        <span className="sub row" style={{ gap: 6 }}>
-          <i style={{ width: 10, height: 10, borderRadius: 2, background: C.high, display: "inline-block" }} /> New
-          <i style={{ width: 10, height: 10, borderRadius: 2, background: C.low, display: "inline-block", marginLeft: 10 }} /> Remediated
-        </span>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${data.length}, 1fr)`, gap: 8, alignItems: "end", height: 140 }}>
-        {data.map((p) => (
-          <div key={p.week_start} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, height: "100%" }}>
-            <div style={{ flex: 1, display: "flex", alignItems: "flex-end", gap: 3, width: "100%", justifyContent: "center" }}
-              title={`Week of ${p.week_start}: ${p.opened} new, ${p.closed} remediated, ${p.hosts_fixed} host fixes`}>
-              <div style={{ width: "36%", height: `${(p.opened / max) * 100}%`, minHeight: p.opened ? 3 : 0, background: C.high, borderRadius: 3 }} />
-              <div style={{ width: "36%", height: `${(p.closed / max) * 100}%`, minHeight: p.closed ? 3 : 0, background: C.low, borderRadius: 3 }} />
-            </div>
-            <span className="sub num" style={{ fontSize: 10.5 }}>
-              {new Date(p.week_start).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-            </span>
-          </div>
         ))}
       </div>
     </div>
@@ -96,10 +79,10 @@ export function CisoOverview({ lob }: { lob?: string }) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="grid4">
-        <Kpi label="Open vulnerabilities" value={d.open_total} sub={<><span style={{ color: C.crit }}>{p.critical} critical</span> · <span style={{ color: C.high }}>{p.high} high</span></>} to="/vulnerabilities" />
-        <Kpi label="Unique CVEs open" value={d.unique_cves_open} sub={`${d.new_unique_cves_this_month} new CVEs this month`} />
+        <Kpi label="Total vulnerabilities" value={d.open_instances} sub={<CritHigh by={d.open_instances_by_priority} note="on every host" />} to="/assets" />
+        <Kpi label="Unique vulnerabilities" value={d.open_total} sub={<CritHigh by={p} note="after dedup" />} to="/vulnerabilities" />
+        <Kpi label="Unique CVEs" value={d.unique_cves_open} sub={<CritHigh by={d.cves_by_priority} note="with a CVE" />} />
         <Kpi label="Overdue" value={d.overdue} tone={d.overdue ? C.crit : undefined} sub={slaPct == null ? "no deadlines yet" : `${slaPct}% within deadline · ${d.due_soon} due soon`} to="/remediation" />
-        <Kpi label="Exploited in the wild" value={d.exploited_open} tone={d.exploited_open ? C.crit : undefined} sub="open, with real-world exploitation" />
       </div>
 
       <div className="panel panel-p stack">
@@ -116,12 +99,25 @@ export function CisoOverview({ lob }: { lob?: string }) {
 
       <div className="grid4">
         <Kpi label="Exceptions (SOD)" value={d.exceptions} tone={C.info} sub={`${d.exception_records} in force · ${d.exceptions_expiring_30d} expire ≤30d`} to="/exceptions" />
-        <Kpi label="Awaiting vendor" value={d.awaiting_vendor} sub="fix depends on the OEM" to="/remediation" />
+        <Kpi label="Exploited in the wild" value={d.exploited_open} tone={d.exploited_open ? C.crit : undefined} sub="open, with real-world exploitation" />
         <Kpi label="Assets not scanned 30d" value={d.assets_stale_30d} tone={d.assets_stale_30d ? C.high : undefined} sub={`of ${d.assets_total} assets`} to="/assets" />
         <Kpi label="Last scan uncredentialed" value={d.assets_uncredentialed} tone={d.assets_uncredentialed ? C.high : undefined} sub="local checks did not run" to="/assets" />
       </div>
 
-      <Trend data={d.trend} />
+      <div className="panel panel-p stack" style={{ gap: 10 }}>
+        <span className="h2">Open by solution status</span>
+        <div className="grid3">
+          {([["solution_available", "Solution available – rollout pending", C.low], ["solution_not_available", "Solution not available", C.high], ["no_remark", "No remark", "#94a3b8"]] as [string, string, string][]).map(([k, label, tone]) => (
+            <Link key={k} to="/remediation" className="row" style={{ padding: "10px 12px", borderRadius: 10, background: "var(--panel-2)" }}>
+              <i style={{ width: 9, height: 9, borderRadius: 2, background: tone, display: "inline-block" }} />
+              <span className="grow" style={{ fontSize: 13 }}>{label}</span>
+              <b className="num" style={{ fontSize: 18 }}>{d.status_counts[k] ?? 0}</b>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <AnalyticsPanel lob={lob} />
 
       <div className="tablewrap">
         <div className="tbar" style={{ flexWrap: "wrap" }}>
@@ -144,7 +140,7 @@ export function CisoOverview({ lob }: { lob?: string }) {
                 <th style={{ textAlign: "left" }}>{dimLabel}</th>
                 <th style={{ textAlign: "left", width: 200 }}>Open</th>
                 <th>Critical</th><th>High</th><th>Unique CVEs</th><th>Overdue</th>
-                <th>New (month)</th><th>Remediated (month)</th><th>Host fixes (month)</th><th>Exceptions</th><th>Vendor</th>
+                <th>New (month)</th><th>Remediated (month)</th><th>Host fixes (month)</th><th>Exceptions</th><th title="Solution available – rollout pending">Rollout pending</th><th>No solution</th><th>No remark</th>
               </tr>
             </thead>
             <tbody>
@@ -158,12 +154,12 @@ export function CisoOverview({ lob }: { lob?: string }) {
                     </div>
                   </td>
                   {([[r.critical, C.crit], [r.high, C.high], [r.unique_cves], [r.overdue, C.crit], [r.new_this_month, C.high],
-                     [r.remediated_this_month, C.low], [r.hosts_fixed_this_month, C.low], [r.exceptions, C.info], [r.awaiting_vendor]] as [number, string?][]).map(([v, tone], i) => (
+                     [r.remediated_this_month, C.low], [r.hosts_fixed_this_month, C.low], [r.exceptions, C.info], [r.rollout_pending], [r.no_solution], [r.no_remark]] as [number, string?][]).map(([v, tone], i) => (
                     <td key={i} className="num" style={{ textAlign: "center", color: v === 0 ? "var(--fg-4)" : tone }}>{v.toLocaleString()}</td>
                   ))}
                 </tr>
               ))}
-              {d.breakdown.length === 0 && <tr><td colSpan={11} className="empty">No vulnerabilities yet — upload a scan or connect Tenable.sc.</td></tr>}
+              {d.breakdown.length === 0 && <tr><td colSpan={13} className="empty">No vulnerabilities yet — upload a scan or connect Tenable.sc.</td></tr>}
             </tbody>
           </table>
         </div>

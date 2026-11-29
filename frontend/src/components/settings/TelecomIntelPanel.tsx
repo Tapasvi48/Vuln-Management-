@@ -131,7 +131,7 @@ export function TelecomIntelPanel() {
       <div className="panel panel-p stack">
         <div>
           <span className="h2">Weak-configuration patterns</span>
-          <div className="sub">Findings with no CVE that give access directly. Matched on the finding name; at least Medium.</div>
+          <div className="sub">Nessus findings with no CVE — so neither CrowdStrike nor EPSS can rate them — that give an attacker access directly (default passwords, SNMP “public”, telnet, exposed signalling or management). Matched on the finding name; they rank at least Medium.</div>
         </div>
         <div className="grid2">
           {(data?.patterns ?? []).map((p) => (

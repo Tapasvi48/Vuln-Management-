@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.prioritization.ai_scorer import BUCKETS
+from app.prioritization.scoring import BUCKETS
 
 MATCH_TYPES = {"cve", "plugin_id", "vulnerability_name_contains", "cpe_product"}
 

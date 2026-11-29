@@ -20,9 +20,6 @@ from app.api.deps import get_db
 from app.config import settings
 from app.schemas.system import SystemNotification, SystemNotificationsOut
 from app.settings_store import (
-    get_ai_config,
-    get_ollama_last_error,
-    get_prioritization_test_result,
     get_reprioritize_progress,
     get_secret,
 )
@@ -125,69 +122,6 @@ def _ranking_item(progress: dict | None) -> SystemNotification | None:
     return None
 
 
-def _test_run_item(result: dict | None) -> SystemNotification | None:
-    """The Prioritization Test batch, which runs on the same engine but its own progress slot."""
-    if not result:
-        return None
-    status = result.get("status")
-    if status == "running":
-        total = int(result.get("total") or 0)
-        done = int(result.get("done") or 0)
-        return SystemNotification(
-            id="test-run:running",
-            level="info",
-            title="Prioritization test run in progress",
-            detail=f"Scoring {done} of {total} selected groups.",
-            source="ranking",
-            at=result.get("started_at"),
-            action_path="/settings/legacy/test/results",
-            action_label="Watch",
-            progress=(done / total) if total else 0.0,
-            progress_label=f"{done}/{total}",
-        )
-    if status == "failed":
-        return SystemNotification(
-            id="test-run:failed",
-            level="error",
-            title="Prioritization test run failed",
-            detail=result.get("error") or "The test run failed with no recorded reason.",
-            source="ranking",
-            at=result.get("finished_at") or result.get("started_at"),
-            action_path="/settings/legacy/test",
-            action_label="Try again",
-        )
-    return None
-
-
-def _model_item(db: Session) -> SystemNotification | None:
-    """The last thing the model actually did wrong.
-
-    This is the alert that matters most in practice: when Ollama is unreachable the pipeline
-    does NOT stop - every finding quietly falls back to the deterministic heuristic and the
-    rationale reads "(AI scoring unavailable)". Without this line, a run can complete, look
-    successful, and have had no AI input at all.
-    """
-    last_error = get_ollama_last_error(db)
-    if not last_error:
-        return None
-    config = get_ai_config(db)
-    return SystemNotification(
-        id="model:last-error",
-        level="error",
-        title="The AI model call failed",
-        detail=(
-            f"{last_error.get('message', 'Unknown error')} "
-            f"(model {config.get('ai_model')} at {config.get('ollama_base_url')}). "
-            "Findings scored while this persists fall back to the deterministic heuristic — "
-            "they are still scored, but with no AI signal."
-        ),
-        source="model",
-        at=last_error.get("at"),
-        action_path="/settings",
-        action_label="Fix connection",
-    )
-
-
 def _feed_items(db: Session) -> list[SystemNotification]:
     items: list[SystemNotification] = []
     for key, label, what in _KEYED_FEEDS:
@@ -245,12 +179,11 @@ def _band(item: SystemNotification) -> int:
 def list_notifications(db: Session = Depends(get_db)) -> SystemNotificationsOut:
     """Everything currently worth telling the operator about the pipeline."""
     progress = get_reprioritize_progress(db)
-    test_result = get_prioritization_test_result(db)
 
+    # No model is consulted in prioritization any more, so there is no model-failure or
+    # AI test-run notice to raise.
     candidates = [
         _ranking_item(progress),
-        _test_run_item(test_result),
-        _model_item(db),
         *_feed_items(db),
         _email_item(),
     ]

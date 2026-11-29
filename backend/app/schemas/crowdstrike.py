@@ -65,6 +65,8 @@ class CrowdStrikeCveOut(BaseModel):
     telecom_actors: list[str]
     description: str | None
     remediation: list[dict]
+    vendor_advisory: list[str] = []
+    references: list[str] = []
     sensor_host_count: int
     source: str
     synced_at: str | None

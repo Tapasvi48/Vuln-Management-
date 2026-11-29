@@ -8,10 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
     ai_settings,
+    analytics,
     attack_surface,
     contact_types,
     contacts,
     crowdstrike,
+    cves,
     dashboard,
     email_templates,
     exceptions,
@@ -21,7 +23,6 @@ from app.api.routes import (
     hosts,
     inventory,
     lobs,
-    prioritization,
     remediation,
     risk_context,
     scans,
@@ -39,9 +40,7 @@ from app.models.app_setting import AppSetting
 from app.remediation.scheduler import start_scheduler, stop_scheduler
 from app.settings_store import (
     CROWDSTRIKE_SYNC_STATE_KEY,
-    PRIORITIZATION_TEST_RESULT_KEY,
     REPRIORITIZE_PROGRESS_KEY,
-    get_prioritization_test_result,
     get_crowdstrike_sync_state,
     get_reprioritize_progress,
     set_setting,
@@ -59,19 +58,6 @@ def _fail_interrupted_jobs() -> None:
     db = SessionLocal()
     try:
         now = datetime.now(timezone.utc).isoformat()
-        test = get_prioritization_test_result(db)
-        if test is not None and test.get("status") == "running":
-            test.update(
-                {
-                    "status": "failed",
-                    "error": "Interrupted by a backend restart - start a new run. "
-                    f"({test.get('done', 0)}/{test.get('total', 0)} scored buckets were already persisted.)",
-                    "finished_at": now,
-                }
-            )
-            set_setting(db, PRIORITIZATION_TEST_RESULT_KEY, test)
-            logger.warning("Marked interrupted prioritization test run as failed")
-
         reprio = get_reprioritize_progress(db)
         if reprio is not None and reprio.get("status") == "running":
             # Same explanation the test-run branch above writes. Without it the notification
@@ -118,6 +104,25 @@ def _fail_interrupted_jobs() -> None:
         db.close()
 
 
+def _clear_ai_state() -> None:
+    """AI scoring was removed; drop the stored model-error and AI test-run state so no stale
+    "model call failed" notice or AI run lingers."""
+    db = SessionLocal()
+    try:
+        from app.models.app_setting import AppSetting
+
+        for key in ("ollama_last_error", "prioritization_test_result", "ai_backfill_progress"):
+            row = db.get(AppSetting, key)
+            if row is not None:
+                db.delete(row)
+        db.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("Clearing AI state failed")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def _backfill_scan_history() -> None:
     """Hosts imported before scan history existed get a last-scanned date from their newest
     scan, so the Assets page is not blank for them. Runs once per host; cheap when done."""
@@ -151,6 +156,7 @@ def _backfill_scan_history() -> None:
 async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
     _backfill_scan_history()
+    _clear_ai_state()
     start_scheduler()
     try:
         yield
@@ -186,7 +192,6 @@ app.include_router(contacts.router)
 app.include_router(contact_types.router)
 app.include_router(email_templates.router)
 app.include_router(system.router)
-app.include_router(prioritization.router)
 app.include_router(remediation.router)
 app.include_router(ticket_status_options.router)
 app.include_router(crowdstrike.router)
@@ -194,6 +199,8 @@ app.include_router(risk_context.router)
 app.include_router(tracking.router)
 app.include_router(exceptions.router)
 app.include_router(tenable_sc.router)
+app.include_router(analytics.router)
+app.include_router(cves.router)
 
 
 @app.get("/api/health")

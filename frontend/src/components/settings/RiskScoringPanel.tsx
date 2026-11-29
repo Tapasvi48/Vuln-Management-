@@ -1,78 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SaveBar, Toggle } from "../uvm/kit";
-import {
-  getScoringConfig,
-  updateScoringConfig,
-  type ScoringConfig,
-  type ScoringOptions,
-} from "../../api/client";
+import { SaveBar } from "../uvm/kit";
+import { getScoringConfig, updateScoringConfig, type ScoringConfig, type ScoringOptions } from "../../api/client";
 
 /**
- * Risk scoring — four signals, their relative importance, and where the buckets start.
- *
- * Importances are 0-10 and only their ratios matter: the backend rescales the enabled set
- * to 100, so a score is always out of 100. The bar under the sliders is that rescaled
- * split, which is the thing an admin is actually choosing.
- *
- * Evidence strengths sit behind a fold because they are rarely changed and are a long list.
+ * Risk scoring - score = threat rating (CrowdStrike ExPRT, else a public rating on the same
+ * scale) + node criticality (1-10). One slider sets the balance; then bucket thresholds and
+ * two rules.
  */
 
-const SIGNAL_COLOR: Record<string, string> = {
-  exploit_evidence: "#ff6b57",
-  cve_risk: "#f9a8d4",
-  node_criticality: "#60a5fa",
-  host_count: "#5eead4",
-};
-
-const BUCKETS: { key: string; label: string; tone: string }[] = [
-  { key: "critical", label: "Critical", tone: "#ff6b57" },
-  { key: "high", label: "High", tone: "#fbbf24" },
-  { key: "medium", label: "Medium", tone: "#fde047" },
+const RATING: { key: string; label: string; color: string; weight: string }[] = [
+  { key: "CRITICAL", label: "Critical", color: "#f2826f", weight: "100" },
+  { key: "HIGH", label: "High", color: "#e8b45f", weight: "75" },
+  { key: "MEDIUM", label: "Medium", color: "#d8c66a", weight: "40" },
+  { key: "LOW", label: "Low", color: "#74c995", weight: "10" },
 ];
 
-const MAX = 10;
+const BUCKETS: { key: string; label: string }[] = [
+  { key: "critical", label: "Critical" },
+  { key: "high", label: "High" },
+  { key: "medium", label: "Medium" },
+];
 
-/** Stored weights are points (30/30/30/10); sliders are 0-10. Ratios are preserved. */
-function toImportance(weights: Record<string, number>): Record<string, number> {
-  const max = Math.max(0, ...Object.values(weights));
-  if (max <= MAX) return { ...weights };
-  return Object.fromEntries(
-    Object.entries(weights).map(([k, v]) => [k, Math.round((v * MAX) / max)])
-  );
-}
-
-function NumberField({
-  id,
-  label,
-  value,
-  min,
-  max,
-  suffix,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix?: string;
-  onChange: (value: number) => void;
+function NumberField({ id, label, value, min, max, suffix, onChange }: {
+  id: string; label: string; value: number; min: number; max: number; suffix?: string; onChange: (v: number) => void;
 }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div className="row" style={{ gap: 6 }}>
-        <input
-          id={id}
-          className="input num"
-          type="number"
-          min={min}
-          max={max}
-          value={value}
-          onChange={(e) => onChange(Math.max(min, Math.min(max, Number(e.target.value))))}
-        />
-        {suffix && <span className="sub">{suffix}</span>}
+        <input id={id} className="input input-sm num" type="number" min={min} max={max} value={value}
+          onChange={(e) => onChange(Math.max(min, Math.min(max, Number(e.target.value))))} />
+        {suffix && <span className="sub" style={{ whiteSpace: "nowrap" }}>{suffix}</span>}
       </div>
     </div>
   );
@@ -83,41 +42,36 @@ export function RiskScoringPanel() {
   const configQuery = useQuery({ queryKey: ["scoring-config"], queryFn: getScoringConfig });
   const config = (configQuery.data ?? null) as ScoringConfig | null;
 
-  const [weights, setWeights] = useState<Record<string, number>>({});
+  // % of the score from the threat rating (the rest is node criticality).
+  const [threatPct, setThreatPct] = useState(50);
   const [thresholds, setThresholds] = useState<Record<string, number>>({});
-  const [tiers, setTiers] = useState<Record<string, number>>({});
   const [options, setOptions] = useState<ScoringOptions | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const baseline = useMemo(() => (config ? toImportance(config.weights) : {}), [config]);
+  const baselinePct = (c: ScoringConfig) => {
+    const t = c.weights.threat ?? 50;
+    const n = c.weights.node_criticality ?? 50;
+    return t + n > 0 ? Math.round((t / (t + n)) * 100) : 50;
+  };
 
   useEffect(() => {
     if (!config) return;
-    setWeights(toImportance(config.weights));
+    setThreatPct(baselinePct(config));
     setThresholds(config.thresholds);
-    setTiers(config.evidence_tiers);
     setOptions(config.options);
   }, [config]);
 
-  const enabled = options?.enabled_signals ?? [];
-  const total = enabled.reduce((sum, key) => sum + (weights[key] ?? 0), 0);
-  const share = (key: string) =>
-    enabled.includes(key) && total > 0 ? ((weights[key] ?? 0) / total) * 100 : 0;
-
   const dirty =
-    !!config &&
-    !!options &&
-    (JSON.stringify(weights) !== JSON.stringify(baseline) ||
+    !!config && !!options &&
+    (threatPct !== baselinePct(config) ||
       JSON.stringify(thresholds) !== JSON.stringify(config.thresholds) ||
-      JSON.stringify(tiers) !== JSON.stringify(config.evidence_tiers) ||
       JSON.stringify(options) !== JSON.stringify(config.options));
 
   const save = useMutation({
     mutationFn: () =>
       updateScoringConfig({
-        weights,
+        weights: { threat: threatPct, node_criticality: 100 - threatPct },
         thresholds,
-        evidence_tiers: tiers,
         options: options ?? undefined,
       }),
     onSuccess: () => {
@@ -129,221 +83,81 @@ export function RiskScoringPanel() {
   if (!config || !options) {
     return <div className="panel panel-p sub">{configQuery.isError ? "Could not load." : "Loading…"}</div>;
   }
-
   const edit = <K extends keyof ScoringOptions>(key: K, value: ScoringOptions[K]) => {
     setOptions({ ...options, [key]: value });
     setSaved(false);
   };
-  const unprovenMax = 100 - share("exploit_evidence");
+  const rules = Object.fromEntries((config.public_rating_rules ?? []).map((r) => [r.rating, r.rule]));
 
   return (
     <>
-      <div className="panel panel-p stack">
+      <div className="panel panel-p stack" style={{ gap: 14 }}>
         <div className="row">
-          <span className="h2 grow">Signals</span>
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              setWeights(toImportance(config.default_weights));
-              setSaved(false);
-            }}
-          >
-            Reset
-          </button>
+          <span className="h2 grow">Balance</span>
+          {threatPct !== 50 && (
+            <button className="btn btn-ghost btn-sm" onClick={() => { setThreatPct(50); setSaved(false); }}>Reset 50/50</button>
+          )}
         </div>
-
-        <div className="meter" style={{ height: 10 }}>
-          {config.signals.map((s) => (
-            <i
-              key={s.key}
-              title={`${s.label} ${Math.round(share(s.key))}%`}
-              style={{ width: `${share(s.key)}%`, background: SIGNAL_COLOR[s.key] ?? "#94a3b8" }}
-            />
-          ))}
-        </div>
-
-        <div>
-          {config.signals.map((signal) => {
-            const on = enabled.includes(signal.key);
-            const tone = SIGNAL_COLOR[signal.key] ?? "#94a3b8";
-            return (
-              <div key={signal.key} className="togline" style={{ alignItems: "center", opacity: on ? 1 : 0.5 }}>
-                <Toggle
-                  checked={on}
-                  label={`${signal.label} enabled`}
-                  onChange={(next) => {
-                    const set = new Set(enabled);
-                    if (next) set.add(signal.key);
-                    else set.delete(signal.key);
-                    edit(
-                      "enabled_signals",
-                      config.signals.map((s) => s.key).filter((k) => set.has(k))
-                    );
-                  }}
-                />
-                <div className="tx">
-                  <b>{signal.label}</b>
-                  <p>{signal.help}</p>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={MAX}
-                  step={1}
-                  disabled={!on}
-                  value={weights[signal.key] ?? 0}
-                  aria-label={`${signal.label} importance`}
-                  onChange={(e) => {
-                    setWeights({ ...weights, [signal.key]: Number(e.target.value) });
-                    setSaved(false);
-                  }}
-                  style={{ width: 200, accentColor: tone }}
-                />
-                <span className="num" style={{ width: 46, textAlign: "right", fontWeight: 600, color: tone }}>
-                  {Math.round(share(signal.key))}%
-                </span>
-              </div>
-            );
-          })}
+        <div className="mix">
+          <div className="side">
+            <span className="pct">{threatPct}%</span>
+            <span className="lbl">Threat rating</span>
+            <span className="hint">ExPRT · public if unrated</span>
+          </div>
+          <input type="range" min={0} max={100} step={5} value={threatPct} aria-label="Balance between threat rating and node criticality"
+            onChange={(e) => { setThreatPct(Number(e.target.value)); setSaved(false); }} />
+          <div className="side r">
+            <span className="pct">{100 - threatPct}%</span>
+            <span className="lbl">Node criticality</span>
+            <span className="hint">1–10 per node type</span>
+          </div>
         </div>
       </div>
 
-      <div className="panel panel-p stack">
-        <span className="h2">Priority thresholds</span>
-        <div style={{ position: "relative", height: 26 }}>
-          <div className="meter" style={{ height: 10, marginTop: 8 }}>
-            <i style={{ width: `${thresholds.medium}%`, background: "#4ade80" }} />
-            <i style={{ width: `${thresholds.high - thresholds.medium}%`, background: "#fde047" }} />
-            <i style={{ width: `${thresholds.critical - thresholds.high}%`, background: "#fbbf24" }} />
-            <i style={{ width: `${100 - thresholds.critical}%`, background: "#ff6b57" }} />
-          </div>
-          <span
-            title="Highest score reachable with no exploit evidence"
-            style={{
-              position: "absolute",
-              left: `${unprovenMax}%`,
-              top: 0,
-              height: 26,
-              borderLeft: "2px dashed #f4f5f7",
-            }}
-          />
+      <div className="panel panel-p stack" style={{ gap: 10 }}>
+        <span className="h2">Threat rating</span>
+        <div className="rtable">
+          <div className="hd">Rating</div><div className="hd">Weight</div><div className="hd">Public rating when CrowdStrike has none</div>
+          {RATING.map((r) => (
+            <Fragment key={r.key}>
+              <div><span className="dot" style={{ background: r.color }} />{r.label}</div>
+              <div className="num">{r.weight}</div>
+              <div style={{ color: "var(--fg-3)" }}>{rules[r.key] ?? "—"}</div>
+            </Fragment>
+          ))}
         </div>
-        <span className="sub">
-          Dashed line: the most a finding with no exploit evidence can score ({Math.round(unprovenMax)}).
-        </span>
+      </div>
+
+      <div className="panel panel-p stack" style={{ gap: 12 }}>
+        <span className="h2">Priority from score</span>
+        <div className="meter" style={{ height: 6 }}>
+          <i style={{ width: `${thresholds.medium}%`, background: "#3f5a4b" }} />
+          <i style={{ width: `${thresholds.high - thresholds.medium}%`, background: "#6b6440" }} />
+          <i style={{ width: `${thresholds.critical - thresholds.high}%`, background: "#7a5f37" }} />
+          <i style={{ width: `${100 - thresholds.critical}%`, background: "#7d4237" }} />
+        </div>
         <div className="grid4">
           {BUCKETS.map((b) => (
-            <NumberField
-              key={b.key}
-              id={`thr-${b.key}`}
-              label={`${b.label} at ≥`}
-              min={0}
-              max={100}
-              value={thresholds[b.key] ?? 0}
-              onChange={(v) => {
-                setThresholds({ ...thresholds, [b.key]: v });
-                setSaved(false);
-              }}
-            />
+            <NumberField key={b.key} id={`thr-${b.key}`} label={`${b.label} ≥`} min={0} max={100} value={thresholds[b.key] ?? 0}
+              onChange={(v) => { setThresholds({ ...thresholds, [b.key]: v }); setSaved(false); }} />
           ))}
-          <NumberField
-            id="thr-prio"
-            label="Prioritised at ≥"
-            min={0}
-            max={100}
-            value={options.prioritize_threshold}
-            onChange={(v) => edit("prioritize_threshold", v)}
-          />
+          <NumberField id="thr-prio" label="Prioritised ≥" min={0} max={100} value={options.prioritize_threshold}
+            onChange={(v) => edit("prioritize_threshold", v)} />
         </div>
       </div>
 
-      <div className="panel panel-p stack">
+      <div className="panel panel-p stack" style={{ gap: 12 }}>
         <span className="h2">Rules</span>
-        <div className="grid3">
-          <NumberField
-            id="opt-node-floor"
-            label="Exploited in the wild + node criticality ≥ … is Critical"
-            min={0}
-            max={10}
-            suffix="0 = off"
-            value={options.critical_node_floor}
-            onChange={(v) => edit("critical_node_floor", v)}
-          />
-          <NumberField
-            id="opt-epss-share"
-            label="No ExPRT rating: EPSS share of CVE risk"
-            min={0}
-            max={100}
-            suffix="% (rest CVSS)"
-            value={Math.round(options.fallback_epss_share * 100)}
-            onChange={(v) => edit("fallback_epss_share", v / 100)}
-          />
-          <NumberField
-            id="opt-ctrl-max"
-            label="Most a compensating control can take off"
-            min={0}
-            max={90}
-            suffix="%"
-            value={Math.round(options.max_control_reduction * 100)}
-            onChange={(v) => edit("max_control_reduction", v / 100)}
-          />
+        <div className="grid2">
+          <NumberField id="opt-node-floor" label="Exploited + node criticality ≥ … → Critical"
+            min={0} max={10} suffix="0 = off" value={options.critical_node_floor} onChange={(v) => edit("critical_node_floor", v)} />
+          <NumberField id="opt-ctrl-max" label="Max reduction from a compensating control" min={0} max={90} suffix="%"
+            value={Math.round(options.max_control_reduction * 100)} onChange={(v) => edit("max_control_reduction", v / 100)} />
         </div>
+        <span className="sub">Exploited in the wild is never below High.</span>
       </div>
 
-      <details className="fold">
-        <summary>
-          Evidence strength
-          <span className="sub right" style={{ fontWeight: 400 }}>
-            How much each kind of evidence counts. Strongest one wins.
-          </span>
-        </summary>
-        <div className="body">
-          <div className="grid2">
-            {config.evidence_tier_meta.map((tier) => (
-              <div key={tier.key} className="row">
-                <span className="grow" style={{ fontSize: 13 }}>
-                  {tier.label}
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={Math.round((tiers[tier.key] ?? 0) * 100)}
-                  aria-label={`${tier.label} strength`}
-                  onChange={(e) => {
-                    setTiers({ ...tiers, [tier.key]: Number(e.target.value) / 100 });
-                    setSaved(false);
-                  }}
-                  style={{ width: 130 }}
-                />
-                <span className="num" style={{ width: 40, textAlign: "right" }}>
-                  {Math.round((tiers[tier.key] ?? 0) * 100)}%
-                </span>
-              </div>
-            ))}
-          </div>
-          <div>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setTiers(config.default_evidence_tiers);
-                setSaved(false);
-              }}
-            >
-              Reset strengths
-            </button>
-          </div>
-        </div>
-      </details>
-
-      <SaveBar
-        dirty={dirty}
-        saving={save.isPending}
-        saved={saved}
-        error={save.isError ? "Save failed" : null}
-        onSave={() => save.mutate()}
-      />
+      <SaveBar dirty={dirty} saving={save.isPending} saved={saved} error={save.isError ? "Save failed" : null} onSave={() => save.mutate()} />
     </>
   );
 }

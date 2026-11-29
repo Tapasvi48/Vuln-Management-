@@ -39,6 +39,8 @@ class ScoringConfigOut(BaseModel):
     default_no_evidence_weights: dict[str, float]
     default_evidence_tiers: dict[str, float]
     default_thresholds: dict[str, float]
+    # How a CVE CrowdStrike does not rate gets its Critical/High/Medium/Low rating.
+    public_rating_rules: list[dict] = []
 
 
 class ScoreContributionOut(BaseModel):

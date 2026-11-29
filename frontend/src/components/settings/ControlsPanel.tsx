@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../uvm/Icon";
 import { RescoreButton, Toggle, Tone } from "../uvm/kit";
 import {
+  CONTROLS_TEMPLATE_URL,
+  importControls,
   deleteControl,
   getControlOptions,
   listControls,
@@ -64,6 +66,16 @@ export function ControlsPanel() {
     onSuccess: refresh,
   });
   const remove = useMutation({ mutationFn: deleteControl, onSuccess: refresh });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+  const upload = useMutation({
+    mutationFn: importControls,
+    onSuccess: (r) => {
+      setImportMsg(`${r.created} created, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped (${r.errors[0]})` : ""}`);
+      refresh();
+    },
+    onError: (e: any) => setImportMsg(e?.response?.data?.detail ?? "Import failed"),
+  });
 
   const open = (c?: CompensatingControl) => {
     setError(null);
@@ -77,10 +89,25 @@ export function ControlsPanel() {
 
   return (
     <>
-      <div className="row">
+      <div className="panel panel-p stack" style={{ gap: 8 }}>
+        <span className="h2">How to add</span>
+        <div className="sub">
+          A control says <b>what it protects</b> (node types, LOBs, CVEs, plugin IDs or text in the finding name — every
+          field you fill must match) and <b>how much it lowers the score</b> (5–90%). Example: “Signalling firewall in front
+          of STP/DRA”, node types <span className="num">STP, DRA</span>, −30%. Add one with <b>New control</b>, or fill the
+          Excel template and import it (re-importing updates controls with the same name). Rescore afterwards.
+        </div>
+      </div>
+      <div className="row wrap">
         <span className="sub grow">
           {rows.length} control{rows.length === 1 ? "" : "s"} · the largest that applies is used, never added together
+          {importMsg ? ` · ${importMsg}` : ""}
         </span>
+        <a className="btn btn-ghost" href={CONTROLS_TEMPLATE_URL} download><Icon name="ext" size={14} /> Template</a>
+        <button className="btn btn-ghost" disabled={upload.isPending} onClick={() => fileRef.current?.click()}>
+          <Icon name="upload" size={14} /> {upload.isPending ? "Importing…" : "Import"}
+        </button>
+        <input ref={fileRef} type="file" accept=".xlsx,.csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
         <RescoreButton />
         <button className="btn btn-primary" onClick={() => open()}>
           <Icon name="plus" size={15} /> New control

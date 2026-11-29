@@ -240,6 +240,8 @@ def list_cves(
                 telecom_actors=cs.telecom_actors_in(list(row.actors or []), watchlist),
                 description=row.description,
                 remediation=list(row.remediation or []),
+                vendor_advisory=list(row.vendor_advisory or []),
+                references=list(row.references or []),
                 sensor_host_count=row.sensor_host_count or 0,
                 source=row.source,
                 synced_at=row.synced_at.isoformat() if row.synced_at else None,

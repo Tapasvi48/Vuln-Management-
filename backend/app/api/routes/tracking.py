@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.models.host_scan import VulnHostState
 from app.models.risk_context import RiskException
-from app.models.solution_status import AWAITING_VENDOR, RESOLVED, SOLUTION_STATUS_VALUES
+from app.models.solution_status import (
+    RESOLVED,
+    SOLUTION_NOT_AVAILABLE,
+    SOLUTION_STATUS_VALUES,
+)
 from app.models.template import VulnFieldDefinition
 from app.models.vulnerability_group import VulnEvent, VulnerabilityGroup
 from app.remediation import deadlines
@@ -140,8 +144,9 @@ def get_tracking(group_id: uuid.UUID, db: Session = Depends(get_db)) -> Tracking
 def update_tracking(
     group_id: uuid.UUID, payload: TrackingUpdate, db: Session = Depends(get_db)
 ) -> TrackingDetail:
-    """Status, vendor follow-up details and notes in one call. Choosing "awaiting vendor"
-    without a follow-up date sets one from the policy, so it cannot be parked and forgotten."""
+    """Status, vendor follow-up details and notes in one call. Naming a vendor on a
+    "Solution not available" vulnerability without a follow-up date sets one from the policy,
+    so it cannot be parked and forgotten."""
     group = _get_group(db, group_id)
     fields = payload.model_dump(exclude_unset=True)
     now = datetime.now(timezone.utc)
@@ -161,11 +166,12 @@ def update_tracking(
         vendor_changed = vendor_changed or fields["next_followup_at"] != group.next_followup_at
         group.next_followup_at = fields["next_followup_at"]
 
-    if group.solution_status == AWAITING_VENDOR and group.next_followup_at is None:
+    if (group.solution_status == SOLUTION_NOT_AVAILABLE and group.vendor_name
+            and group.next_followup_at is None):
         interval = deadlines.get_policy(db)["followup_interval_days"]
         group.next_followup_at = now + timedelta(days=interval)
         vendor_changed = True
-    if vendor_changed and group.solution_status == AWAITING_VENDOR:
+    if vendor_changed and group.solution_status == SOLUTION_NOT_AVAILABLE and group.vendor_name:
         deadlines.log_event(
             db, group, "followup",
             f"Awaiting {group.vendor_name or 'vendor'}"
@@ -253,7 +259,7 @@ def remove_exception(group_id: uuid.UUID, db: Session = Depends(get_db)) -> Trac
 def list_deadlines(
     state: str = "",
     lob: str = "",
-    awaiting_vendor: bool = False,
+    status: str = "",
     search: str = "",
     limit: int = 200,
     db: Session = Depends(get_db),
@@ -270,18 +276,17 @@ def list_deadlines(
     rows = [(g, _tracking_fields(g, policy, now, index, host_counts)) for g in query.all()]
 
     counts = {s: 0 for s in deadlines.STATES}
-    vendor_total = 0
+    status_counts = {s: 0 for s in SOLUTION_STATUS_VALUES}
     for g, t in rows:
         counts[t["state"]] += 1
-        if g.solution_status == AWAITING_VENDOR:
-            vendor_total += 1
+        status_counts[g.solution_status] = status_counts.get(g.solution_status, 0) + 1
 
     needle = search.strip().lower()
     selected = [
         (g, t)
         for g, t in rows
         if (not state or t["state"] == state)
-        and (not awaiting_vendor or g.solution_status == AWAITING_VENDOR)
+        and (not status or g.solution_status == status)
         and (
             not needle
             or needle in g.vulnerability_name.lower()
@@ -299,7 +304,7 @@ def list_deadlines(
     limit = max(1, min(1000, limit))
     return DeadlineList(
         counts=counts,
-        awaiting_vendor=vendor_total,
+        status_counts=status_counts,
         total=len(selected),
         items=[
             DeadlineRow(
@@ -434,7 +439,8 @@ def ciso_overview(by: str = "lob", lob: str = "", db: Session = Depends(get_db))
         return buckets.setdefault(
             key,
             {"open": 0, "critical": 0, "high": 0, "overdue": 0, "exceptions": 0,
-             "awaiting_vendor": 0, "new_this_month": 0, "closed_this_week": 0,
+             "rollout_pending": 0, "no_solution": 0, "no_remark": 0,
+             "new_this_month": 0, "closed_this_week": 0,
              "remediated_this_month": 0, "hosts_fixed_this_month": 0, "cves": set()},
         )
 
@@ -456,8 +462,10 @@ def ciso_overview(by: str = "lob", lob: str = "", db: Session = Depends(get_db))
             row["overdue"] += 1
         if t["state"] == "exception":
             row["exceptions"] += 1
-        if g.solution_status == AWAITING_VENDOR:
-            row["awaiting_vendor"] += 1
+        status_col = {"solution_available": "rollout_pending",
+                      "solution_not_available": "no_solution", "no_remark": "no_remark"}
+        if g.solution_status in status_col:
+            row[status_col[g.solution_status]] += 1
     for key, fixed_at in fixed_pairs:
         if fixed_at >= month_start:
             bucket(_dimension_value(group_by_key[key], by))["hosts_fixed_this_month"] += 1
@@ -477,9 +485,32 @@ def ciso_overview(by: str = "lob", lob: str = "", db: Session = Depends(get_db))
     hosts = host_query.all()
     stale_before = now - timedelta(days=30)
 
+    bucket_of = {g.group_key: (g.priority_bucket or "unscored") for g, _ in open_groups}
+    pairs_by_priority = {b: 0 for b in ("critical", "high", "medium", "low", "unscored")}
+    keys_with_pairs = set()
+    for key, status in db.query(VulnHostState.group_key, VulnHostState.status).all():
+        keys_with_pairs.add(key)
+        if status == "open" and key in bucket_of:
+            pairs_by_priority[bucket_of[key]] += 1
+    for g, _ in open_groups:
+        if g.group_key not in keys_with_pairs:
+            pairs_by_priority[g.priority_bucket or "unscored"] += g.host_count or 0
+    open_pairs = sum(pairs_by_priority.values())
+    order = ["critical", "high", "medium", "low", "unscored"]
+    cve_best: dict[str, str] = {}
+    for g, _ in open_groups:
+        b = g.priority_bucket or "unscored"
+        for c in {c.upper() for c in (g.cve_list or [])}:
+            if c not in cve_best or order.index(b) < order.index(cve_best[c]):
+                cve_best[c] = b
+    cves_by_priority = {b: sum(1 for v in cve_best.values() if v == b) for b in order}
+
     return CisoOverview(
         as_of=now,
         open_total=len(open_groups),
+        open_instances=open_pairs,
+        open_instances_by_priority=pairs_by_priority,
+        cves_by_priority=cves_by_priority,
         open_by_priority={
             b: sum(1 for g, _ in open_groups if (g.priority_bucket or "unscored") == b)
             for b in ("critical", "high", "medium", "low", "unscored")
@@ -512,7 +543,10 @@ def ciso_overview(by: str = "lob", lob: str = "", db: Session = Depends(get_db))
         exceptions_expiring_30d=sum(
             1 for e in in_force if e.expires_at is not None and e.expires_at <= now + timedelta(days=30)
         ),
-        awaiting_vendor=sum(1 for g, _ in open_groups if g.solution_status == AWAITING_VENDOR),
+        status_counts={
+            s: sum(1 for g, _ in open_groups if g.solution_status == s)
+            for s in SOLUTION_STATUS_VALUES if s != RESOLVED
+        },
         exploited_open=sum(1 for g, _ in open_groups if _IN_THE_WILD_TAGS & set(g.tags or [])),
         assets_total=len(hosts),
         assets_stale_30d=sum(1 for t, _c in hosts if t is None or t < stale_before),

@@ -84,7 +84,8 @@ class DeadlineRow(TrackingOut):
 
 class DeadlineList(BaseModel):
     counts: dict[str, int]
-    awaiting_vendor: int
+    # Per solution status (solution_available / solution_not_available / no_remark / resolved).
+    status_counts: dict[str, int]
     total: int
     items: list[DeadlineRow]
 
@@ -96,7 +97,9 @@ class BreakdownRow(BaseModel):
     high: int
     overdue: int
     exceptions: int
-    awaiting_vendor: int
+    rollout_pending: int
+    no_solution: int
+    no_remark: int
     new_this_month: int
     closed_this_week: int
     remediated_this_month: int
@@ -119,6 +122,11 @@ class DimensionChoice(BaseModel):
 class CisoOverview(BaseModel):
     as_of: datetime
     open_total: int
+    # Every open (vulnerability, host) pair - "total vulnerabilities".
+    open_instances: int = 0
+    # Critical / high / ... split of each headline count.
+    open_instances_by_priority: dict[str, int] = {}
+    cves_by_priority: dict[str, int] = {}
     open_by_priority: dict[str, int]
     unique_cves_open: int
     closed_this_week: int
@@ -143,7 +151,8 @@ class CisoOverview(BaseModel):
     exceptions: int
     exception_records: int
     exceptions_expiring_30d: int
-    awaiting_vendor: int
+    # Open vulnerabilities per solution status.
+    status_counts: dict[str, int]
     exploited_open: int
     # Scan coverage of the assets in scope: never scanned / not scanned in 30 days / last
     # scan was not credentialed (local checks did not run).

@@ -16,19 +16,30 @@ history, not by this field.
 SOLUTION_AVAILABLE = "solution_available"
 SOLUTION_NOT_AVAILABLE = "solution_not_available"
 RESOLVED = "resolved"
-# The fix depends on someone outside the team - the OEM/vendor has been asked and has not
-# delivered yet. Carries a vendor name, case reference and next follow-up date on the group
-# (see app/remediation/deadlines.py); the deadline clock keeps running.
-AWAITING_VENDOR = "awaiting_vendor"
+# Nobody has said anything about this vulnerability yet - where every new one starts.
+NO_REMARK = "no_remark"
 
+# The three open states the owners report, plus closed:
+#   solution_available      - "Solution available - rollout pending"
+#   solution_not_available  - "Solution not available" (fix depends on the OEM; vendor name,
+#                              case reference and follow-up date apply - see
+#                              app/remediation/deadlines.py)
+#   no_remark               - "No remark"
+#   resolved                - closed, by a person or by a rescan
 SOLUTION_STATUS_VALUES: tuple[str, ...] = (
     SOLUTION_AVAILABLE,
     SOLUTION_NOT_AVAILABLE,
-    AWAITING_VENDOR,
+    NO_REMARK,
     RESOLVED,
 )
+STATUS_LABELS = {
+    SOLUTION_AVAILABLE: "Solution available - rollout pending",
+    SOLUTION_NOT_AVAILABLE: "Solution not available",
+    NO_REMARK: "No remark",
+    RESOLVED: "Resolved",
+}
 
-DEFAULT_SOLUTION_STATUS = SOLUTION_NOT_AVAILABLE
+DEFAULT_SOLUTION_STATUS = NO_REMARK
 
 # Legacy vulnerability_group.status values, pre-0011.
 _LEGACY_STATUS_REMEDIATED = "remediated"
@@ -46,4 +57,4 @@ def collapse_solution_status(status: str | None, solution_status: str | None) ->
         return RESOLVED
     if solution_status in SOLUTION_STATUS_VALUES:
         return solution_status
-    return DEFAULT_SOLUTION_STATUS
+    return SOLUTION_NOT_AVAILABLE

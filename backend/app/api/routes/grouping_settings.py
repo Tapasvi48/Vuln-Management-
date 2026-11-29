@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
@@ -345,86 +345,234 @@ def resolve_telecom_node_type(node_type: str, db: Session = Depends(get_db)) -> 
     )
 
 
+_FACTOR_SHORT = {
+    "service_impact": "Service impact (1-5)",
+    "data_sensitivity": "Data sensitivity (1-5)",
+    "exposure": "External exposure (1-5)",
+    "control_reach": "Control reach (1-5)",
+    "regulatory": "Regulatory (1-5)",
+}
+_INV_SHEET = "Inventory node types"
+_INV_HEADERS = ["Inventory node type", "Hosts", "Read as (catalog node type)",
+                "Override criticality (1-10)", *_FACTOR_SHORT.values(), "Criticality now", "How"]
+
+
 @router.get("/telecom-criticality/export")
 def export_telecom_catalog(format: str = "xlsx", db: Session = Depends(get_db)):
-    """The node criticality catalog as a file: every node type with its five ratings,
-    criticality and rationale; how each inventory node type is read; and the method."""
+    """The node criticality workbook.
+
+    Sheet 1 lists every node type in the uploaded inventories, ready to edit and upload back:
+      * Read as        - dropdown of catalog node types (what this inventory value is);
+      * Override       - a fixed 1-10 for this exact value (wins over the catalog);
+      * five ratings   - pre-filled from the catalog entry; change any of them and this value
+                         gets its own rating on upload, without touching other node types.
+    Sheet 2 is the catalog (the dropdown's source), sheet 3 the method.
+    """
     import csv
     import io
 
     from fastapi.responses import Response
 
     profile = _telecom_profile_out(db)
+    entries = {e.id: e for e in profile.entries}
     factor_keys = [f.key for f in profile.factors]
-    factor_labels = [f.label for f in profile.factors]
-    catalog_header = ["Domain", "Node type", "Criticality (1-10)", *factor_labels,
-                      "Matches inventory names", "Why it matters", "Source", "Re-rated"]
-    catalog_rows = [
-        [e.domain, e.name, e.criticality, *[e.factors.get(k) for k in factor_keys],
-         ", ".join(e.aliases), e.rationale, "built-in" if e.builtin else "custom",
-         "yes" if e.overridden else ""]
-        for e in profile.entries
-    ]
-    inventory_header = ["Inventory node type", "Hosts", "Read as", "How", "Catalog criticality",
-                        "Override", "Criticality used"]
-    inventory_rows = [
-        [r.value, r.host_count, r.entry_name or "", {"auto": "matched by name", "manual": "mapped by hand",
-                                                     "none": "not mapped"}[r.match],
-         r.catalog_criticality, r.rule_weight, r.effective_criticality]
-        for r in profile.inventory
-    ]
+
+    inv_rows = []
+    for r in sorted(profile.inventory, key=lambda r: (-r.effective_criticality, r.value.lower())):
+        entry = entries.get(r.entry_id) if r.entry_id else None
+        inv_rows.append([
+            r.value, r.host_count, entry.name if entry else "", r.rule_weight,
+            *[(entry.factors.get(k) if entry else None) for k in factor_keys],
+            r.effective_criticality,
+            {"auto": "matched by name", "manual": "mapped by hand", "none": "not mapped"}[r.match]
+            + (" + override" if r.rule_weight is not None else ""),
+        ])
 
     if format == "csv":
         out = io.StringIO()
         writer = csv.writer(out)
-        writer.writerow(catalog_header)
-        writer.writerows(catalog_rows)
-        return Response(
-            content=out.getvalue().encode("utf-8-sig"), media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="node-criticality-catalog.csv"'},
-        )
+        writer.writerow(_INV_HEADERS)
+        writer.writerows(inv_rows)
+        return Response(content=out.getvalue().encode("utf-8-sig"), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="node-criticality.csv"'})
 
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
 
     wb = Workbook()
-
-    def sheet(ws, header, rows, widths):
-        ws.append(header)
-        for row in rows:
-            ws.append(row)
-        for cell in ws[1]:
-            cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="1F2937")
-        for i, width in enumerate(widths, start=1):
-            ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = width
-        ws.freeze_panes = "A2"
+    head_fill = PatternFill("solid", fgColor="1F2937")
+    edit_fill = PatternFill("solid", fgColor="FFF7D6")
+    lock_fill = PatternFill("solid", fgColor="F1F5F9")
 
     ws = wb.active
-    ws.title = "Catalog"
-    sheet(ws, catalog_header, catalog_rows, [26, 40, 12, *[12] * len(factor_keys), 40, 80, 10, 9])
-    sheet(wb.create_sheet("Inventory mapping"), inventory_header, inventory_rows, [30, 8, 40, 16, 12, 10, 12])
-    method = wb.create_sheet("Method")
-    method.append(["Formula", profile.formula])
-    method.append(["Peak share", f"{round(profile.peak_share * 100)}%"])
-    method.append([])
-    method.append(["Factor", "Weight", "Meaning"])
+    ws.title = _INV_SHEET
+    ws.append(_INV_HEADERS)
+    for row in inv_rows:
+        ws.append(row)
+    n = len(inv_rows) + 1
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = head_fill
+        cell.alignment = Alignment(wrap_text=True, vertical="center")
+    ws.row_dimensions[1].height = 36
+    for row in ws.iter_rows(min_row=2, max_row=max(n, 2)):
+        for idx, cell in enumerate(row):
+            # Yellow = edit me; grey = information.
+            cell.fill = edit_fill if 2 <= idx <= 8 else lock_fill
+    for col, width in zip("ABCDEFGHIJK", [30, 8, 40, 14, 12, 12, 12, 12, 12, 11, 24]):
+        ws.column_dimensions[col].width = width
+    ws.freeze_panes = "B2"
+
+    cat = wb.create_sheet("Catalog")
+    cat.append(["Domain", "Node type", "Criticality (1-10)", *_FACTOR_SHORT.values(),
+                "Matches inventory names", "Why it matters", "Source"])
+    for e in profile.entries:
+        cat.append([e.domain, e.name, e.criticality, *[e.factors.get(k) for k in factor_keys],
+                    ", ".join(e.aliases), e.rationale, "built-in" if e.builtin else "custom"])
+    for cell in cat[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = head_fill
+    for col, width in zip("ABCDEFGHIJK", [26, 40, 12, 12, 12, 12, 12, 12, 40, 80, 10]):
+        cat.column_dimensions[col].width = width
+    cat.freeze_panes = "C2"
+
+    last = len(profile.entries) + 1
+    rows_range = f"{max(n, 2) + 200}"
+    read_as = DataValidation(type="list", formula1=f"=Catalog!$B$2:$B${last}", allow_blank=True,
+                             showErrorMessage=True, errorTitle="Pick a catalog node type",
+                             error="Choose a node type from the list (Catalog sheet), or leave blank.")
+    override = DataValidation(type="whole", operator="between", formula1="1", formula2="10", allow_blank=True,
+                              showErrorMessage=True, error="Override criticality is a whole number 1-10.")
+    rating = DataValidation(type="whole", operator="between", formula1="1", formula2="5", allow_blank=True,
+                            showErrorMessage=True, error="Ratings are whole numbers 1-5.")
+    ws.add_data_validation(read_as)
+    ws.add_data_validation(override)
+    ws.add_data_validation(rating)
+    read_as.add(f"C2:C{rows_range}")
+    override.add(f"D2:D{rows_range}")
+    rating.add(f"E2:I{rows_range}")
+
+    method = wb.create_sheet("How to fill")
+    lines = [
+        ["Edit the yellow columns on the first sheet, save, and upload the file on the Node criticality page."],
+        [],
+        ["Read as", "Pick what this inventory value is from the dropdown (the Catalog sheet). Blank = not mapped."],
+        ["Override", "A fixed criticality 1-10 for this exact value. Wins over the catalog. Blank = no override."],
+        ["Ratings", "Pre-filled from the catalog. Change any of them and this value gets its own rating "
+                    "on upload, leaving the catalog entry and other node types unchanged."],
+        ["Criticality now / How", "What it scores today and why. Information only."],
+        [],
+        ["Precedence", f"Host label > override > catalog > default {profile.default_weight}/10"],
+        ["Formula", profile.formula],
+        ["Highest-rating share", f"{round(profile.peak_share * 100)}%"],
+        [],
+        ["Factor", "Weight", "Meaning"],
+    ]
+    for line in lines:
+        method.append(line)
     total = sum(f.weight for f in profile.factors) or 1
     for f in profile.factors:
         method.append([f.label, f"{round(100 * f.weight / total)}%", f.help])
-    method.append([])
-    method.append(["Precedence", "Per-asset label > explicit override > telecom catalog > default "
-                   f"{profile.default_weight}/10"])
+    method["A1"].font = Font(bold=True)
     method.column_dimensions["A"].width = 24
-    method.column_dimensions["B"].width = 14
-    method.column_dimensions["C"].width = 110
-    for row in (1, 4):
-        for cell in method[row]:
-            cell.font = Font(bold=True)
+    method.column_dimensions["B"].width = 100
+    method.column_dimensions["C"].width = 100
+
     buf = io.BytesIO()
     wb.save(buf)
     return Response(
         content=buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="node-criticality-catalog.xlsx"'},
+        headers={"Content-Disposition": 'attachment; filename="node-criticality.xlsx"'},
     )
+
+
+@router.post("/telecom-criticality/import")
+async def import_telecom_catalog(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+    """Applies an edited node-criticality workbook (see export_telecom_catalog).
+
+    Per inventory node type: Read as -> manual mapping (blank removes one set by hand);
+    Override -> fixed criticality (blank removes it); ratings that differ from the chosen
+    catalog entry -> a custom node type for just this value, mapped to it.
+    """
+    import io
+
+    from openpyxl import load_workbook
+
+    from app.prioritization.telecom_catalog import FACTOR_KEYS, clamp_rating, mapping_key, slugify
+
+    content = await file.read()
+    try:
+        wb = load_workbook(io.BytesIO(content), data_only=True)
+        ws = wb[_INV_SHEET] if _INV_SHEET in wb.sheetnames else wb.worksheets[0]
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Upload the .xlsx downloaded from this page.") from exc
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows or str(rows[0][0] or "").strip() != _INV_HEADERS[0]:
+        raise HTTPException(status_code=400, detail=f"First sheet must start with '{_INV_HEADERS[0]}' - use the downloaded file.")
+
+    profile = get_telecom_profile(db)
+    by_name = {e.name.lower(): e for e in TelecomCatalog(profile).entries}
+    current = {r.value: r for r in _telecom_profile_out(db).inventory}
+    mappings = dict(profile["mappings"])
+    custom = [c for c in profile["custom_entries"]]
+    rules = get_criticality_rules(db)
+    node_rules = dict(rules.get("node_type", {}))
+    result = {"mapped": 0, "unmapped": 0, "overrides": 0, "custom_ratings": 0, "unchanged": 0, "errors": []}
+
+    for idx, row in enumerate(rows[1:], start=2):
+        value = str(row[0] or "").strip()
+        if not value:
+            continue
+        before = (mappings.get(mapping_key(value)), node_rules.get(value), len(custom))
+        read_as = str(row[2] or "").strip()
+        entry = by_name.get(read_as.lower()) if read_as else None
+        if read_as and entry is None:
+            result["errors"].append(f"Row {idx}: '{read_as}' is not a catalog node type")
+            continue
+        try:
+            override = int(row[3]) if row[3] not in (None, "") else None
+            if override is not None and not 1 <= override <= 10:
+                raise ValueError
+            ratings = {k: clamp_rating(v) for k, v in zip(FACTOR_KEYS, row[4:9]) if v not in (None, "")}
+        except (TypeError, ValueError):
+            result["errors"].append(f"Row {idx}: override must be 1-10 and ratings 1-5")
+            continue
+
+        key = mapping_key(value)
+        own_id = f"custom_{slugify(value)}"
+        base = entry.factors if entry else {}
+        if ratings and (entry is None or any(ratings.get(k, base.get(k)) != base.get(k) for k in FACTOR_KEYS)):
+            # Its own rating: a custom node type for exactly this value.
+            factors = {k: ratings.get(k, base.get(k, 3)) for k in FACTOR_KEYS}
+            custom = [c for c in custom if c["id"] != own_id]
+            custom.append({"id": own_id, "name": value, "domain": entry.domain if entry else "Custom",
+                           "aliases": [value], "factors": factors,
+                           "rationale": (f"Re-rated from {entry.name}. " + entry.rationale) if entry else "Rated in the workbook."})
+            mappings[key] = own_id
+            result["custom_ratings"] += 1
+        elif entry is not None:
+            if current.get(value) is None or current[value].entry_id != entry.id or current[value].match == "manual":
+                mappings[key] = entry.id
+            custom = [c for c in custom if c["id"] != own_id]
+            result["mapped"] += 1
+        else:
+            if mappings.pop(key, None):
+                result["unmapped"] += 1
+            custom = [c for c in custom if c["id"] != own_id]
+
+        if override is not None:
+            node_rules[value] = override
+            result["overrides"] += 1
+        else:
+            node_rules.pop(value, None)
+        if before == (mappings.get(key), node_rules.get(value), len(custom)):
+            result["unchanged"] += 1
+
+    set_telecom_profile(db, {**profile, "mappings": mappings, "custom_entries": custom})
+    rules["node_type"] = node_rules
+    if not node_rules:
+        rules.pop("node_type")
+    set_criticality_rules(db, rules)
+    return result

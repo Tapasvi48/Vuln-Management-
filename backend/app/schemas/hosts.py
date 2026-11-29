@@ -24,6 +24,11 @@ class HostSummaryOut(BaseModel):
     # Returned verbatim so the UI can build columns straight off the template.
     custom_fields: dict = {}
     severity_counts: list[CountBucket] = []
+    # Effective node criticality 1-10 and where it came from (asset_label / rule /
+    # telecom_catalog / default) - what scoring uses for this asset.
+    node_criticality: int | None = None
+    node_criticality_source: str | None = None
+    node_criticality_reason: str | None = None
     # Scanner identity and scan history (app/ingestion/asset_identity.py).
     scanner_uuid: str | None = None
     mac_address: str | None = None
