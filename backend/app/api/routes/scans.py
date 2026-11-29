@@ -19,7 +19,7 @@ from app.schemas.scans import ScanImportOut
 
 router = APIRouter(prefix="/api/scans", tags=["scans"])
 
-_SUPPORTED_EXTENSIONS = {".nessus": "nessus_xml", ".csv": "tenable_csv"}
+_SUPPORTED_EXTENSIONS = {".nessus": "nessus_xml", ".csv": "tenable_csv", ".xlsx": "tenable_xlsx"}
 
 
 @router.post("/upload", response_model=ScanImportOut)
@@ -34,7 +34,7 @@ async def upload_scan(
     if file_format is None:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported file type '{suffix}'. Only .nessus and .csv are supported.",
+            detail=f"Unsupported file type '{suffix}'. Supported: .nessus, .csv and .xlsx.",
         )
 
     if db.get(LineOfBusiness, lob_id) is None:

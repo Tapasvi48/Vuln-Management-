@@ -312,7 +312,7 @@ function ScanTab({ lobId }: { lobId: string }) {
       <input
         ref={inputRef}
         type="file"
-        accept=".nessus,.csv"
+        accept=".nessus,.csv,.xlsx"
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];

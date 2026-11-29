@@ -345,21 +345,14 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
 /** What a reader sees before touching the picker: identity, where it came from, who owns
  *  it, and what to do about it. Everything else is one click away. */
 export const DEFAULT_VISIBLE_COLUMNS = [
+  // Name first and widest; one CVE column is noise for a plugin that lists twenty CVEs -
+  // the CVEs are in the detail view and the CVEs tab, and "CVE" stays in the column picker.
   "vulnerability_name",
-  // "sources" is deliberately not here. It is real data, but every row in a single-scanner
-  // deployment reads "Tenable.sc" - a column with one value on every row spends table width
-  // to say nothing. It stays in the picker, and earns its place back the day a second
-  // scanner is ingested.
-  "cve",
-  "node_type",
-  "hardware_make_oem",
-  "lob",
-  "owner",
-  "host_count",
-  "cvss_v3_base_score",
   "severity",
-  "finding_count",
-  "remediation",
   "priority_bucket",
+  "node_type",
+  "host_count",
+  "lob",
+  "cvss_v3_base_score",
   "solution_status",
 ];

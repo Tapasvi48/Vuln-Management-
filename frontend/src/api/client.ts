@@ -234,9 +234,42 @@ export interface NotificationLog {
   sent_at: string;
 }
 
+export interface VulnerabilityDetails {
+  plugin_ids: string[];
+  synopsis: string | null;
+  description: string | null;
+  solution: string | null;
+  see_also: string[];
+  plugin_family: string | null;
+  exploit_ease: string | null;
+  ports: string[];
+  first_discovered: string | null;
+  last_observed: string | null;
+  vuln_publication_date: string | null;
+  patch_publication_date: string | null;
+  remarks: string[];
+}
+
+export interface VulnerabilityOccurrence {
+  host_id: string;
+  host: string;
+  host_ip: string | null;
+  host_fqdn: string | null;
+  node_type: string | null;
+  port: string | null;
+  protocol: string | null;
+  plugin_id: string | null;
+  plugin_output: string | null;
+  state: "open" | "fixed" | null;
+  last_observed: string | null;
+  scan_date: string | null;
+}
+
 export interface UniqueVulnerabilityDetail extends UniqueVulnerability {
   hosts: HostSummary[];
   last_notification: NotificationLog | null;
+  details?: VulnerabilityDetails;
+  occurrences?: VulnerabilityOccurrence[];
 }
 
 export interface UniqueVulnerabilityListResponse {

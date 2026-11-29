@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.grouping.pipeline import group_scan_findings
 from app.ingestion.asset_identity import AssetResolver, HostScanRecorder
-from app.ingestion.nessus_csv_parser import parse_nessus_csv_file
+from app.ingestion.nessus_csv_parser import parse_nessus_csv_file, parse_nessus_xlsx_file
 from app.ingestion.nessus_xml_parser import ParsedHostFinding, parse_nessus_file
 from app.ingestion.normalizer import extract_software_identity, normalized_severity_from_raw
 from app.models.finding import NormalizedFinding, RawFinding
@@ -26,6 +26,7 @@ BATCH_SIZE = 500
 _PARSERS: dict[str, Callable[[str], Iterator[ParsedHostFinding]]] = {
     "nessus_xml": parse_nessus_file,
     "tenable_csv": parse_nessus_csv_file,
+    "tenable_xlsx": parse_nessus_xlsx_file,
 }
 
 
