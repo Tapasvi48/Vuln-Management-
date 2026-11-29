@@ -253,3 +253,25 @@ def test_import_and_browse_endpoints(client):
 
     bad = client.post("/api/crowdstrike/import", files={"file": ("e.csv", "a,b\n1,2\n", "text/csv")})
     assert bad.status_code == 400
+
+
+def test_check_connection_through_the_real_client(db, monkeypatch):
+    """Regression: the token request used to open the httpx client before `with` re-opened
+    it, which httpx rejects ("Cannot open a client instance more than once")."""
+    set_secret(db, "crowdstrike_client_id", "id-1234567890")
+    set_secret(db, "crowdstrike_client_secret", "s3cr3t-value-abcdef")
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path == "/oauth2/token":
+            return httpx.Response(201, json={"access_token": "tok"})
+        assert request.headers["Authorization"] == "Bearer tok"
+        return httpx.Response(200, json={"resources": [], "meta": {"pagination": {"total": 42}}})
+
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    ok, detail = cs.check_connection(db)
+    assert ok, detail
+    assert "42" in detail
+    assert seen == ["/oauth2/token", cs._SPOTLIGHT_PATH]

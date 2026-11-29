@@ -38,6 +38,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from contextlib import contextmanager
+
 import httpx
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -515,24 +517,24 @@ def _credentials(db: Session) -> tuple[str, str, str]:
     return api_base, client_id, client_secret
 
 
-def _open_client(db: Session) -> httpx.Client:
-    """An httpx client holding a fresh bearer token (valid ~30 minutes, enough for a sync)."""
+@contextmanager
+def _open_client(db: Session):
+    """An httpx client holding a fresh bearer token (valid ~30 minutes, enough for a sync).
+
+    A context manager rather than a returned client: httpx refuses to `with` a client that
+    has already sent a request ("Cannot open a client instance more than once"), and the
+    token request has to come first."""
     api_base, client_id, client_secret = _credentials(db)
-    client = httpx.Client(base_url=api_base, timeout=60.0)
-    try:
+    with httpx.Client(base_url=api_base, timeout=60.0) as client:
         resp = client.post(
             "/oauth2/token", data={"client_id": client_id, "client_secret": client_secret}
         )
         resp.raise_for_status()
         token = resp.json().get("access_token")
-    except Exception:
-        client.close()
-        raise
-    if not token:
-        client.close()
-        raise CrowdStrikeError("CrowdStrike returned no access token.")
-    client.headers["Authorization"] = f"Bearer {token}"
-    return client
+        if not token:
+            raise CrowdStrikeError("CrowdStrike returned no access token.")
+        client.headers["Authorization"] = f"Bearer {token}"
+        yield client
 
 
 def _iter_spotlight(client: httpx.Client, fql: str):
