@@ -204,3 +204,14 @@ class CrowdStrikeCve(Base):
     synced_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class CrowdStrikeLookup(Base):
+    """When a scan CVE was last asked of CrowdStrike, and whether CrowdStrike knew it. The
+    incremental sync skips CVEs checked within the last day; a full sync asks again."""
+
+    __tablename__ = "crowdstrike_lookup"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    found: Mapped[bool] = mapped_column(Boolean, default=False)

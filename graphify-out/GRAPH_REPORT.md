@@ -1,16 +1,16 @@
 # Graph Report - Vuln-Management-  (2026-11-29)
 
 ## Corpus Check
-- 1772 files · ~1,881,191 words
+- 1773 files · ~1,882,947 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 17201 nodes · 38624 edges · 787 communities (729 shown, 58 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 1353 edges (avg confidence: 0.65)
+- 17223 nodes · 38673 edges · 772 communities (716 shown, 56 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 1354 edges (avg confidence: 0.65)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ba1dc9f5`
+- Built from commit: `6053c45d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,11 +22,11 @@
 - backend/app/prioritization/scoring.py
 - backend/app/api/routes/vulnerability_groups.py
 - dependencies
-- Icon
+- EmailTemplatesPage.tsx
 - email_template table
 - task-2-head/frontend/src/theme/stitch.ts
-- frontend/src/App.tsx
-- routes/email_templates.py
+- frontend/src/components/layout/navConfig.ts
+- _get
 - UVM Console Dark Theme (theme.css / shell.js)
 - backend/app/api/routes/sop_rules.py
 - parseAnyColor
@@ -39,14 +39,14 @@
 - checks.mjs
 - routes/jira_settings.py
 - Path
-- _get
-- task-0-head/backend/app/api/routes/vulnerability_groups.py
+- routes/contacts.py
+- task-0-head/backend/app/settings_store.py
 - live-browser.js
 - crowdstrike_client.py
 - pre-dark-theme/backend/app/prioritization/exploit_intel.py
 - context.mjs
 - remediation/exceptions.py
-- post-dark-theme/backend/app/prioritization/pipeline.py
+- find_matching_sop_rule
 - shell.js
 - frontend/src/components/charts/chartTokens.ts
 - collapse_solution_status
@@ -55,9 +55,9 @@
 - ExploitIntelPanels.tsx
 - frontend/src/components/charts/fieldProvenance.ts
 - post-port-round2/backend/app/models/__init__.py
-- TelecomCatalog
-- pre-dark-theme/backend/app/prioritization/pipeline.py
-- post-page-port/backend/app/settings_store.py
+- post-page-port/backend/app/grouping/pipeline.py
+- find_matching_sop_rule
+- post-page-port/backend/app/api/routes/grouping_settings.py
 - Vulnerability Management Dashboard (TELECOMSEC)
 - Vulnerabilities Data Table
 - backend/app/prioritization/pipeline.py
@@ -72,7 +72,7 @@
 - task-1-head/backend/app/models/__init__.py
 - task-3-head/backend/app/api/routes/vulnerability_groups.py
 - svelte-component.mjs
-- task-2-head/backend/app/settings_store.py
+- post-port-round2/backend/app/prioritization/pipeline.py
 - pre-dark-theme/frontend/src/api/client.ts
 - post-dark-theme/frontend/src/api/client.ts
 - post-port-round2/frontend/src/components/charts/chartTokens.ts
@@ -86,7 +86,7 @@
 - task-1-head/frontend/src/api/client.ts
 - task-2-head/frontend/src/api/client.ts
 - task-3-head/frontend/src/api/client.ts
-- ingestion/tenable_sc.py
+- LineOfBusiness
 - hook-before-edit.mjs
 - pre-dark-theme/backend/app/models/__init__.py
 - task-0-base/backend/app/settings_store.py
@@ -96,11 +96,11 @@
 - task-2-head/frontend/src/pages/DashboardPage.tsx
 - task-3-head/frontend/src/pages/DashboardPage.tsx
 - post-page-port/frontend/src/pages/DashboardPage.tsx
-- backend/app/main.py
-- pre-dark-theme/backend/app/api/routes/scans.py
+- Signals
+- backend/app/models/__init__.py
 - design-system.mjs
 - detect-antipatterns-browser.js
-- task-3-head/backend/app/grouping/pipeline.py
+- pre-dark-theme/backend/app/grouping/pipeline.py
 - asset_identity.py
 - pre-dark-theme/frontend/src/pages/DashboardPage.tsx
 - task-0-base/frontend/src/pages/LobWorkspacePage.tsx
@@ -110,22 +110,22 @@
 - task-3-head/frontend/src/pages/LobWorkspacePage.tsx
 - live-accept.mjs
 - doctor.mjs
-- task-1-head/backend/app/prioritization/pipeline.py
+- task-1-head/backend/app/settings_store.py
 - task-2-head/backend/app/api/routes/inventory.py
 - backend/app/ingestion/pipeline.py
 - post-port-round2/backend/app/api/routes/exploit_settings.py
-- post-dark-theme/backend/app/api/routes/scans.py
-- task-0-head/backend/app/schemas/vulnerability_groups.py
+- VulnerabilityGroup
+- task-0-head/backend/app/api/routes/vulnerability_groups.py
 - post-dark-theme/frontend/src/pages/UniqueVulnerabilitiesPage.tsx
-- Base
-- post-port-round2/backend/app/prioritization/scoring.py
+- task-0-head/backend/app/prioritization/pipeline.py
+- post-port-round2/backend/app/settings_store.py
 - task-3-head/backend/app/api/routes/exploit_settings.py
 - setLiveState
 - el
 - task-0-base/backend/app/api/routes/vulnerability_groups.py
-- post-page-port/backend/app/grouping/pipeline.py
+- post-port-round2/backend/app/prioritization/exploit_intel.py
 - task-0-base/backend/app/models/__init__.py
-- get_scoring_config
+- pre-dark-theme/backend/app/prioritization/scoring.py
 - post-page-port/backend/app/api/routes/sop_rules.py
 - task-2-head/backend/app/api/routes/exploit_settings.py
 - get_scoring_config
@@ -135,8 +135,8 @@
 - modern-screenshot.umd.js
 - post-page-port/backend/app/api/routes/inventory.py
 - task-0-base/backend/app/prioritization/scoring.py
-- task-0-head/backend/app/prioritization/scoring.py
-- task-1-head/backend/app/prioritization/scoring.py
+- get_scoring_config
+- get_scoring_config
 - post-dark-theme/frontend/src/pages/LobWorkspacePage.tsx
 - pre-dark-theme/backend/app/api/routes/exploit_settings.py
 - pre-dark-theme/backend/app/api/routes/inventory.py
@@ -153,15 +153,15 @@
 - AnalyticsPanel.tsx
 - post-page-port/frontend/src/pages/LobWorkspacePage.tsx
 - hook-lib.mjs
-- post-port-round2/backend/app/settings_store.py
-- routes/exceptions.py
+- post-port-round2/backend/app/api/routes/grouping_settings.py
+- find_matching_sop_rule
 - VulnerabilityGroup
 - deadlines.py
 - ScoreTrace
 - task-3-head/backend/app/models/__init__.py
 - task-0-head/frontend/src/pages/SopRulesPage.tsx
 - impeccable-config.mjs
-- post-dark-theme/backend/app/api/routes/grouping_settings.py
+- post-dark-theme/backend/app/prioritization/pipeline.py
 - css-cascade.mjs
 - live-manual-edit-evidence.mjs
 - manual-apply.mjs
@@ -170,14 +170,14 @@
 - task-2-head/backend/app/grouping/pipeline.py
 - pre-dark-theme/frontend/src/pages/LobWorkspacePage.tsx
 - post-page-port/backend/app/api/routes/vulnerability_groups.py
+- post-dark-theme/backend/app/api/routes/ai_settings.py
+- dependencies
+- dependencies
+- dependencies
+- dependencies
+- dependencies
+- dependencies
 - get_ai_config
-- dependencies
-- dependencies
-- dependencies
-- dependencies
-- dependencies
-- dependencies
-- task-1-head/backend/app/api/routes/ai_settings.py
 - dependencies
 - dependencies
 - task-3-head/backend/app/api/routes/ai_settings.py
@@ -188,9 +188,9 @@
 - post-page-port/frontend/src/App.tsx
 - task-3-head/backend/app/prioritization/exploit_intel.py
 - layout.md
-- post-dark-theme/backend/app/grouping/pipeline.py
+- task-1-head/backend/app/prioritization/pipeline.py
 - parse_nessus_csv_file
-- backend/app/api/routes/scoring_weights.py
+- get_setting
 - detect-antipatterns.mjs
 - task-3-head/backend/app/api/routes/inventory.py
 - task-0-base/frontend/src/pages/VulnerabilityGroupsPage.tsx
@@ -199,23 +199,23 @@
 - task-2-head/frontend/src/pages/VulnerabilityGroupsPage.tsx
 - task-3-head/frontend/src/pages/VulnerabilityGroupsPage.tsx
 - task-1-head/backend/app/prioritization/exploit_intel.py
-- task-0-head/backend/app/api/routes/grouping_settings.py
+- runHook
 - post-dark-theme/frontend/src/App.tsx
 - parse_nessus_csv_file
-- post-port-round2/backend/app/api/routes/scans.py
-- find_matching_sop_rule
-- task-0-head/frontend/src/pages/AiSettingsPage.tsx
+- post-port-round2/backend/app/ingestion/pipeline.py
+- backend/app/api/routes/scoring_weights.py
+- applyEditing
 - SKILL.md
 - parseRgb
 - design-parser.mjs
 - mountSvelteComponentVariant
 - pre-dark-theme/frontend/src/theme/stitch.ts
 - backend/app/api/routes/ai_settings.py
-- manual-edit-routes.mjs
+- test_node_criticality.py
 - task-0-head/frontend/src/pages/ExploitabilitySettingsPage.tsx
 - task-3-head/backend/app/prioritization/scoring.py
-- rank_with_ollama
-- VulnerabilityGroupOut
+- parse_nessus_csv_file
+- filterFindings
 - task-0-base/frontend/src/pages/ExploitabilitySettingsPage.tsx
 - task-3-head/frontend/src/theme/stitch.ts
 - ExceptionsPage.tsx
@@ -238,7 +238,7 @@
 - task-2-head/backend/app/api/routes/lobs.py
 - task-3-head/backend/app/api/routes/lobs.py
 - critique-storage.mjs
-- task-1-head/backend/app/grouping/pipeline.py
+- manual-edit-routes.mjs
 - post-page-port/frontend/src/components/tables/templateColumns.tsx
 - ValueError
 - frameworks/index.mjs
@@ -246,32 +246,32 @@
 - roots.mjs
 - post-port-round2/frontend/src/pages/RankedResultsPage.tsx
 - task-2-head/backend/app/prioritization/scoring.py
-- pre-dark-theme/backend/app/settings_store.py
+- pre-dark-theme/backend/app/prioritization/pipeline.py
 - post-dark-theme/backend/app/api/routes/templates.py
 - task-0-base/backend/app/grouping/pipeline.py
 - Responsive Design
 - scanCssTextForPulsingDot
 - handleManualEditActivity
-- routes/remediation.py
+- parse_nessus_csv_file
 - task-3-head/frontend/src/pages/AiSettingsPage.tsx
 - post-dark-theme/backend/app/api/routes/findings.py
 - test_scan_lifecycle.py
-- resolveLiveInjectionAnchor
+- rank_with_ollama
 - svelte-ast.mjs
 - post-dark-theme/backend/app/api/routes/sop_rules.py
-- post-page-port/backend/app/api/routes/ai_settings.py
+- get_ai_config
 - task-2-head/frontend/src/pages/ExploitabilitySettingsPage.tsx
-- post-port-round2/backend/app/api/routes/ai_settings.py
+- get_ai_config
 - post-port-round2/backend/app/api/routes/sop_rules.py
 - pre-dark-theme/backend/app/api/routes/sop_rules.py
 - task-0-base/backend/app/api/routes/sop_rules.py
-- task-0-head/backend/app/api/routes/ai_settings.py
+- get_ai_config
 - task-0-head/backend/app/api/routes/sop_rules.py
 - task-1-head/backend/app/api/routes/sop_rules.py
 - task-2-head/backend/app/api/routes/sop_rules.py
 - task-3-head/backend/app/api/routes/sop_rules.py
 - onboard.md
-- LineOfBusiness
+- post-dark-theme/backend/app/api/routes/lobs.py
 - post-page-port/backend/app/api/routes/templates.py
 - post-port-round2/backend/app/api/routes/templates.py
 - pre-dark-theme/backend/app/api/routes/templates.py
@@ -292,54 +292,54 @@
 - task-0-base/frontend/src/pages/AiSettingsPage.tsx
 - parse_nessus_csv_file
 - ExploitRef
-- frontend/src/data/demo.ts
-- captureElementToBlob
+- frontend/src/components/uvm/Icon.tsx
+- task-0-head/frontend/src/pages/AiSettingsPage.tsx
 - task-2-head/frontend/src/pages/AiSettingsPage.tsx
 - task-1-head/frontend/src/pages/AiSettingsPage.tsx
-- resolveLengthPx
+- post-port-round2/backend/app/api/routes/scans.py
 - post-dark-theme/backend/app/api/routes/dashboard.py
 - task-2-head/backend/app/prioritization/exploit_intel.py
 - post-dark-theme/frontend/src/pages/AiSettingsPage.tsx
 - post-page-port/frontend/src/pages/AiSettingsPage.tsx
-- impeccable-paths.mjs
+- session-store.mjs
 - task-2-head/backend/app/prioritization/pipeline.py
 - task-2-head/backend/app/api/routes/vulnerability_groups.py
 - post-port-round2/frontend/src/pages/AiSettingsPage.tsx
 - parse_nessus_csv_file
-- post-dark-theme/backend/app/settings_store.py
+- post-dark-theme/backend/app/prioritization/scoring.py
 - pre-dark-theme/frontend/src/pages/AiSettingsPage.tsx
 - parse_nessus_csv_file
 - post-dark-theme/frontend/src/pages/RankedResultsPage.tsx
 - task-1-head/frontend/src/pages/ExploitabilitySettingsPage.tsx
-- task-1-head/backend/app/api/routes/grouping_settings.py
-- fetch
+- rank_with_ollama
+- parseAnyColor
 - checkElementDesignSystemDOM
 - rank_with_ollama
-- routes/tenable_sc.py
+- task-3-head/backend/app/grouping/pipeline.py
 - live-inject.mjs
 - journal.mjs
 - pre-dark-theme/frontend/src/pages/RankedResultsPage.tsx
-- CountBucket
+- palette.mjs
 - live.mjs
 - task-0-base/frontend/src/pages/RankedResultsPage.tsx
 - detect-utils.mjs
-- is_overdue
+- generation-preflight.mjs
 - routes/contact_types.py
 - routes/system.py
 - backend/app/api/routes/dashboard.py
 - task-0-head/frontend/src/pages/RankedResultsPage.tsx
 - post-page-port/backend/app/api/routes/dashboard.py
-- badgeInk
-- pre-dark-theme/backend/app/api/routes/dashboard.py
+- post-port-round2/frontend/src/pages/PrioritizationTestPage.tsx
+- VulnerabilityGroup
 - task-0-base/backend/app/api/routes/dashboard.py
 - task-0-base/frontend/src/App.tsx
-- task-0-head/backend/app/main.py
+- task-0-head/backend/app/api/routes/dashboard.py
 - task-0-head/frontend/src/App.tsx
 - task-1-head/backend/app/api/routes/dashboard.py
 - task-1-head/frontend/src/App.tsx
 - task-2-head/backend/app/api/routes/dashboard.py
 - task-2-head/frontend/src/App.tsx
-- task-3-head/backend/app/api/routes/dashboard.py
+- VulnerabilityGroup
 - task-3-head/frontend/src/App.tsx
 - post-page-port/backend/app/prioritization/exploit_intel.py
 - checkQuality
@@ -354,13 +354,13 @@
 - collapse_solution_status
 - animate.md
 - Handle `generate`
-- task-0-head/backend/app/grouping/pipeline.py
+- scheduleLazyVisualContrast
 - sampleCssBackground
 - generate-image.mjs
 - serve-question.mjs
 - Task 3 Report: Remove `status` from the backend API
 - Generate Report
-- lifecycle.py
+- backend/app/api/routes/findings.py
 - task-3-head/frontend/src/components/lob/LobBreakdown.tsx
 - task-0-base/backend/app/prioritization/pipeline.py
 - task-1-head/frontend/src/theme/stitch.ts
@@ -395,14 +395,14 @@
 - parse_nessus_csv_file
 - Scan mode (approach C: auto-extract, then confirm descriptive language)
 - pin.mjs
-- pre-dark-theme/backend/app/api/routes/findings.py
+- inline-ignores.mjs
 - backend/app/api/routes/hosts.py
-- RawFinding
-- DrawerPanels.tsx
-- backend/tests/test_vulnerability_routes.py
+- routes/attack_surface.py
+- frontend/src/App.tsx
+- task-0-head/frontend/src/components/lob/LobBreakdown.tsx
 - Simplify the Design
 - Hardening Dimensions
-- checkElementDesignSystemDOM
+- find_matching_sop_rule
 - ui-core.mjs
 - frontend/src/pages/LobWorkspacePage.tsx
 - clarify.md
@@ -415,8 +415,8 @@
 - .aider.chat.history.md
 - nuxt.mjs
 - backend/app/api/routes/grouping_settings.py
-- palette.mjs
-- checkRadialSpotlight
+- task-1-head/backend/app/api/routes/findings.py
+- isCardLike
 - post-dark-theme/backend/tests/conftest.py
 - onAnnotDown
 - post-dark-theme/frontend/src/pages/TemplateSettingsPage.tsx
@@ -425,7 +425,7 @@
 - post-page-port/frontend/src/pages/TemplateSettingsPage.tsx
 - post-page-port/frontend/src/components/layout/navConfig.ts
 - post-port-round2/backend/tests/conftest.py
-- rank_with_ollama
+- checkRadialSpotlight
 - pre-dark-theme/backend/tests/conftest.py
 - pre-dark-theme/frontend/src/pages/SopRulesPage.tsx
 - pre-dark-theme/frontend/src/pages/TemplateSettingsPage.tsx
@@ -453,16 +453,14 @@
 - Extract Flow
 - iOS platform
 - Shape
-- post-port-round2/backend/app/grouping/pipeline.py
 - backend/app/api/routes/scans.py
 - Android platform
 - Generate Report
 - Cognitive Load Assessment
 - post-port-round2/backend/app/api/routes/dashboard.py
 - post-port-round2/frontend/src/pages/SopRulesPage.tsx
-- post-port-round2/backend/app/prioritization/pipeline.py
 - post-dark-theme/frontend/src/pages/SopRulesPage.tsx
-- readConfig
+- hook.mjs
 - task-0-base/frontend/src/theme/stitch.ts
 - /impeccable hooks
 - Visualize: Direction Comps & Asset Production
@@ -480,7 +478,7 @@
 - get_db
 - Heuristics Scoring Guide
 - detect.mjs
-- get_setting
+- Base
 - Review package: task-0-base -> task-0-head
 - Review package: task-0-head -> task-3-head
 - post-dark-theme/backend/alembic/versions/0010_field_source_provenance.py
@@ -517,7 +515,7 @@
 - Settings
 - CLAUDE.md
 - snapdiff
-- scheduler.py
+- backend/app/main.py
 - task-0-brief.md
 - task-1-brief.md
 - task-2-brief.md
@@ -533,47 +531,33 @@
 - vuln-platform-backend
 - vuln-platform-backend
 - vuln-platform-backend
-- ingest.py
-- normalizeGitHubEvent
 - resolveLengthPx
 - post-dark-theme/backend/app/api/routes/vulnerability_groups.py
 - 0015_contact_type.py
 - checkElementGptBorderShadowDOM
-- post-port-round2/backend/app/api/routes/findings.py
 - task-0-base/frontend/src/components/lob/LobBreakdown.tsx
 - task-0-head/backend/app/api/routes/findings.py
-- parse_nessus_csv_file
-- generation-preflight.mjs
-- template-extensions.mjs
-- task-0-head/frontend/src/components/lob/LobBreakdown.tsx
+- task-0-head/backend/app/api/routes/hosts.py
 - serializeFindings
 - task-2-head/frontend/src/components/lob/LobBreakdown.tsx
 - post-port-round2/backend/app/api/routes/hosts.py
-- parseAnyColor
-- GENERIC_FONTS
+- task-1-head/backend/app/api/routes/hosts.py
+- SAFE_TAGS
 - task-0-head/backend/app/models/__init__.py
-- find_matching_sop_rule
 - task-1-head/frontend/src/components/lob/LobBreakdown.tsx
 - isScreenReaderOnlyTextStyle
-- pre-dark-theme/backend/app/api/routes/hosts.py
-- task-2-head/backend/app/api/routes/hosts.py
 - render_digest
-- inline-ignores.mjs
+- embed-prompt.mjs
 - staleness-notice.mjs
 - detect-text.mjs
-- syncEditBadgeHitProxies
+- render_lob_report
 - snapshot
-- post-dark-theme/backend/tests/test_vulnerability_routes.py
-- resolve_scope
-- parse_nessus_file
-- get_severity_counts_by_host
-- expandScanTargets
 - find_matching_sop_rule
-- _digest_group_row
+- impeccable-paths.mjs
 
 ## God Nodes (most connected - your core abstractions)
 1. `_get()` - 647 edges
-2. `Base` - 206 edges
+2. `Base` - 207 edges
 3. `CountBucket` - 103 edges
 4. `VulnerabilityGroup` - 69 edges
 5. `VulnerabilityGroup` - 57 edges
@@ -606,15 +590,15 @@
 - **SPOC directory schema (migration 0012)** — docs_superpowers_specs_2026_08_01_spoc_notifications_design_spoc_type, docs_superpowers_specs_2026_08_01_spoc_notifications_design_oem, docs_superpowers_specs_2026_08_01_spoc_notifications_design_oem_alias, docs_superpowers_specs_2026_08_01_spoc_notifications_design_spoc [EXTRACTED 1.00]
 - **Notification data model (migration 0013)** — docs_superpowers_specs_2026_08_01_spoc_notifications_design_email_template, docs_superpowers_specs_2026_08_01_spoc_notifications_design_notification_batch, docs_superpowers_specs_2026_08_01_spoc_notifications_design_notification_batch_item [EXTRACTED 1.00]
 
-## Communities (787 total, 58 thin omitted)
+## Communities (772 total, 56 thin omitted)
 
 ### Community 0 - "backend/app/api/routes/inventory.py"
-Cohesion: 0.06
-Nodes (53): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+45 more)
+Cohesion: 0.08
+Nodes (40): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+32 more)
 
 ### Community 1 - "backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.04
-Nodes (103): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _lookup_stats(), _mask(), _peek() (+95 more)
+Cohesion: 0.09
+Nodes (52): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _lookup_stats(), _mask(), _peek() (+44 more)
 
 ### Community 2 - "routes/tracking.py"
 Cohesion: 0.09
@@ -622,23 +606,23 @@ Nodes (52): ciso_overview(), _detail(), _dimension_value(), _dimensions(), _get_
 
 ### Community 3 - "frontend/src/api/client.ts"
 Cohesion: 0.02
-Nodes (153): AiBackfillStatus, AiSettings, AnalyticsOptions, apiClient, ApiKeyStatus, AssetListResponse, AttackSurfaceService, BatchScoreResult (+145 more)
+Nodes (146): AiBackfillStatus, AiSettings, AnalyticsOptions, apiClient, ApiKeyStatus, AssetDetail, AssetListResponse, AssetSummary (+138 more)
 
 ### Community 4 - "backend/app/prioritization/scoring.py"
-Cohesion: 0.07
-Nodes (51): bucket_for_score(), clamp_bucket_shift(), _clamped(), compute_score(), _norm_epss(), normalize_evidence_tiers(), normalize_options(), normalize_thresholds() (+43 more)
+Cohesion: 0.09
+Nodes (31): bucket_for_score(), clamp_bucket_shift(), _clamped(), compute_score(), _norm_epss(), normalize_options(), public_rating(), Deterministic risk scoring - two signals, one score. threat - how dangerous the… (+23 more)
 
 ### Community 5 - "backend/app/api/routes/vulnerability_groups.py"
-Cohesion: 0.08
-Nodes (53): get_vulnerability_group(), _group_custom_field_values(), _group_finding_counts(), _group_sources(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority() (+45 more)
+Cohesion: 0.07
+Nodes (55): get_vulnerability_group(), _group_custom_field_values(), _group_finding_counts(), _group_sources(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority() (+47 more)
 
 ### Community 6 - "dependencies"
 Cohesion: 0.04
 Nodes (48): dependencies, axios, @emotion/react, @emotion/styled, @mui/icons-material, @mui/material, @mui/x-data-grid, react (+40 more)
 
-### Community 7 - "Icon"
+### Community 7 - "EmailTemplatesPage.tsx"
 Cohesion: 0.06
-Nodes (57): Contact, ContactType, ContactTypeUpdate, createContact(), createContactType(), createEmailTemplate(), deleteContact(), deleteContactType() (+49 more)
+Nodes (56): Contact, ContactType, ContactTypeUpdate, createContact(), createContactType(), createEmailTemplate(), deleteContact(), deleteContactType() (+48 more)
 
 ### Community 8 - "email_template table"
 Cohesion: 0.08
@@ -648,21 +632,21 @@ Nodes (35): app/notifications/field_catalog.py, SPOC Notifications Implementatio
 Cohesion: 0.11
 Nodes (26): AssetFilters, getRankTestStatus(), listVulnerabilityGroups(), startRankTestRun(), PageHeader(), SEVERITY_ORDER, PrioritizationTestPage(), CATEGORICAL_PALETTE (+18 more)
 
-### Community 10 - "frontend/src/App.tsx"
-Cohesion: 0.07
-Nodes (30): createSopRule(), deleteSopRule(), listSopRules(), SopRule, updateSopRule(), App(), AppShell(), isActive() (+22 more)
+### Community 10 - "frontend/src/components/layout/navConfig.ts"
+Cohesion: 0.27
+Nodes (8): NavItem, PRIMARY_NAV, SETTINGS_NAV, SETTINGS_NAV_ITEMS, SETTINGS_ROOT, settingsSection, settingsTabValue(), SettingsLayout()
 
-### Community 11 - "routes/email_templates.py"
-Cohesion: 0.12
-Nodes (38): _contact_label(), create_email_template(), delete_email_template(), _distinct_column_values(), _distinct_custom_values(), _distinct_tag_values(), get_email_template(), list_email_templates() (+30 more)
+### Community 11 - "_get"
+Cohesion: 0.06
+Nodes (78): _contact_label(), create_email_template(), delete_email_template(), _digest_group_row(), _distinct_column_values(), _distinct_custom_values(), _distinct_tag_values(), get_email_template() (+70 more)
 
 ### Community 12 - "UVM Console Dark Theme (theme.css / shell.js)"
 Cohesion: 0.09
 Nodes (30): Anthropic Claude SDK, FastAPI Web Framework, Scan Ingest Libraries (defusedxml, cpe, openpyxl, bleach), Backend Python Dependency Stack, TELECOMSEC Dashboard Mock, TELECOMSEC LOB Inventory Mock, UVM Asset Detail Mock, UVM Console Dark Theme (theme.css / shell.js) (+22 more)
 
 ### Community 13 - "backend/app/api/routes/sop_rules.py"
-Cohesion: 0.17
-Nodes (18): create_sop_rule(), delete_sop_rule(), list_sop_rules(), _override_counts(), delete, patch, post, Session (+10 more)
+Cohesion: 0.13
+Nodes (19): create_sop_rule(), delete_sop_rule(), list_sop_rules(), _override_counts(), delete, patch, post, Session (+11 more)
 
 ### Community 14 - "parseAnyColor"
 Cohesion: 0.11
@@ -670,15 +654,15 @@ Nodes (41): checkBorders(), checkColors(), checkCreamPalette(), checkElementAIPa
 
 ### Community 15 - "frontend/src/pages/AssetsPage.tsx"
 Cohesion: 0.07
-Nodes (40): ASSET_CRITICALITY_LEVELS, AssetDetail, AssetFilters, AssetSummary, AttackSurface, AttackSurfaceVuln, CriticalityField, getAttackSurface() (+32 more)
+Nodes (38): ASSET_CRITICALITY_LEVELS, AssetFilters, AttackSurface, AttackSurfaceVuln, CriticalityField, getAttackSurface(), getHost(), getHostScans() (+30 more)
 
 ### Community 16 - "initGlobalBar"
-Cohesion: 0.13
-Nodes (30): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), designPanelCss(), detectPageTheme(), ensureAgentPollTooltip() (+22 more)
+Cohesion: 0.11
+Nodes (35): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildParamsPanel(), cursorForInsertAxis(), designPanelCss() (+27 more)
 
 ### Community 17 - "backend/app/api/routes/lobs.py"
-Cohesion: 0.09
-Nodes (31): create_lob(), delete_lob(), download_lob_report(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut (+23 more)
+Cohesion: 0.13
+Nodes (22): create_lob(), delete_lob(), download_lob_report(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut (+14 more)
 
 ### Community 18 - "backend/app/api/routes/templates.py"
 Cohesion: 0.14
@@ -694,7 +678,7 @@ Nodes (21): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 
 ### Community 21 - "checks.mjs"
 Cohesion: 0.03
-Nodes (124): ANIMATION_VALUE_KEYWORDS, borderColorsFromStyle(), borderWidthsFromStyle(), buildHtmlPatternCorpora(), checkClippedOverflow(), checkEdgeFlushCardsDOM(), checkElementBlinkingCursorDOM(), checkElementClippedOverflow() (+116 more)
+Nodes (129): ANIMATION_VALUE_KEYWORDS, borderColorsFromStyle(), borderWidthsFromStyle(), buildHtmlPatternCorpora(), checkClippedOverflow(), checkEdgeFlushCardsDOM(), checkElementBlinkingCursorDOM(), checkElementClippedOverflow() (+121 more)
 
 ### Community 22 - "routes/jira_settings.py"
 Cohesion: 0.19
@@ -704,21 +688,21 @@ Nodes (22): get_settings(), linked_issues(), _mask(), ApiKeyStatus, post, put, S
 Cohesion: 0.30
 Nodes (15): Path, build_cache(), _client(), _fetch_cisa_kev(), _fetch_epss(), _fetch_exploitdb(), _fetch_metasploit(), _fetch_nuclei() (+7 more)
 
-### Community 24 - "_get"
-Cohesion: 0.14
-Nodes (31): _contact_type_name(), create_contact(), delete_contact(), get_contact(), list_contacts(), _lob_name(), Contact, delete (+23 more)
+### Community 24 - "routes/contacts.py"
+Cohesion: 0.22
+Nodes (20): _contact_type_name(), create_contact(), delete_contact(), get_contact(), list_contacts(), _lob_name(), Contact, delete (+12 more)
 
-### Community 25 - "task-0-head/backend/app/api/routes/vulnerability_groups.py"
-Cohesion: 0.05
-Nodes (97): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, BatchScoreResultOut, NotificationLogOut (+89 more)
+### Community 25 - "task-0-head/backend/app/settings_store.py"
+Cohesion: 0.07
+Nodes (54): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate (+46 more)
 
 ### Community 26 - "live-browser.js"
 Cohesion: 0.03
-Nodes (136): addManualContextText(), applyEditing(), applyGlobalBarLabelState(), applyPlaceholderSizingStyles(), bufferToBase64(), buildCollapsible(), buildColorModels(), buildListHtml() (+128 more)
+Nodes (142): applyGlobalBarLabelState(), applyParamValue(), applyPlaceholderSizingStyles(), averageRgb01(), bindEditBadgeProxy(), bufferToBase64(), buildCollapsible(), buildColorModels() (+134 more)
 
 ### Community 27 - "crowdstrike_client.py"
-Cohesion: 0.05
-Nodes (75): _actor_key(), _actor_names(), _as_bool(), _as_float(), _as_list(), check_connection(), _coalesce(), _collect_intel() (+67 more)
+Cohesion: 0.03
+Nodes (123): _configured(), get_settings(), get_status(), import_export(), list_cves(), ExploitTestOut, post, put (+115 more)
 
 ### Community 28 - "pre-dark-theme/backend/app/prioritization/exploit_intel.py"
 Cohesion: 0.07
@@ -726,15 +710,15 @@ Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror 
 
 ### Community 29 - "context.mjs"
 Cohesion: 0.05
-Nodes (88): appendAutonomyCounterDirective(), appendDetectorFallback(), appendImageGenDirective(), appendSubagentAuthorizationDirective(), appendSurfaceBriefContext(), automaticHookMode(), buildMissingTargetDirective(), buildResolvedContextDirective() (+80 more)
+Nodes (90): appendAutonomyCounterDirective(), appendDetectorFallback(), appendImageGenDirective(), appendSubagentAuthorizationDirective(), appendSurfaceBriefContext(), automaticHookMode(), buildMissingTargetDirective(), buildResolvedContextDirective() (+82 more)
 
 ### Community 30 - "remediation/exceptions.py"
-Cohesion: 0.07
-Nodes (39): get_snow_settings(), import_rows(), is_in_force(), Client, datetime, Exception, Session, Exceptions (SOD): which vulnerabilities an exception covers, and getting… (+31 more)
+Cohesion: 0.06
+Nodes (65): delete_exception(), download_template(), ExceptionOut, ExceptionUpsert, get_snow(), list_exceptions(), _out(), preview_import() (+57 more)
 
-### Community 31 - "post-dark-theme/backend/app/prioritization/pipeline.py"
-Cohesion: 0.08
-Nodes (54): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem (+46 more)
+### Community 31 - "find_matching_sop_rule"
+Cohesion: 0.47
+Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
 
 ### Community 32 - "shell.js"
 Cohesion: 0.15
@@ -742,7 +726,7 @@ Nodes (9): buildShell(), closeDrawer(), I, ic(), PAGES, RAIL, sevPill(), SRC (+1
 
 ### Community 33 - "frontend/src/components/charts/chartTokens.ts"
 Cohesion: 0.04
-Nodes (68): BreakdownRow, CountBucket, Finding, getDashboardBreakdown(), CategoryBreakdownChart(), ChartEmptyState(), ChartTokens, compactNumber() (+60 more)
+Nodes (70): BreakdownRow, CountBucket, Finding, getDashboardBreakdown(), CategoryBreakdownChart(), ChartEmptyState(), ChartTokens, compactNumber() (+62 more)
 
 ### Community 34 - "collapse_solution_status"
 Cohesion: 0.18
@@ -750,31 +734,31 @@ Nodes (12): upgrade(), collapse_solution_status(), The single status axis a uniq
 
 ### Community 35 - "pre-dark-theme/backend/app/api/routes/vulnerability_groups.py"
 Cohesion: 0.07
-Nodes (57): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+49 more)
+Nodes (50): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+42 more)
 
 ### Community 36 - "VulnerabilityExplorer.tsx"
-Cohesion: 0.05
-Nodes (62): getSystemNotifications(), getUniqueVulnerability(), Remediation, SystemNotification, SystemNotifications, UniqueVulnerability, UniqueVulnerabilityDetail, UniqueVulnerabilityFilters (+54 more)
+Cohesion: 0.06
+Nodes (51): createTemplateField(), deleteTemplateField(), getUniqueVulnerability(), Remediation, UniqueVulnerability, UniqueVulnerabilityDetail, UniqueVulnerabilityFilters, updateTemplateField() (+43 more)
 
 ### Community 37 - "ExploitIntelPanels.tsx"
 Cohesion: 0.06
 Nodes (42): AiTestResult, CriticalityRules, CriticalityValue, ExploitIntelSettings, ExploitIntelSettingsUpdate, ExploitTestResult, getAiSettings(), getExploitIntelSettings() (+34 more)
 
 ### Community 39 - "post-port-round2/backend/app/models/__init__.py"
+Cohesion: 0.04
+Nodes (48): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+40 more)
+
+### Community 40 - "post-page-port/backend/app/grouping/pipeline.py"
 Cohesion: 0.05
-Nodes (50): Base, DeclarativeBase, AppSetting, Base, Runtime, admin-editable settings stored as key -> JSONB value. Backs the AI…, HostAsset, Base, A scanned host, classified by node type / LOB / owner for grouping and… (+42 more)
+Nodes (46): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+38 more)
 
-### Community 40 - "TelecomCatalog"
-Cohesion: 0.07
-Nodes (48): The node_criticality signal for the hosts carrying these groups, with its…, resolve_node_criticality_detail(), CatalogEntry, _contains_run(), criticality_from_factors(), _e(), normalize_factor_overrides(), normalize_factor_weights() (+40 more)
+### Community 41 - "find_matching_sop_rule"
+Cohesion: 0.47
+Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
 
-### Community 41 - "pre-dark-theme/backend/app/prioritization/pipeline.py"
-Cohesion: 0.09
-Nodes (35): _apply_score_result(), _breakdown_dict(), _bucket_floor(), _build_rationale(), _collect_plugin_ids(), _evidence_set(), _joined_instances_query(), prioritize_dedup_keys() (+27 more)
-
-### Community 43 - "post-page-port/backend/app/settings_store.py"
-Cohesion: 0.07
-Nodes (53): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+45 more)
+### Community 43 - "post-page-port/backend/app/api/routes/grouping_settings.py"
+Cohesion: 0.14
+Nodes (25): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+17 more)
 
 ### Community 44 - "Vulnerability Management Dashboard (TELECOMSEC)"
 Cohesion: 0.33
@@ -786,7 +770,7 @@ Nodes (9): Export & Create Report Actions, CVE / EPSS / Source Columns, Vulnerab
 
 ### Community 46 - "backend/app/prioritization/pipeline.py"
 Cohesion: 0.05
-Nodes (75): BatchScoreResultOut, ReprioritizeBatchRequest, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), decode_cvss_vector(), Decodes a CVSS v3 vector into the plain facts an analyst reads it for. The base…, [{key, label, value, code}] in standard order; [] when the vector is absent or…, One line for the most decision-relevant facts, e.g. "Remote, no login needed,… (+67 more)
+Nodes (85): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), BackgroundTasks, Re-scores every existing group's priority in the background - see…, reprioritize_all(), decode_cvss_vector(), Decodes a CVSS v3 vector into the plain facts an analyst reads it for. The base… (+77 more)
 
 ### Community 47 - "Line of Business Inventory Screen"
 Cohesion: 0.36
@@ -798,11 +782,11 @@ Nodes (66): BreakdownRow, CountBucket, getDashboardSummary(), CategoryBreakdownC
 
 ### Community 49 - "connectSSE"
 Cohesion: 0.06
-Nodes (74): applyParamDefaults(), applyParamValue(), applySavedSessionMeta(), buildParamsPanel(), clampVariantIndex(), clearHandled(), clearSession(), closedClipPath() (+66 more)
+Nodes (83): applyParamDefaults(), applyPlaceholderDimensions(), applySavedSessionMeta(), buildInsertPlaceholderSnapshotFromDom(), buildPickedAnchorSnapshot(), captureAndEmit(), checkpointPayload(), clampVariantIndex() (+75 more)
 
 ### Community 50 - "post-page-port/backend/app/models/__init__.py"
 Cohesion: 0.05
-Nodes (51): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+43 more)
+Nodes (54): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+46 more)
 
 ### Community 51 - "post-page-port/frontend/src/api/client.ts"
 Cohesion: 0.03
@@ -813,24 +797,24 @@ Cohesion: 0.03
 Nodes (72): AiSettings, apiClient, ApiKeyStatus, AssetDetail, AssetFilters, AssetListResponse, AssetSummary, ConflictingGroupRow (+64 more)
 
 ### Community 72 - "post-page-port/backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.08
-Nodes (50): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+42 more)
+Cohesion: 0.06
+Nodes (74): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+66 more)
 
 ### Community 73 - "task-1-head/backend/app/models/__init__.py"
-Cohesion: 0.05
-Nodes (49): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+41 more)
+Cohesion: 0.04
+Nodes (79): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+71 more)
 
 ### Community 74 - "task-3-head/backend/app/api/routes/vulnerability_groups.py"
 Cohesion: 0.07
-Nodes (56): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+48 more)
+Nodes (50): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+42 more)
 
 ### Community 77 - "svelte-component.mjs"
 Cohesion: 0.06
 Nodes (81): bakeParamValues(), collectAllSelectors(), collectSelectorsFromNodes(), collectUnusedSelectors(), escapeRegExp(), formatBody(), isToggleOn(), normalizeSelector() (+73 more)
 
-### Community 78 - "task-2-head/backend/app/settings_store.py"
-Cohesion: 0.07
-Nodes (54): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate (+46 more)
+### Community 78 - "post-port-round2/backend/app/prioritization/pipeline.py"
+Cohesion: 0.08
+Nodes (52): get_node_type_criticality_setting(), NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, update_node_type_criticality_setting(), BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _apply_score_result() (+44 more)
 
 ### Community 79 - "pre-dark-theme/frontend/src/api/client.ts"
 Cohesion: 0.04
@@ -858,7 +842,7 @@ Nodes (46): addBrowserFindings(), addVisualContrastFindings(), addVisualContrast
 
 ### Community 85 - "post-port-round2/backend/app/api/routes/vulnerability_groups.py"
 Cohesion: 0.07
-Nodes (56): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+48 more)
+Nodes (57): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+49 more)
 
 ### Community 86 - "live-server.mjs"
 Cohesion: 0.06
@@ -884,17 +868,17 @@ Nodes (63): AiSettings, apiClient, AssetDetail, AssetListResponse, AssetSummary,
 Cohesion: 0.04
 Nodes (63): AiSettings, apiClient, AssetDetail, AssetListResponse, AssetSummary, ConflictingGroupRow, createLob(), DashboardBreakdown (+55 more)
 
-### Community 92 - "ingestion/tenable_sc.py"
-Cohesion: 0.12
-Nodes (36): check_connection(), _client(), download_nessus(), _finish_time(), get_settings(), get_state(), host_ips_in(), list_repositories() (+28 more)
+### Community 92 - "LineOfBusiness"
+Cohesion: 0.04
+Nodes (69): get_settings(), options(), _out(), put_settings(), BaseModel, ExploitTestOut, post, put (+61 more)
 
 ### Community 93 - "hook-before-edit.mjs"
-Cohesion: 0.10
-Nodes (51): bumpCursorDenial(), cursorBlockMessage(), detectProposedHtml(), escapeRegExp(), findingSignature(), firstMatch(), firstString(), hasFragmentEditContent() (+43 more)
+Cohesion: 0.13
+Nodes (36): allow(), bumpCursorDenial(), cursorBlockMessage(), deny(), detectProposedHtml(), done(), escapeRegExp(), findingSignature() (+28 more)
 
 ### Community 94 - "pre-dark-theme/backend/app/models/__init__.py"
-Cohesion: 0.04
-Nodes (58): Base, DeclarativeBase, compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding (+50 more)
+Cohesion: 0.05
+Nodes (54): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+46 more)
 
 ### Community 95 - "task-0-base/backend/app/settings_store.py"
 Cohesion: 0.07
@@ -924,29 +908,29 @@ Nodes (50): BreakdownRow, CountBucket, getDashboardSummary(), CategoryBreakdownC
 Cohesion: 0.06
 Nodes (48): CountBucket, getDashboardSummary(), CategoryBreakdownChart(), ChartEmptyState(), ChartTokens, compactNumber(), foldTail(), humanizeValue() (+40 more)
 
-### Community 102 - "backend/app/main.py"
+### Community 102 - "Signals"
 Cohesion: 0.08
-Nodes (52): _configured(), get_settings(), get_status(), import_export(), list_cves(), ExploitTestOut, post, put (+44 more)
+Nodes (41): classify_sources(), _cve_matches_urls(), has_poc(), has_weaponized_exploit(), True when a ready-to-run public exploit (Metasploit/ExploitDB) exists for this…, True when a proof-of-concept (Nuclei/GitHub/trickest/Sploitus/AttackerKB)…, Drop URLs that cite a different CVE than the one queried - the same cross-CVE…, Split a flat exploit_sources list into {"weaponized": [...], "poc": [...]},… (+33 more)
 
-### Community 103 - "pre-dark-theme/backend/app/api/routes/scans.py"
-Cohesion: 0.09
-Nodes (36): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+28 more)
+### Community 103 - "backend/app/models/__init__.py"
+Cohesion: 0.04
+Nodes (62): Base, DeclarativeBase, compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding (+54 more)
 
 ### Community 104 - "design-system.mjs"
-Cohesion: 0.07
-Nodes (63): addClampEndpoints(), addColorObject(), addDesignColor(), addFontSizeStep(), addRoundedScale(), addRoundedToken(), addSidecarColors(), addSidecarRadii() (+55 more)
+Cohesion: 0.08
+Nodes (62): addClampEndpoints(), addColorObject(), addDesignColor(), addFontSizeStep(), addRoundedScale(), addRoundedToken(), addSidecarColors(), addSidecarRadii() (+54 more)
 
 ### Community 105 - "detect-antipatterns-browser.js"
 Cohesion: 0.06
-Nodes (58): addBrowserFindings(), addVisualContrastFindings(), addVisualContrastResult(), analyzeVisualContrast(), buildSelectorSegment(), checkClippedOverflow(), checkElementClippedOverflow(), checkElementClippedOverflowDOM() (+50 more)
+Nodes (53): browserColorsClose(), browserDesignSystemConfig(), browserHasDirectText(), browserPrimaryFont(), browserRadiusTokens(), browserSampleText(), buildSelectorSegment(), checkBrowserDesignSystemSources() (+45 more)
 
-### Community 106 - "task-3-head/backend/app/grouping/pipeline.py"
-Cohesion: 0.08
-Nodes (29): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+21 more)
+### Community 106 - "pre-dark-theme/backend/app/grouping/pipeline.py"
+Cohesion: 0.09
+Nodes (36): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+28 more)
 
 ### Community 107 - "asset_identity.py"
 Cohesion: 0.12
-Nodes (24): AssetResolver, _contradicts(), _cred(), _host_ids(), HostIds, HostScanRecorder, _macs(), _norm() (+16 more)
+Nodes (23): AssetResolver, _contradicts(), _cred(), _host_ids(), HostIds, HostScanRecorder, _macs(), _norm() (+15 more)
 
 ### Community 108 - "pre-dark-theme/frontend/src/pages/DashboardPage.tsx"
 Cohesion: 0.07
@@ -973,56 +957,56 @@ Cohesion: 0.05
 Nodes (57): applyInventoryMapping(), ColumnMapping, deleteInventory(), Finding, getLob(), InventoryImport, InventoryUpload, listFindings() (+49 more)
 
 ### Community 114 - "live-accept.mjs"
-Cohesion: 0.08
-Nodes (53): IMPECCABLE_DIR, isLiveServerPidReachable(), matchesTemplateExtension(), resolveLiveTemplateExtensions(), acceptCli(), acceptReceiptPath(), argVal(), buildAcceptedWrappedSource() (+45 more)
+Cohesion: 0.07
+Nodes (57): IMPECCABLE_DIR, isLiveServerPidReachable(), extensionCache, LIVE_TEMPLATE_EXTENSIONS, matchesTemplateExtension(), mergeExtensions(), normalizeExtensionEntries(), readLiveTemplateExtensions() (+49 more)
 
 ### Community 115 - "doctor.mjs"
 Cohesion: 0.08
-Nodes (55): extractPlatform(), loadContext(), applyFixes(), cli(), collect(), parseArgs(), readProjectRootPatterns(), rel() (+47 more)
+Nodes (54): applyFixes(), cli(), collect(), parseArgs(), readProjectRootPatterns(), rel(), renderText(), safeRead() (+46 more)
 
-### Community 116 - "task-1-head/backend/app/prioritization/pipeline.py"
-Cohesion: 0.08
-Nodes (60): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _apply_score_result(), _breakdown_dict(), _bucket_floor(), _build_rationale(), _collect_plugin_ids() (+52 more)
+### Community 116 - "task-1-head/backend/app/settings_store.py"
+Cohesion: 0.07
+Nodes (54): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate (+46 more)
 
 ### Community 117 - "task-2-head/backend/app/api/routes/inventory.py"
-Cohesion: 0.06
-Nodes (51): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+43 more)
+Cohesion: 0.07
+Nodes (44): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+36 more)
 
 ### Community 118 - "backend/app/ingestion/pipeline.py"
-Cohesion: 0.08
-Nodes (37): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+29 more)
+Cohesion: 0.16
+Nodes (19): The <Policy><policyName> of a .nessus file, read without parsing the hosts., read_policy_name(), extract_software_identity(), normalized_severity_from_raw(), Derives normalized_finding fields from a raw finding. Extraction is…, Best-effort (cpe, oem_vendor, software_product, software_version). Prefers…, _flush_batch(), RawFinding (+11 more)
 
 ### Community 119 - "post-port-round2/backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.09
-Nodes (45): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+37 more)
+Cohesion: 0.08
+Nodes (55): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+47 more)
 
-### Community 120 - "post-dark-theme/backend/app/api/routes/scans.py"
-Cohesion: 0.10
-Nodes (31): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+23 more)
+### Community 120 - "VulnerabilityGroup"
+Cohesion: 0.03
+Nodes (88): NodeCriticality, The node_criticality signal plus where it came from, so the number is traceable., compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding (+80 more)
 
-### Community 121 - "task-0-head/backend/app/schemas/vulnerability_groups.py"
-Cohesion: 0.23
-Nodes (12): BatchScoreResultOut, HostSummary, NotificationLogOut, PriorityPreviewOut, BaseModel, field_validator, ReprioritizeBatchRequest, ReprioritizeStatus (+4 more)
+### Community 121 - "task-0-head/backend/app/api/routes/vulnerability_groups.py"
+Cohesion: 0.05
+Nodes (75): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, BatchScoreResultOut, NotificationLogOut (+67 more)
 
 ### Community 122 - "post-dark-theme/frontend/src/pages/UniqueVulnerabilitiesPage.tsx"
 Cohesion: 0.06
 Nodes (49): getHost(), getReprioritizeStatus(), getUniqueVulnerability(), previewPriority(), reprioritizeAll(), reprioritizeBatch(), SOLUTION_STATUS_OPTIONS, stopPrioritization() (+41 more)
 
-### Community 123 - "Base"
-Cohesion: 0.05
-Nodes (57): NodeCriticality, All exploitation/severity signals gathered for one dedup_key's CVE set., True if any external feed (not the LLM) evidences exploitation/PoC., The CVE itself is high-severity: CVSS 7+ or an ExPRT rating of High/Critical., The node_criticality signal plus where it came from, so the number is traceable., Everything prioritize_dedup_keys writes onto a dedup_key's groups. Returned,…, ScoreResult, Signals (+49 more)
+### Community 123 - "task-0-head/backend/app/prioritization/pipeline.py"
+Cohesion: 0.10
+Nodes (30): _breakdown_dict(), _bucket_floor(), _build_rationale(), _collect_plugin_ids(), _evidence_set(), _joined_instances_query(), RawFinding, ScoreBreakdown (+22 more)
 
-### Community 124 - "post-port-round2/backend/app/prioritization/scoring.py"
+### Community 124 - "post-port-round2/backend/app/settings_store.py"
 Cohesion: 0.07
-Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
+Nodes (53): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+45 more)
 
 ### Community 125 - "task-3-head/backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.08
-Nodes (53): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), _mask(), _peek(), ApiKeyStatus, ExploitIntelSettingsOut (+45 more)
+Cohesion: 0.09
+Nodes (48): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+40 more)
 
 ### Community 126 - "setLiveState"
-Cohesion: 0.08
-Nodes (73): abandonForeignSession(), abortSvelteComponentInjection(), buildInsertPlaceholderSnapshotFromDom(), buildPickedAnchorSnapshot(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure(), captureAndEmit() (+65 more)
+Cohesion: 0.11
+Nodes (57): abandonForeignSession(), abortSvelteComponentInjection(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure(), cleanup(), cleanupAcceptedSession(), clearAnnotations() (+49 more)
 
 ### Community 127 - "el"
 Cohesion: 0.07
@@ -1032,33 +1016,33 @@ Nodes (55): actionLabel(), applyConfigureBarChrome(), bindConfigureCountPillTool
 Cohesion: 0.07
 Nodes (51): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+43 more)
 
-### Community 129 - "post-page-port/backend/app/grouping/pipeline.py"
-Cohesion: 0.08
-Nodes (29): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+21 more)
+### Community 129 - "post-port-round2/backend/app/prioritization/exploit_intel.py"
+Cohesion: 0.07
+Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.… (+36 more)
 
 ### Community 130 - "task-0-base/backend/app/models/__init__.py"
 Cohesion: 0.05
 Nodes (54): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+46 more)
 
-### Community 131 - "get_scoring_config"
+### Community 131 - "pre-dark-theme/backend/app/prioritization/scoring.py"
 Cohesion: 0.07
-Nodes (52): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+44 more)
+Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
 ### Community 132 - "post-page-port/backend/app/api/routes/sop_rules.py"
-Cohesion: 0.14
-Nodes (17): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patch, post, Session, SopRuleCreate (+9 more)
+Cohesion: 0.18
+Nodes (16): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patch, post, Session, SopRuleCreate (+8 more)
 
 ### Community 133 - "task-2-head/backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.09
-Nodes (45): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+37 more)
+Cohesion: 0.08
+Nodes (55): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+47 more)
 
 ### Community 134 - "get_scoring_config"
 Cohesion: 0.07
 Nodes (52): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+44 more)
 
 ### Community 135 - "post-port-round2/frontend/src/pages/LobWorkspacePage.tsx"
-Cohesion: 0.08
-Nodes (38): applyInventoryMapping(), ColumnMapping, deleteInventory(), getDashboardBreakdown(), getDashboardSummary(), getLob(), InventoryImport, InventoryUpload (+30 more)
+Cohesion: 0.07
+Nodes (48): applyInventoryMapping(), ColumnMapping, deleteInventory(), deleteScan(), getDashboardBreakdown(), getDashboardSummary(), getLob(), InventoryImport (+40 more)
 
 ### Community 136 - "concept-seed.mjs"
 Cohesion: 0.08
@@ -1066,7 +1050,7 @@ Nodes (48): API_BASE, API_TIMEOUT_MS, apiBudgetMs(), dealCompositions(), driveSe
 
 ### Community 137 - "initPageChat"
 Cohesion: 0.08
-Nodes (50): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), buildSteerProcessingDots(), buildSteerQueueHint(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat() (+42 more)
+Nodes (54): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), buildSteerProcessingDots(), buildSteerQueueHint(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat() (+46 more)
 
 ### Community 138 - "modern-screenshot.umd.js"
 Cohesion: 0.09
@@ -1080,11 +1064,11 @@ Nodes (44): apply_mapping(), delete_inventory(), get_inventory(), list_inventory
 Cohesion: 0.07
 Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
-### Community 141 - "task-0-head/backend/app/prioritization/scoring.py"
+### Community 141 - "get_scoring_config"
 Cohesion: 0.07
 Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
-### Community 142 - "task-1-head/backend/app/prioritization/scoring.py"
+### Community 142 - "get_scoring_config"
 Cohesion: 0.07
 Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
@@ -1094,31 +1078,31 @@ Nodes (46): applyInventoryMapping(), ColumnMapping, deleteInventory(), deleteSca
 
 ### Community 144 - "pre-dark-theme/backend/app/api/routes/exploit_settings.py"
 Cohesion: 0.09
-Nodes (45): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+37 more)
+Nodes (48): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+40 more)
 
 ### Community 145 - "pre-dark-theme/backend/app/api/routes/inventory.py"
 Cohesion: 0.08
-Nodes (39): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+31 more)
+Nodes (41): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+33 more)
 
 ### Community 146 - "task-0-base/backend/app/api/routes/inventory.py"
 Cohesion: 0.07
 Nodes (44): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+36 more)
 
 ### Community 147 - "task-1-head/backend/app/api/routes/inventory.py"
-Cohesion: 0.07
-Nodes (49): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+41 more)
+Cohesion: 0.06
+Nodes (51): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+43 more)
 
 ### Community 148 - "task-3-head/backend/app/prioritization/pipeline.py"
-Cohesion: 0.06
-Nodes (79): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+71 more)
+Cohesion: 0.05
+Nodes (92): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+84 more)
 
 ### Community 149 - "live-commit-manual-edits.mjs"
 Cohesion: 0.10
-Nodes (51): allEntryIds(), argVal(), buildRepairBatch(), candidatesForEntry(), changedFilesSinceSnapshot(), clearAppliedEntries(), collectApplyOwnedFiles(), collectRollbackFiles() (+43 more)
+Nodes (50): allEntryIds(), argVal(), buildRepairBatch(), candidatesForEntry(), changedFilesSinceSnapshot(), clearAppliedEntries(), collectApplyOwnedFiles(), collectRollbackFiles() (+42 more)
 
 ### Community 150 - "post-dark-theme/backend/app/api/routes/exploit_settings.py"
 Cohesion: 0.08
-Nodes (56): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+48 more)
+Nodes (53): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+45 more)
 
 ### Community 151 - "post-page-port/frontend/src/theme/chartPalette.ts"
 Cohesion: 0.06
@@ -1130,11 +1114,11 @@ Nodes (50): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _
 
 ### Community 153 - "task-0-head/backend/app/api/routes/exploit_settings.py"
 Cohesion: 0.09
-Nodes (48): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+40 more)
+Nodes (45): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+37 more)
 
 ### Community 154 - "task-1-head/backend/app/api/routes/exploit_settings.py"
-Cohesion: 0.08
-Nodes (50): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+42 more)
+Cohesion: 0.09
+Nodes (45): _cache_stats(), get_exploit_intel_settings(), get_intel_sources(), _key_status(), last_checked(), _mask(), _peek(), ApiKeyStatus (+37 more)
 
 ### Community 155 - "insert-ui.mjs"
 Cohesion: 0.06
@@ -1150,23 +1134,23 @@ Nodes (39): applyInventoryMapping(), ColumnMapping, deleteInventory(), getLob(),
 
 ### Community 158 - "hook-lib.mjs"
 Cohesion: 0.06
-Nodes (67): ACK_EXTS, ADVISORY_RULES, applyConfigSource(), applyDetectorConfigSource(), bumpEditCount(), clampByte(), clampGroupedToBudget(), clampToBudget() (+59 more)
+Nodes (56): ACK_EXTS, applyConfigSource(), applyDetectorConfigSource(), applyPatchText(), clampByte(), cloneDefaultConfig(), CO_SCAN_STYLE_NAMES, coLocatedStylesheets() (+48 more)
 
-### Community 159 - "post-port-round2/backend/app/settings_store.py"
-Cohesion: 0.06
-Nodes (63): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate (+55 more)
+### Community 159 - "post-port-round2/backend/app/api/routes/grouping_settings.py"
+Cohesion: 0.08
+Nodes (43): get_dedup_fields_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, post, PrioritizationTiersOut, put, RebuildGroupsResult (+35 more)
 
-### Community 160 - "routes/exceptions.py"
-Cohesion: 0.12
-Nodes (31): delete_exception(), download_template(), ExceptionOut, ExceptionUpsert, get_snow(), list_exceptions(), _out(), preview_import() (+23 more)
+### Community 160 - "find_matching_sop_rule"
+Cohesion: 0.47
+Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
 
 ### Community 161 - "VulnerabilityGroup"
 Cohesion: 0.05
-Nodes (60): Base, DeclarativeBase, Contact, Base, A person who should receive vulnerability digests. `lob_id` is the contact's…, EmailTemplate, Base, A digest email template: subject/body text plus the vulnerability scope it… (+52 more)
+Nodes (107): contact_tickets(), ingest_run(), post, Session, UUID, review_apply(), review_queue(), send_requests() (+99 more)
 
 ### Community 162 - "deadlines.py"
-Cohesion: 0.11
-Nodes (31): get_policy(), _int(), log_event(), node_criticality_of(), normalize_policy(), _notify_owner(), datetime, Session (+23 more)
+Cohesion: 0.07
+Nodes (48): Context that changes how a vulnerability is prioritized but is not itself a…, Base, What happened to a vulnerability, in order - status changes, follow-ups,…, VulnEvent, get_policy(), _int(), log_event(), node_criticality_of() (+40 more)
 
 ### Community 163 - "ScoreTrace"
 Cohesion: 0.12
@@ -1174,7 +1158,7 @@ Nodes (12): _NullTrace, Optional call-trace collector for a single prioritizatio
 
 ### Community 164 - "task-3-head/backend/app/models/__init__.py"
 Cohesion: 0.05
-Nodes (59): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+51 more)
+Nodes (54): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), Base (+46 more)
 
 ### Community 165 - "task-0-head/frontend/src/pages/SopRulesPage.tsx"
 Cohesion: 0.25
@@ -1184,9 +1168,9 @@ Nodes (10): createSopRule(), deleteSopRule(), listSopRules(), SopRule, updateSop
 Cohesion: 0.10
 Nodes (47): applyDetectionConfigSource(), clampByte(), cleanIgnoreValueDisplay(), cloneDetectionConfig(), cloneRawDetectionConfig(), colorIgnoreKey(), DEFAULT_DETECTION_CONFIG, DETECTOR_CONFIG_KEYS (+39 more)
 
-### Community 167 - "post-dark-theme/backend/app/api/routes/grouping_settings.py"
-Cohesion: 0.12
-Nodes (29): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+21 more)
+### Community 167 - "post-dark-theme/backend/app/prioritization/pipeline.py"
+Cohesion: 0.05
+Nodes (88): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+80 more)
 
 ### Community 168 - "css-cascade.mjs"
 Cohesion: 0.08
@@ -1197,20 +1181,20 @@ Cohesion: 0.16
 Nodes (26): analyzeSourceHint(), buildCandidatesForOp(), buildContextHintsByRef(), buildManualEditEvidence(), collectSearchFiles(), countOps(), decodeBasicHtml(), escapeRegExp() (+18 more)
 
 ### Community 170 - "manual-apply.mjs"
-Cohesion: 0.10
-Nodes (36): addOpToManualApplyChunk(), APPLY_EVENT_HARD_TIMEOUT_MS, APPLY_EVENT_SOFT_DEADLINE_MS, buildManualApplyAgentAction(), clearManualApplyTransaction(), collectManualApplyFiles(), compactManualApplyBatch(), compactManualApplyCandidates() (+28 more)
+Cohesion: 0.09
+Nodes (42): addOpToManualApplyChunk(), APPLY_EVENT_HARD_TIMEOUT_MS, APPLY_EVENT_SOFT_DEADLINE_MS, buildManualApplyAgentAction(), clearManualApplyTransaction(), collectManualApplyFiles(), compactManualApplyBatch(), compactManualApplyCandidates() (+34 more)
 
 ### Community 171 - "task-0-head/backend/app/api/routes/inventory.py"
-Cohesion: 0.08
-Nodes (41): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+33 more)
+Cohesion: 0.06
+Nodes (51): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+43 more)
 
 ### Community 172 - "live-wrap.mjs"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (38): hasGeneratedHeader(), HEADER_MARKERS, isGeneratedFile(), isGitIgnored(), resolveSourceTraits(), argVal(), buildInsertWrapperLines(), computeInsertLine() (+30 more)
 
 ### Community 173 - "task-2-head/backend/app/grouping/pipeline.py"
 Cohesion: 0.10
-Nodes (25): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+17 more)
+Nodes (27): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+19 more)
 
 ### Community 174 - "pre-dark-theme/frontend/src/pages/LobWorkspacePage.tsx"
 Cohesion: 0.07
@@ -1220,9 +1204,9 @@ Nodes (40): applyInventoryMapping(), ColumnMapping, deleteInventory(), getDashbo
 Cohesion: 0.07
 Nodes (50): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+42 more)
 
-### Community 176 - "get_ai_config"
-Cohesion: 0.11
-Nodes (29): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+21 more)
+### Community 176 - "post-dark-theme/backend/app/api/routes/ai_settings.py"
+Cohesion: 0.08
+Nodes (37): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+29 more)
 
 ### Community 177 - "dependencies"
 Cohesion: 0.05
@@ -1248,9 +1232,9 @@ Nodes (42): dependencies, axios, @emotion/react, @emotion/styled, @mui/icons-mat
 Cohesion: 0.05
 Nodes (42): dependencies, axios, @emotion/react, @emotion/styled, @mui/icons-material, @mui/material, @mui/x-data-grid, react (+34 more)
 
-### Community 183 - "task-1-head/backend/app/api/routes/ai_settings.py"
-Cohesion: 0.17
-Nodes (19): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+11 more)
+### Community 183 - "get_ai_config"
+Cohesion: 0.11
+Nodes (29): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+21 more)
 
 ### Community 184 - "dependencies"
 Cohesion: 0.05
@@ -1270,15 +1254,15 @@ Nodes (42): dependencies, axios, @emotion/react, @emotion/styled, @mui/icons-mat
 
 ### Community 188 - "routes/risk_context.py"
 Cohesion: 0.06
-Nodes (70): _apply(), control_options(), _control_out(), control_template(), create_control(), delete_control(), delete_telecom_intel(), _facts_for_groups() (+62 more)
+Nodes (72): _apply(), control_options(), _control_out(), control_template(), create_control(), delete_control(), delete_telecom_intel(), _facts_for_groups() (+64 more)
 
 ### Community 189 - "test_jira_sync.py"
 Cohesion: 0.05
-Nodes (69): get_jira_client(), JiraClient, JiraError, _plain_to_adf(), Exception, Response, Minimal Jira REST API v3 client for the Jira remediation channel.…, Create an issue in the configured project. Returns (key, browse_url). (+61 more)
+Nodes (70): get_jira_client(), JiraClient, JiraError, _plain_to_adf(), Exception, Response, Minimal Jira REST API v3 client for the Jira remediation channel.…, Create an issue in the configured project. Returns (key, browse_url). (+62 more)
 
 ### Community 190 - "hook-admin.mjs"
 Cohesion: 0.12
-Nodes (42): ACTIONS, addIgnoreFile(), addIgnoreRule(), addIgnoreValue(), DETECTOR_CONFIG_KEYS, detectorSection(), fileHasImpeccableHookMarker(), HOOK_MANIFEST_TARGETS (+34 more)
+Nodes (41): ACTIONS, addIgnoreFile(), addIgnoreRule(), addIgnoreValue(), DETECTOR_CONFIG_KEYS, detectorSection(), fileHasImpeccableHookMarker(), HOOK_MANIFEST_TARGETS (+33 more)
 
 ### Community 191 - "post-page-port/frontend/src/App.tsx"
 Cohesion: 0.10
@@ -1292,25 +1276,25 @@ Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror 
 Cohesion: 0.06
 Nodes (33): Adaptation Strategies, Assess Adaptation Challenge, Implement & Verify, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app), 1. Accessibility (VoiceOver / TalkBack) (+25 more)
 
-### Community 194 - "post-dark-theme/backend/app/grouping/pipeline.py"
-Cohesion: 0.13
-Nodes (26): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+18 more)
+### Community 194 - "task-1-head/backend/app/prioritization/pipeline.py"
+Cohesion: 0.10
+Nodes (30): _breakdown_dict(), _bucket_floor(), _build_rationale(), _collect_plugin_ids(), _evidence_set(), _joined_instances_query(), RawFinding, ScoreBreakdown (+22 more)
 
 ### Community 195 - "parse_nessus_csv_file"
 Cohesion: 0.17
 Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+10 more)
 
-### Community 196 - "backend/app/api/routes/scoring_weights.py"
-Cohesion: 0.14
-Nodes (25): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+17 more)
+### Community 196 - "get_setting"
+Cohesion: 0.10
+Nodes (30): EpssCache, KevEntry, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., _fetch_epss_batch(), get_epss_scores(), retry, Session (+22 more)
 
 ### Community 197 - "detect-antipatterns.mjs"
-Cohesion: 0.13
-Nodes (34): confirm(), detectCli(), dim(), fileUrlToLocalPath(), formatAdvisorySection(), formatFindings(), formatFindingsBody(), formatFindingSummary() (+26 more)
+Cohesion: 0.12
+Nodes (36): confirm(), detectCli(), dim(), fileUrlToLocalPath(), formatAdvisorySection(), formatFindings(), formatFindingsBody(), formatFindingSummary() (+28 more)
 
 ### Community 198 - "task-3-head/backend/app/api/routes/inventory.py"
-Cohesion: 0.07
-Nodes (44): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+36 more)
+Cohesion: 0.08
+Nodes (41): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+33 more)
 
 ### Community 199 - "task-0-base/frontend/src/pages/VulnerabilityGroupsPage.tsx"
 Cohesion: 0.09
@@ -1336,9 +1320,9 @@ Nodes (30): getHost(), getReprioritizeStatus(), getVulnerabilityGroup(), notifyO
 Cohesion: 0.07
 Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.… (+36 more)
 
-### Community 205 - "task-0-head/backend/app/api/routes/grouping_settings.py"
+### Community 205 - "runHook"
 Cohesion: 0.14
-Nodes (25): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+17 more)
+Nodes (29): ALLOWED_EXTS, appendDesignSystemNote(), bumpEditCount(), dedupeAgainstCache(), depthIsSet(), designSystemOptions(), ensureFile(), ensureSession() (+21 more)
 
 ### Community 206 - "post-dark-theme/frontend/src/App.tsx"
 Cohesion: 0.10
@@ -1348,17 +1332,17 @@ Nodes (27): AssetFilters, createLob(), deleteLob(), Finding, getRankTestStatus()
 Cohesion: 0.17
 Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+10 more)
 
-### Community 208 - "post-port-round2/backend/app/api/routes/scans.py"
-Cohesion: 0.06
-Nodes (54): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+46 more)
+### Community 208 - "post-port-round2/backend/app/ingestion/pipeline.py"
+Cohesion: 0.10
+Nodes (32): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+24 more)
 
-### Community 209 - "find_matching_sop_rule"
-Cohesion: 0.47
-Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
+### Community 209 - "backend/app/api/routes/scoring_weights.py"
+Cohesion: 0.14
+Nodes (25): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+17 more)
 
-### Community 210 - "task-0-head/frontend/src/pages/AiSettingsPage.tsx"
-Cohesion: 0.17
-Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), rebuildGroups(), testAiConnection(), updateAiSettings(), updateDedupFields() (+9 more)
+### Community 210 - "applyEditing"
+Cohesion: 0.09
+Nodes (30): addManualContextText(), applyEditing(), buildLocatorForLeaf(), canRestoreManualEditElement(), contextElementForManualEdit(), copyEditContainerContext(), copyEditLeafContext(), cssIdent() (+22 more)
 
 ### Community 211 - "SKILL.md"
 Cohesion: 0.07
@@ -1373,8 +1357,8 @@ Cohesion: 0.15
 Nodes (33): buildColor(), CANONICAL_SECTIONS, collectBullets(), collectColorValues(), collectParagraphs(), detectFormat(), extractColors(), extractComponents() (+25 more)
 
 ### Community 214 - "mountSvelteComponentVariant"
-Cohesion: 0.16
-Nodes (19): acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), commitAcceptedSvelteComponentToDom(), componentModuleCandidates(), describeMountFailure(), detectDevServerBase(), ensureAcceptedDomClean(), findAcceptedRuntimeWrappers() (+11 more)
+Cohesion: 0.11
+Nodes (26): acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), clearMountErrorCard(), commitAcceptedSvelteComponentToDom(), componentModuleCandidates(), describeMountFailure(), detectDevServerBase(), ensureAcceptedDomClean() (+18 more)
 
 ### Community 215 - "pre-dark-theme/frontend/src/theme/stitch.ts"
 Cohesion: 0.11
@@ -1382,11 +1366,11 @@ Nodes (26): AssetFilters, getRankTestStatus(), listUniqueVulnerabilities(), star
 
 ### Community 216 - "backend/app/api/routes/ai_settings.py"
 Cohesion: 0.10
-Nodes (31): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+23 more)
+Nodes (29): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+21 more)
 
-### Community 217 - "manual-edit-routes.mjs"
-Cohesion: 0.19
-Nodes (19): args, cwd, pageUrlFilter, remaining, compactManualLogText(), summarizeManualApplyFailures(), summarizeManualDiagnostics(), summarizeManualLogFile() (+11 more)
+### Community 217 - "test_node_criticality.py"
+Cohesion: 0.14
+Nodes (18): NormalizedFinding, Base, One row per host+plugin record, exactly as extracted from the scan file., Cleaned/derived fields used by dedup and prioritization. 1:1 with RawFinding., RawFinding, Just the 1-10 value - see resolve_node_criticality_detail for how it is chosen., resolve_node_criticality(), group_with_host() (+10 more)
 
 ### Community 218 - "task-0-head/frontend/src/pages/ExploitabilitySettingsPage.tsx"
 Cohesion: 0.12
@@ -1396,13 +1380,13 @@ Nodes (19): ApiKeyStatus, ExploitIntelSettings, ExploitIntelSettingsUpdate, Expl
 Cohesion: 0.07
 Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
-### Community 220 - "rank_with_ollama"
-Cohesion: 0.16
-Nodes (18): _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem, RankResult, AI batch ranking of already-prioritized vulnerability groups via Ollama.…, Always returns a complete RankResult: AI order when Ollama cooperates,… (+10 more)
+### Community 220 - "parse_nessus_csv_file"
+Cohesion: 0.17
+Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+10 more)
 
-### Community 221 - "VulnerabilityGroupOut"
+### Community 221 - "filterFindings"
 Cohesion: 0.16
-Nodes (19): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+11 more)
+Nodes (20): ADVISORY_RULES, clampGroupedToBudget(), clampToBudget(), cleanIgnoreValueDisplay(), directiveFooter(), extractFindingIgnoreValue(), extractFindingIgnoreValueRaw(), extractMotionIgnoreValue() (+12 more)
 
 ### Community 222 - "task-0-base/frontend/src/pages/ExploitabilitySettingsPage.tsx"
 Cohesion: 0.12
@@ -1437,12 +1421,12 @@ Cohesion: 0.12
 Nodes (25): ConsoleDrawer(), Funnel(), cvssClass(), CvssPill(), Icon(), IconName, PATHS, SeverityPill() (+17 more)
 
 ### Community 230 - "post-page-port/backend/app/prioritization/pipeline.py"
-Cohesion: 0.06
-Nodes (62): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem (+54 more)
+Cohesion: 0.07
+Nodes (55): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem (+47 more)
 
 ### Community 231 - "post-port-round2/backend/app/api/routes/inventory.py"
-Cohesion: 0.08
-Nodes (38): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+30 more)
+Cohesion: 0.07
+Nodes (46): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+38 more)
 
 ### Community 232 - "post-port-round2/frontend/src/components/tables/templateColumns.tsx"
 Cohesion: 0.09
@@ -1461,8 +1445,8 @@ Cohesion: 0.14
 Nodes (30): applyMockWrites(), buildCopyEditBatchPrompt(), checkFrameworkSourceSyntax(), chooseCopyEditAgent(), COMMAND_AUTH_CACHE, commandAuthed(), commandExists(), compactBatchForPrompt() (+22 more)
 
 ### Community 236 - "post-page-port/backend/app/api/routes/lobs.py"
-Cohesion: 0.07
-Nodes (40): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+32 more)
+Cohesion: 0.10
+Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
 
 ### Community 237 - "post-port-round2/backend/app/api/routes/lobs.py"
 Cohesion: 0.10
@@ -1473,40 +1457,40 @@ Cohesion: 0.10
 Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
 
 ### Community 239 - "task-0-head/backend/app/api/routes/lobs.py"
-Cohesion: 0.07
-Nodes (40): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+32 more)
+Cohesion: 0.10
+Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
 
 ### Community 240 - "task-1-head/backend/app/api/routes/lobs.py"
-Cohesion: 0.07
-Nodes (40): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+32 more)
+Cohesion: 0.10
+Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
 
 ### Community 241 - "task-2-head/backend/app/api/routes/lobs.py"
 Cohesion: 0.07
 Nodes (40): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+32 more)
 
 ### Community 242 - "task-3-head/backend/app/api/routes/lobs.py"
-Cohesion: 0.07
-Nodes (40): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+32 more)
+Cohesion: 0.10
+Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
 
 ### Community 243 - "critique-storage.mjs"
 Cohesion: 0.17
 Nodes (22): coerceSlug(), listSnapshotsForSlug(), main(), nowFilenameStamp(), parseFrontmatter(), readLatestSnapshot(), readTrend(), serializeFrontmatter() (+14 more)
 
-### Community 244 - "task-1-head/backend/app/grouping/pipeline.py"
-Cohesion: 0.12
-Nodes (27): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+19 more)
+### Community 244 - "manual-edit-routes.mjs"
+Cohesion: 0.21
+Nodes (16): scrubManualEditsAgainstFile(), scrubManualEditsAgainstOriginalBlock(), args, cwd, pageUrlFilter, remaining, summarizePendingManualEditBatch(), countByPage() (+8 more)
 
 ### Community 245 - "post-page-port/frontend/src/components/tables/templateColumns.tsx"
 Cohesion: 0.10
 Nodes (26): SOLUTION_STATUS_OPTIONS, BoolCell(), EMPTY, LongTextCell(), PriorityCell(), SEVERITY_ORDER, SeverityCell(), SeverityCountsCell() (+18 more)
 
 ### Community 246 - "ValueError"
-Cohesion: 0.13
-Nodes (8): field_validator, field_validator, field_validator, field_validator, field_validator, field_validator, field_validator, ValueError
+Cohesion: 0.11
+Nodes (9): field_validator, field_validator, field_validator, field_validator, field_validator, field_validator, field_validator, field_validator (+1 more)
 
 ### Community 247 - "frameworks/index.mjs"
-Cohesion: 0.18
-Nodes (10): COMMENT_SYNTAXES, FRAMEWORKS, INJECT_KINDS, PATCH_UNDOERS, PREVIEW_MODES, SOURCE_TRAIT_DEFAULTS, STYLE_MODES, TAG_PATCH_KIND (+2 more)
+Cohesion: 0.14
+Nodes (13): astro, COMMENT_SYNTAXES, FRAMEWORKS, INJECT_KINDS, PATCH_UNDOERS, PREVIEW_MODES, SOURCE_TRAIT_DEFAULTS, STYLE_MODES (+5 more)
 
 ### Community 248 - "pre-dark-theme/frontend/src/pages/UniqueVulnerabilitiesPage.tsx"
 Cohesion: 0.12
@@ -1524,13 +1508,13 @@ Nodes (21): BatchScoreResult, getHost(), PriorityPreview, stopPrioritization(), 
 Cohesion: 0.07
 Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
-### Community 252 - "pre-dark-theme/backend/app/settings_store.py"
-Cohesion: 0.07
-Nodes (59): ExploitIntelSettingsUpdate, put, update_exploit_intel_settings(), get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate (+51 more)
+### Community 252 - "pre-dark-theme/backend/app/prioritization/pipeline.py"
+Cohesion: 0.05
+Nodes (92): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+84 more)
 
 ### Community 253 - "post-dark-theme/backend/app/api/routes/templates.py"
-Cohesion: 0.14
-Nodes (19): create_field(), delete_field(), list_fields(), delete, patch, post, Session, UUID (+11 more)
+Cohesion: 0.11
+Nodes (22): create_field(), delete_field(), list_fields(), delete, patch, post, Session, UUID (+14 more)
 
 ### Community 254 - "task-0-base/backend/app/grouping/pipeline.py"
 Cohesion: 0.12
@@ -1548,9 +1532,9 @@ Nodes (26): buildHtmlPatternCorpora(), checkHtmlPatterns(), collectCssCustomProp
 Cohesion: 0.17
 Nodes (26): clearStoredManualApplyState(), fetchPendingCount(), handleManualEditActivity(), hidePendingApplyDock(), manualApplyLoadingText(), manualApplyStateKey(), manualEditEventForCurrentPage(), numberOrNull() (+18 more)
 
-### Community 258 - "routes/remediation.py"
-Cohesion: 0.08
-Nodes (46): contact_tickets(), ingest_run(), post, Session, UUID, review_apply(), review_queue(), send_requests() (+38 more)
+### Community 258 - "parse_nessus_csv_file"
+Cohesion: 0.17
+Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+10 more)
 
 ### Community 259 - "task-3-head/frontend/src/pages/AiSettingsPage.tsx"
 Cohesion: 0.17
@@ -1561,12 +1545,12 @@ Cohesion: 0.24
 Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
 
 ### Community 261 - "test_scan_lifecycle.py"
-Cohesion: 0.10
-Nodes (42): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+34 more)
+Cohesion: 0.35
+Nodes (16): _group(), host(), ingest(), nessus(), fixture, Rescans end to end: real .nessus files through run_ingestion, then asset…, Runs a file through the real ingestion against the test transaction., _states() (+8 more)
 
-### Community 262 - "resolveLiveInjectionAnchor"
-Cohesion: 0.22
-Nodes (15): buildSvelteExpressionTextMap(), buildSveltePropValuesFromLiveElement(), buildSveltePropValuesV2(), cloneWithoutElements(), collectTextNodes(), collectVisibleTexts(), cssEscapeIdent(), elementMatchesOriginalMarkup() (+7 more)
+### Community 262 - "rank_with_ollama"
+Cohesion: 0.16
+Nodes (18): _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem, RankResult, AI batch ranking of already-prioritized vulnerability groups via Ollama.…, Always returns a complete RankResult: AI order when Ollama cooperates,… (+10 more)
 
 ### Community 263 - "svelte-ast.mjs"
 Cohesion: 0.22
@@ -1576,17 +1560,17 @@ Nodes (20): Analysis, analyzeAttributes(), analyzeFragment(), analyzeNode(), ana
 Cohesion: 0.14
 Nodes (17): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patch, post, Session, SopRuleCreate (+9 more)
 
-### Community 265 - "post-page-port/backend/app/api/routes/ai_settings.py"
-Cohesion: 0.17
-Nodes (19): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+11 more)
+### Community 265 - "get_ai_config"
+Cohesion: 0.11
+Nodes (29): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+21 more)
 
 ### Community 266 - "task-2-head/frontend/src/pages/ExploitabilitySettingsPage.tsx"
 Cohesion: 0.12
 Nodes (19): ApiKeyStatus, ExploitIntelSettings, ExploitIntelSettingsUpdate, ExploitTestResult, getExploitIntelSettings(), IntelSourceId, IntelSourceStatus, listIntelSources() (+11 more)
 
-### Community 267 - "post-port-round2/backend/app/api/routes/ai_settings.py"
+### Community 267 - "get_ai_config"
 Cohesion: 0.17
-Nodes (19): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+11 more)
+Nodes (21): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+13 more)
 
 ### Community 268 - "post-port-round2/backend/app/api/routes/sop_rules.py"
 Cohesion: 0.14
@@ -1600,9 +1584,9 @@ Nodes (17): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patc
 Cohesion: 0.14
 Nodes (17): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patch, post, Session, SopRuleCreate (+9 more)
 
-### Community 271 - "task-0-head/backend/app/api/routes/ai_settings.py"
-Cohesion: 0.08
-Nodes (38): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+30 more)
+### Community 271 - "get_ai_config"
+Cohesion: 0.11
+Nodes (29): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+21 more)
 
 ### Community 272 - "task-0-head/backend/app/api/routes/sop_rules.py"
 Cohesion: 0.14
@@ -1624,9 +1608,9 @@ Nodes (17): create_sop_rule(), delete_sop_rule(), list_sop_rules(), delete, patc
 Cohesion: 0.09
 Nodes (22): Assess Onboarding Needs, Context Over Ceremony, Contextual Help, Design Onboarding Experiences, Documentation & Help, Empty State Design, Feature Discovery & Adoption, Guided Tours & Walkthroughs (+14 more)
 
-### Community 277 - "LineOfBusiness"
-Cohesion: 0.10
-Nodes (23): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+15 more)
+### Community 277 - "post-dark-theme/backend/app/api/routes/lobs.py"
+Cohesion: 0.08
+Nodes (36): create_lob(), delete_lob(), get_lob(), list_lobs(), delete, LineOfBusinessCreate, LineOfBusinessOut, LineOfBusinessUpdate (+28 more)
 
 ### Community 278 - "post-page-port/backend/app/api/routes/templates.py"
 Cohesion: 0.14
@@ -1661,8 +1645,8 @@ Cohesion: 0.14
 Nodes (19): create_field(), delete_field(), list_fields(), delete, patch, post, Session, UUID (+11 more)
 
 ### Community 286 - "task-2-head/backend/app/api/routes/ai_settings.py"
-Cohesion: 0.16
-Nodes (20): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+12 more)
+Cohesion: 0.17
+Nodes (19): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+11 more)
 
 ### Community 287 - "task-2-head/backend/app/api/routes/templates.py"
 Cohesion: 0.14
@@ -1677,20 +1661,20 @@ Cohesion: 0.18
 Nodes (20): applySvelteKitLiveAdapter(), buildSvelteLiveRootComponent(), defaultSvelteLayout(), detectSvelteKitProject(), ensureSvelteLiveRootComponent(), escapeRegExp(), fileIncludes(), findSvelteKitAppHtml() (+12 more)
 
 ### Community 290 - "tanstack-adapter.mjs"
-Cohesion: 0.16
-Nodes (20): tanstackStart, applyTanStackLiveAdapter(), buildTanStackLiveRootComponent(), detectTanStackStartProject(), escapeRegExp(), findRootRouteFile(), insertAfterLastImport(), isManagedComponent() (+12 more)
+Cohesion: 0.15
+Nodes (21): buildLiveScriptSrc(), tanstackStart, applyTanStackLiveAdapter(), buildTanStackLiveRootComponent(), detectTanStackStartProject(), escapeRegExp(), findRootRouteFile(), insertAfterLastImport() (+13 more)
 
 ### Community 291 - "post-dark-theme/backend/app/api/routes/inventory.py"
 Cohesion: 0.10
-Nodes (34): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+26 more)
+Nodes (33): apply_mapping(), delete_inventory(), get_inventory(), list_inventory(), list_records(), list_unmatched_scan_hosts(), BackgroundTasks, ColumnMappingIn (+25 more)
 
 ### Community 292 - "post-port-round2/frontend/src/components/layout/AppShell.tsx"
 Cohesion: 0.13
 Nodes (13): AppShell(), isActive(), RAIL, RailItem, NavItem, PRIMARY_NAV, SETTINGS_NAV, SETTINGS_NAV_ITEMS (+5 more)
 
 ### Community 293 - "pre-dark-theme/backend/app/api/routes/ai_settings.py"
-Cohesion: 0.17
-Nodes (19): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+11 more)
+Cohesion: 0.16
+Nodes (20): get_ai_models(), get_ai_settings(), AiModelsOut, AiSettingsOut, AiSettingsUpdate, AiTestOut, post, put (+12 more)
 
 ### Community 294 - "The Toolkit"
 Cohesion: 0.10
@@ -1708,13 +1692,13 @@ Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFi
 Cohesion: 0.07
 Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.… (+36 more)
 
-### Community 298 - "frontend/src/data/demo.ts"
-Cohesion: 0.17
-Nodes (10): DEMO_FUNNEL, DEMO_LOB, DEMO_LOBS, DEMO_PLANS, DEMO_VULNERABILITIES, DemoLob, DemoPlan, DemoSeverity (+2 more)
+### Community 298 - "frontend/src/components/uvm/Icon.tsx"
+Cohesion: 0.07
+Nodes (32): getSystemNotifications(), SystemNotification, SystemNotifications, keyOf(), LEVEL, NotificationCenter(), NotificationRow(), readDismissed() (+24 more)
 
-### Community 299 - "captureElementToBlob"
-Cohesion: 0.15
-Nodes (18): averageRgb01(), captureElementFromRenderedAncestor(), captureElementToBlob(), compileShader(), cssColorToRgb01(), dominantRgb01(), findBackdropAncestor(), findShaderProxyCaptureRoot() (+10 more)
+### Community 299 - "task-0-head/frontend/src/pages/AiSettingsPage.tsx"
+Cohesion: 0.17
+Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), rebuildGroups(), testAiConnection(), updateAiSettings(), updateDedupFields() (+9 more)
 
 ### Community 300 - "task-2-head/frontend/src/pages/AiSettingsPage.tsx"
 Cohesion: 0.17
@@ -1724,17 +1708,17 @@ Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), reb
 Cohesion: 0.17
 Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), rebuildGroups(), testAiConnection(), updateAiSettings(), updateDedupFields() (+9 more)
 
-### Community 302 - "resolveLengthPx"
-Cohesion: 0.17
-Nodes (17): checkElementIconTile(), checkElementIconTileDOM(), checkIconTile(), checkKickerAboveHeading(), checkKickerAboveHeadingDOM(), checkKickerAboveHeadingFromDoc(), checkNumberedSectionLabels(), checkNumberedSectionLabelsDOM() (+9 more)
+### Community 302 - "post-port-round2/backend/app/api/routes/scans.py"
+Cohesion: 0.18
+Nodes (17): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+9 more)
 
 ### Community 303 - "post-dark-theme/backend/app/api/routes/dashboard.py"
 Cohesion: 0.21
 Nodes (15): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+7 more)
 
 ### Community 304 - "task-2-head/backend/app/prioritization/exploit_intel.py"
-Cohesion: 0.09
-Nodes (35): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.… (+27 more)
+Cohesion: 0.07
+Nodes (44): EpssCache, ExploitRef, GreyNoiseCache, KevEntry, Base, Local mirror of FIRST.org EPSS scores, keyed by CVE, refreshed on a TTL., Local mirror of the CISA Known Exploited Vulnerabilities catalog, keyed by CVE., Bulk 'a public exploit/PoC exists' + VulnCheck KEV membership, keyed by CVE.… (+36 more)
 
 ### Community 305 - "post-dark-theme/frontend/src/pages/AiSettingsPage.tsx"
 Cohesion: 0.17
@@ -1744,17 +1728,17 @@ Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), reb
 Cohesion: 0.17
 Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), rebuildGroups(), testAiConnection(), updateAiSettings(), updateDedupFields() (+9 more)
 
-### Community 307 - "impeccable-paths.mjs"
-Cohesion: 0.06
-Nodes (57): resolveProjectRoot(), CRITIQUE_DIR, firstExisting(), getDesignSidecarCandidates(), getDesignSidecarPath(), getImpeccableDir(), getLegacyLiveAnnotationsDir(), getLegacyLiveConfigPath() (+49 more)
+### Community 307 - "session-store.mjs"
+Cohesion: 0.10
+Nodes (33): getLegacyLiveSessionsDir(), readLiveServerInfo(), safeSessionId(), FORBIDDEN, verifyAcceptedFile(), completeCli(), completeThroughServer(), parseArgs() (+25 more)
 
 ### Community 308 - "task-2-head/backend/app/prioritization/pipeline.py"
-Cohesion: 0.07
-Nodes (61): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem (+53 more)
+Cohesion: 0.06
+Nodes (82): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+74 more)
 
 ### Community 309 - "task-2-head/backend/app/api/routes/vulnerability_groups.py"
 Cohesion: 0.06
-Nodes (58): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+50 more)
+Nodes (57): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+49 more)
 
 ### Community 310 - "post-port-round2/frontend/src/pages/AiSettingsPage.tsx"
 Cohesion: 0.17
@@ -1764,9 +1748,9 @@ Nodes (17): AiTestResult, getAiSettings(), getDedupFields(), listAiModels(), reb
 Cohesion: 0.17
 Nodes (18): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+10 more)
 
-### Community 312 - "post-dark-theme/backend/app/settings_store.py"
+### Community 312 - "post-dark-theme/backend/app/prioritization/scoring.py"
 Cohesion: 0.07
-Nodes (53): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+45 more)
+Nodes (50): _config_out(), get_config(), preview_score(), post, put, ScorePreviewIn, ScorePreviewOut, ScoringConfigBody (+42 more)
 
 ### Community 313 - "pre-dark-theme/frontend/src/pages/AiSettingsPage.tsx"
 Cohesion: 0.17
@@ -1784,13 +1768,13 @@ Nodes (12): BatchScoreResult, PriorityPreview, PRIORITY_SOURCE_LABEL, RankedResu
 Cohesion: 0.12
 Nodes (19): ApiKeyStatus, ExploitIntelSettings, ExploitIntelSettingsUpdate, ExploitTestResult, getExploitIntelSettings(), IntelSourceId, IntelSourceStatus, listIntelSources() (+11 more)
 
-### Community 317 - "task-1-head/backend/app/api/routes/grouping_settings.py"
-Cohesion: 0.14
-Nodes (24): get_dedup_fields_setting(), get_node_type_criticality_setting(), get_prioritization_tiers_setting(), DedupFieldsOut, DedupFieldsUpdate, NodeTypeCriticalityOut, NodeTypeCriticalityUpdate, post (+16 more)
+### Community 317 - "rank_with_ollama"
+Cohesion: 0.16
+Nodes (18): _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem, RankResult, AI batch ranking of already-prioritized vulnerability groups via Ollama.…, Always returns a complete RankResult: AI order when Ollama cooperates,… (+10 more)
 
-### Community 318 - "fetch"
-Cohesion: 0.39
-Nodes (7): coerce(), fetch(), html_of(), main(), Pull screenshots + HTML out of a Stitch generate_screen_from_text response.…, Stitch returns some nested fields as Python-repr strings rather than JSON., The markup, which Stitch hands back as a file reference rather than inline…
+### Community 318 - "parseAnyColor"
+Cohesion: 0.17
+Nodes (16): checkCreamPalette(), checkTextOcclusionDOM(), creamFromClassList(), elementDirectText(), hslToRgb(), hwbToRgb(), isCreamColor(), isLayeredElement() (+8 more)
 
 ### Community 319 - "checkElementDesignSystemDOM"
 Cohesion: 0.15
@@ -1800,13 +1784,13 @@ Nodes (16): browserColorsClose(), browserDesignSystemConfig(), browserFindingsFr
 Cohesion: 0.16
 Nodes (18): _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem, RankResult, AI batch ranking of already-prioritized vulnerability groups via Ollama.…, Always returns a complete RankResult: AI order when Ollama cooperates,… (+10 more)
 
-### Community 321 - "routes/tenable_sc.py"
-Cohesion: 0.22
-Nodes (15): get_settings(), options(), _out(), put_settings(), BaseModel, ExploitTestOut, post, put (+7 more)
+### Community 321 - "task-3-head/backend/app/grouping/pipeline.py"
+Cohesion: 0.09
+Nodes (36): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+28 more)
 
 ### Community 322 - "live-inject.mjs"
 Cohesion: 0.12
-Nodes (30): describeInjectArtifacts(), frameworkIgnorePatterns(), resolveFramework(), appendOriginToDirective(), buildTagBlock(), commentClose(), commentOpen(), detectLineEnding() (+22 more)
+Nodes (31): describeInjectArtifacts(), frameworkIgnorePatterns(), resolveFramework(), appendOriginToDirective(), buildTagBlock(), commentClose(), commentOpen(), detectLineEnding() (+23 more)
 
 ### Community 323 - "journal.mjs"
 Cohesion: 0.30
@@ -1816,53 +1800,53 @@ Nodes (13): clearInjectJournal(), healArtifact(), healInjectJournal(), INJECT_JO
 Cohesion: 0.23
 Nodes (13): BatchScoreResult, PriorityPreview, stopPrioritization(), PRIORITY_SOURCE_LABEL, RankedResultsTable(), ResultCard(), sortByAiRank(), sourceLabel() (+5 more)
 
-### Community 325 - "CountBucket"
-Cohesion: 0.28
-Nodes (15): DigestGroupRow, DigestRecipient, EmailTemplateCreate, EmailTemplatePreview, EmailTemplateUpdate, BaseModel, A field an admin can filter a digest's vulnerability scope on. source: "group"…, A live scope, sent while the admin is still building it (no template row yet). (+7 more)
+### Community 325 - "palette.mjs"
+Cohesion: 0.21
+Nodes (9): args, buildWeights(), fmtOklch(), hashUnit(), pickSeed(), seed, SEEDS, weightedPick() (+1 more)
 
 ### Community 326 - "live.mjs"
-Cohesion: 0.12
-Nodes (26): parseCliOptions(), resolveTargetSelection(), parseTargetOptions(), parseTargetPath(), TargetArgError, __dirname, ensureServerRunning(), globToRegex() (+18 more)
+Cohesion: 0.20
+Nodes (19): resolveTargetSelection(), __dirname, ensureServerRunning(), globToRegex(), acceptInstructions(), bootInstructions(), deferredWrapperInstructions(), generateInstructions() (+11 more)
 
 ### Community 327 - "task-0-base/frontend/src/pages/RankedResultsPage.tsx"
 Cohesion: 0.23
 Nodes (13): BatchScoreResult, PriorityPreview, stopPrioritization(), PRIORITY_SOURCE_LABEL, RankedResultsTable(), ResultCard(), sortByAiRank(), sourceLabel() (+5 more)
 
 ### Community 328 - "detect-utils.mjs"
-Cohesion: 0.25
-Nodes (14): astro, detectAstroProject(), fileExists(), findConfigFile(), firstExistingFile(), hasAnyDependency(), literalConfigFiles(), readPackageDeps() (+6 more)
+Cohesion: 0.38
+Nodes (10): detectAstroProject(), fileExists(), findConfigFile(), firstExistingFile(), hasAnyDependency(), literalConfigFiles(), readPackageDeps(), detectNextProject() (+2 more)
 
-### Community 329 - "is_overdue"
-Cohesion: 0.32
-Nodes (13): remediation_aging(), is_overdue(), datetime, VulnerabilityGroup, Aging clock and SLA thresholds. Age runs from the last status update, else…, ticket_age_days(), _t(), test_age_none_when_never_sent() (+5 more)
+### Community 329 - "generation-preflight.mjs"
+Cohesion: 0.35
+Nodes (9): buildGenerationPreflight(), compactError(), execFileAsync, insertTarget(), normalizeTarget(), replaceTarget(), runGenerationPreflight(), sourceResolutionCache (+1 more)
 
 ### Community 330 - "routes/contact_types.py"
-Cohesion: 0.17
-Nodes (20): create_contact_type(), delete_contact_type(), list_contact_types(), delete, patch, post, Session, UUID (+12 more)
+Cohesion: 0.22
+Nodes (17): create_contact_type(), delete_contact_type(), list_contact_types(), delete, patch, post, Session, UUID (+9 more)
 
 ### Community 331 - "routes/system.py"
 Cohesion: 0.22
 Nodes (16): _band(), _elapsed(), _email_item(), _feed_items(), list_notifications(), Session, _ranking_item(), Pipeline health, as one feed the notification centre can render. Prioritization… (+8 more)
 
 ### Community 332 - "backend/app/api/routes/dashboard.py"
-Cohesion: 0.08
-Nodes (51): _count_buckets(), _count_if(), _counts_by(), _dimension_rows(), _field_expr(), get_breakdown(), get_dashboard_activity(), get_dashboard_metrics() (+43 more)
+Cohesion: 0.06
+Nodes (64): _count_buckets(), _count_if(), _counts_by(), _dimension_rows(), _field_expr(), get_breakdown(), get_dashboard_activity(), get_dashboard_metrics() (+56 more)
 
 ### Community 333 - "task-0-head/frontend/src/pages/RankedResultsPage.tsx"
 Cohesion: 0.23
 Nodes (13): BatchScoreResult, PriorityPreview, stopPrioritization(), PRIORITY_SOURCE_LABEL, RankedResultsTable(), ResultCard(), sortByAiRank(), sourceLabel() (+5 more)
 
 ### Community 334 - "post-page-port/backend/app/api/routes/dashboard.py"
-Cohesion: 0.14
-Nodes (22): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+14 more)
-
-### Community 335 - "badgeInk"
 Cohesion: 0.12
-Nodes (23): createTemplateField(), deleteScan(), deleteTemplateField(), getRankTestStatus(), listFindings(), listLobs(), listScans(), listUniqueVulnerabilities() (+15 more)
+Nodes (26): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+18 more)
 
-### Community 336 - "pre-dark-theme/backend/app/api/routes/dashboard.py"
-Cohesion: 0.22
-Nodes (16): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+8 more)
+### Community 335 - "post-port-round2/frontend/src/pages/PrioritizationTestPage.tsx"
+Cohesion: 0.16
+Nodes (13): createTemplateField(), deleteTemplateField(), getRankTestStatus(), listUniqueVulnerabilities(), startRankTestRun(), updateTemplateField(), PageHeader(), PrioritizationTestPage() (+5 more)
+
+### Community 336 - "VulnerabilityGroup"
+Cohesion: 0.06
+Nodes (39): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+31 more)
 
 ### Community 337 - "task-0-base/backend/app/api/routes/dashboard.py"
 Cohesion: 0.12
@@ -1872,33 +1856,33 @@ Nodes (26): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(
 Cohesion: 0.18
 Nodes (14): App(), AppShell(), NAV, NavItem, PRIMARY_NAV, primaryNavValue(), SETTINGS_NAV, SETTINGS_NAV_ITEMS (+6 more)
 
-### Community 339 - "task-0-head/backend/app/main.py"
-Cohesion: 0.09
-Nodes (35): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+27 more)
+### Community 339 - "task-0-head/backend/app/api/routes/dashboard.py"
+Cohesion: 0.22
+Nodes (16): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+8 more)
 
 ### Community 340 - "task-0-head/frontend/src/App.tsx"
 Cohesion: 0.18
 Nodes (14): App(), AppShell(), NAV, NavItem, PRIMARY_NAV, primaryNavValue(), SETTINGS_NAV, SETTINGS_NAV_ITEMS (+6 more)
 
 ### Community 341 - "task-1-head/backend/app/api/routes/dashboard.py"
-Cohesion: 0.12
-Nodes (26): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+18 more)
+Cohesion: 0.22
+Nodes (16): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+8 more)
 
 ### Community 342 - "task-1-head/frontend/src/App.tsx"
 Cohesion: 0.18
 Nodes (14): App(), AppShell(), NAV, NavItem, PRIMARY_NAV, primaryNavValue(), SETTINGS_NAV, SETTINGS_NAV_ITEMS (+6 more)
 
 ### Community 343 - "task-2-head/backend/app/api/routes/dashboard.py"
-Cohesion: 0.22
-Nodes (16): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+8 more)
+Cohesion: 0.12
+Nodes (26): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+18 more)
 
 ### Community 344 - "task-2-head/frontend/src/App.tsx"
 Cohesion: 0.18
 Nodes (14): App(), AppShell(), NAV, NavItem, PRIMARY_NAV, primaryNavValue(), SETTINGS_NAV, SETTINGS_NAV_ITEMS (+6 more)
 
-### Community 345 - "task-3-head/backend/app/api/routes/dashboard.py"
-Cohesion: 0.12
-Nodes (26): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+18 more)
+### Community 345 - "VulnerabilityGroup"
+Cohesion: 0.06
+Nodes (39): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(), CountBucket, DashboardBreakdown, DashboardSummary, Session (+31 more)
 
 ### Community 346 - "task-3-head/frontend/src/App.tsx"
 Cohesion: 0.18
@@ -1913,8 +1897,8 @@ Cohesion: 0.14
 Nodes (16): checkElementOversizedH1(), checkElementOversizedH1DOM(), checkElementQuality(), checkElementQualityDOM(), checkOversizedH1(), checkQuality(), colorsNearlyMatch(), cssColorAlpha() (+8 more)
 
 ### Community 349 - "collectBrowserFindings"
-Cohesion: 0.16
-Nodes (19): browserFindingsFromMap(), checkEdgeFlushCardsDOM(), checkElementBlinkingCursorDOM(), checkElementPseudoStripeDOM(), checkElementTextOverflowDOM(), checkFirstViewportColumnOverflowDOM(), checkHeadingRhythmDOM(), checkLayout() (+11 more)
+Cohesion: 0.15
+Nodes (21): browserFindingsFromMap(), checkBorders(), checkEdgeFlushCardsDOM(), checkElementBlinkingCursorDOM(), checkElementBorders(), checkElementBordersDOM(), checkElementPseudoStripeDOM(), checkElementTextOverflowDOM() (+13 more)
 
 ### Community 351 - "Task 4 Report: Rename to "Unique Vulnerabilities" and drop Status from the UI"
 Cohesion: 0.11
@@ -1952,17 +1936,17 @@ Nodes (14): Accessibility and control, Choose material by meaning, Find the job,
 Cohesion: 0.12
 Nodes (16): 1. Read the screenshot (if present), 2. Wrap the element, 3. Load the action's reference, 4. Plan three variants: identity first, then mode, then axes, 5. Apply the freeform prompt (if present), 6. Deliver variants, 7. Parameters (composition-sized, 0-4 per variant), 8. Signal done (+8 more)
 
-### Community 360 - "task-0-head/backend/app/grouping/pipeline.py"
-Cohesion: 0.14
-Nodes (24): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+16 more)
+### Community 360 - "scheduleLazyVisualContrast"
+Cohesion: 0.18
+Nodes (14): addBrowserFindings(), addVisualContrastFindings(), addVisualContrastResult(), analyzeVisualContrast(), clearOverlays(), detachOverlay(), disconnectLazyVisualContrastObserver(), postExtensionError() (+6 more)
 
 ### Community 361 - "sampleCssBackground"
 Cohesion: 0.16
 Nodes (18): analyzeVisualContrastCandidate(), blendRgba(), clampByte(), firstCssUrl(), getLayerValue(), loadVisualContrastImage(), parseObjectPosition(), parsePositionPair() (+10 more)
 
 ### Community 362 - "generate-image.mjs"
-Cohesion: 0.10
-Nodes (20): args, buf, crc32(), crcTable, file, pngChunk(), readMode, crc32() (+12 more)
+Cohesion: 0.19
+Nodes (13): crc32(), hash32(), hslToRgb(), out, palette(), pngChunk(), pngFake(), promptFile (+5 more)
 
 ### Community 363 - "serve-question.mjs"
 Cohesion: 0.13
@@ -1976,9 +1960,9 @@ Nodes (15): 1. Outage fix and proof the app imports again, 2. Fresh grep results
 Cohesion: 0.13
 Nodes (14): 1. Accessibility (A11y), 2. Performance, 3. Theming, 4. Responsive Design, 5. Implementation Integrity (CRITICAL), Audit Health Score, Detailed Findings by Severity, Diagnostic Scan (+6 more)
 
-### Community 366 - "lifecycle.py"
-Cohesion: 0.26
-Nodes (13): apply_lifecycle(), _lob_name(), datetime, ScanImport, Session, Open / fixed, per host and per vulnerability, worked out from scan history. The…, Writes first/last seen, open host count, auto-close and reopen onto the LOB's…, Run after a scan is ingested and grouped. (+5 more)
+### Community 366 - "backend/app/api/routes/findings.py"
+Cohesion: 0.24
+Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
 
 ### Community 367 - "task-3-head/frontend/src/components/lob/LobBreakdown.tsx"
 Cohesion: 0.38
@@ -2017,8 +2001,8 @@ Cohesion: 0.14
 Nodes (13): COLOR, FONT, NEUTRAL_MARK, PRIORITY_MARK, PRIORITY_ORDER, RADIUS, SEVERITY_BADGE, SEVERITY_MARK (+5 more)
 
 ### Community 376 - "VulnHostState"
-Cohesion: 0.14
-Nodes (26): analytics(), AnalyticsOut, _attr(), _auto_interval(), _filtered_groups(), FilterOptions, options(), _periods() (+18 more)
+Cohesion: 0.08
+Nodes (38): analytics(), AnalyticsOut, _attr(), _auto_interval(), _filtered_groups(), FilterOptions, options(), _periods() (+30 more)
 
 ### Community 378 - "task-0-base/backend/app/api/routes/scans.py"
 Cohesion: 0.18
@@ -2061,8 +2045,8 @@ Cohesion: 0.22
 Nodes (8): DataTablePanel(), DataTablePanelProps, PanelColumn, read(), useColumnVisibility(), ActiveFilterChip, SelectFilterDef, TableFilters
 
 ### Community 388 - "context-signals.mjs"
-Cohesion: 0.25
-Nodes (12): cli(), COMMON_DEV_PORTS, devServerSignals(), gatherSignals(), gitSignals(), hasCode(), isVendoredPath(), latestCritique() (+4 more)
+Cohesion: 0.23
+Nodes (14): extractPlatform(), loadContext(), cli(), COMMON_DEV_PORTS, devServerSignals(), gatherSignals(), gitSignals(), hasCode() (+6 more)
 
 ### Community 389 - "task-0-base/frontend/src/components/tables/DataTablePanel.tsx"
 Cohesion: 0.22
@@ -2116,21 +2100,25 @@ Nodes (13): Component translation rules, Narrative mapping, Scan mode (approach 
 Cohesion: 0.23
 Nodes (11): CODEX_HARNESSES, commandPrefixForSkillsDir(), __dirname, findHarnessDirs(), generatePinnedSkill(), HARNESS_DIRS, loadCommandMetadata(), pin() (+3 more)
 
-### Community 402 - "pre-dark-theme/backend/app/api/routes/findings.py"
-Cohesion: 0.24
-Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
+### Community 402 - "inline-ignores.mjs"
+Cohesion: 0.40
+Nodes (9): addRules(), applyInlineIgnores(), getSet(), hasDirectives(), isInlineIgnored(), normalizeRule(), parseInlineIgnores(), parseRuleList() (+1 more)
 
 ### Community 403 - "backend/app/api/routes/hosts.py"
 Cohesion: 0.15
 Nodes (22): get_host(), host_scans(), list_hosts(), HostDetailOut, HostListResponse, patch, Session, UUID (+14 more)
 
-### Community 404 - "RawFinding"
-Cohesion: 0.09
-Nodes (30): get_attack_surface(), Session, UUID, The host -> exposed service -> vulnerability view. This is the missing middle…, Group this host's vulnerabilities by the port/service they were found on. One…, _service_label(), list_findings(), _normalize_header() (+22 more)
+### Community 404 - "routes/attack_surface.py"
+Cohesion: 0.28
+Nodes (11): get_attack_surface(), Session, UUID, The host -> exposed service -> vulnerability view. This is the missing middle…, Group this host's vulnerabilities by the port/service they were found on. One…, _service_label(), AttackSurfaceOut, AttackSurfaceService (+3 more)
 
-### Community 405 - "DrawerPanels.tsx"
-Cohesion: 0.08
-Nodes (27): DeadlineState, getTracking(), listDeadlines(), removeException(), ScoreBreakdown, setException(), SignalContribution, SOLUTION_STATUS_OPTIONS (+19 more)
+### Community 405 - "frontend/src/App.tsx"
+Cohesion: 0.05
+Nodes (55): createSopRule(), DeadlineState, deleteSopRule(), getDedupFields(), getReprioritizeStatus(), getTracking(), listCves(), listDeadlines() (+47 more)
+
+### Community 407 - "task-0-head/frontend/src/components/lob/LobBreakdown.tsx"
+Cohesion: 0.38
+Nodes (6): getDashboardBreakdown(), LobBreakdown(), NON_GROUPABLE, STATUS_DIMENSIONS, statusColor(), SOLUTION_STATUS_COLOR
 
 ### Community 408 - "Simplify the Design"
 Cohesion: 0.17
@@ -2140,9 +2128,9 @@ Nodes (11): Assess Current State, Code Simplification, Content Simplification, D
 Cohesion: 0.17
 Nodes (11): Accessibility Resilience, Assess Hardening Needs, Edge Cases & Boundary Conditions, Error Handling, Hardening Dimensions, Input Validation & Sanitization, Internationalization (i18n), Performance Resilience (+3 more)
 
-### Community 410 - "checkElementDesignSystemDOM"
-Cohesion: 0.15
-Nodes (13): browserColorsClose(), browserDesignSystemConfig(), browserHasDirectText(), browserPrimaryFont(), browserRadiusTokens(), browserSampleText(), checkBrowserDesignSystemSources(), checkElementDesignSystemDOM() (+5 more)
+### Community 410 - "find_matching_sop_rule"
+Cohesion: 0.47
+Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
 
 ### Community 411 - "ui-core.mjs"
 Cohesion: 0.23
@@ -2150,7 +2138,7 @@ Nodes (10): createLiveBrowserDomHelpers(), activeElementDeep(), appendStyleToLiv
 
 ### Community 412 - "frontend/src/pages/LobWorkspacePage.tsx"
 Cohesion: 0.04
-Nodes (84): applyInventoryMapping(), ColumnMapping, createLob(), createTemplateField(), DashboardSummary, deleteInventory(), deleteLob(), deleteScan() (+76 more)
+Nodes (75): applyInventoryMapping(), ColumnMapping, createLob(), DashboardSummary, deleteInventory(), deleteLob(), deleteScan(), getDashboardSummary() (+67 more)
 
 ### Community 413 - "clarify.md"
 Cohesion: 0.18
@@ -2181,28 +2169,28 @@ Cohesion: 0.35
 Nodes (10): detectCsp(), INLINE_HEADER_SIGNALS, LAYOUT_EXTS, MONOREPO_HELPER_SIGNALS, NUXT_ROUTE_RULES_SIGNALS, NUXT_SECURITY_SIGNALS, SCAN_EXTS, SKIP_DIRS (+2 more)
 
 ### Community 421 - "nuxt.mjs"
-Cohesion: 0.31
-Nodes (7): applyNuxtLiveAdapter(), buildNuxtPlugin(), nuxt, NUXT_PLUGIN_MARKER, NUXT_PLUGIN_NAME, removeNuxtLiveAdapter(), buildLiveScriptSrc()
+Cohesion: 0.29
+Nodes (7): applyNuxtLiveAdapter(), buildNuxtPlugin(), detectNuxtProject(), nuxt, NUXT_PLUGIN_MARKER, NUXT_PLUGIN_NAME, removeNuxtLiveAdapter()
 
 ### Community 422 - "backend/app/api/routes/grouping_settings.py"
-Cohesion: 0.05
-Nodes (98): export_telecom_catalog(), get_dedup_fields_setting(), get_node_criticality_setting(), get_prioritization_tiers_setting(), get_telecom_criticality(), import_telecom_catalog(), node_criticality_values(), DedupFieldsOut (+90 more)
+Cohesion: 0.04
+Nodes (113): export_telecom_catalog(), get_dedup_fields_setting(), get_node_criticality_setting(), get_prioritization_tiers_setting(), get_telecom_criticality(), import_telecom_catalog(), node_criticality_values(), DedupFieldsOut (+105 more)
 
-### Community 423 - "palette.mjs"
-Cohesion: 0.21
-Nodes (9): args, buildWeights(), fmtOklch(), hashUnit(), pickSeed(), seed, SEEDS, weightedPick() (+1 more)
+### Community 423 - "task-1-head/backend/app/api/routes/findings.py"
+Cohesion: 0.24
+Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
 
-### Community 424 - "checkRadialSpotlight"
-Cohesion: 0.60
-Nodes (5): checkElementRadialSpotlight(), checkElementRadialSpotlightDOM(), checkRadialSpotlight(), elementGradientValue(), spotlightLabel()
+### Community 424 - "isCardLike"
+Cohesion: 0.25
+Nodes (8): checkLayout(), checkPageLayout(), isCardLike(), isCardLikeDOM(), isCardLikeFromProps(), isRepeatedTextContainer(), parseRadiusToPx(), resolveBorderRadiusPx()
 
 ### Community 425 - "post-dark-theme/backend/tests/conftest.py"
 Cohesion: 0.27
 Nodes (10): client(), _create_test_database(), db(), engine(), fixture, Session, TestClient, Test fixtures. Tests run inside the backend container against a separate… (+2 more)
 
 ### Community 426 - "onAnnotDown"
-Cohesion: 0.18
-Nodes (19): applyPlaceholderDimensions(), beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), finalizeEditingPin(), initAnnotOverlay(), localCoords() (+11 more)
+Cohesion: 0.20
+Nodes (17): beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin(), initAnnotOverlay(), localCoords() (+9 more)
 
 ### Community 427 - "post-dark-theme/frontend/src/pages/TemplateSettingsPage.tsx"
 Cohesion: 0.24
@@ -2228,9 +2216,9 @@ Nodes (8): NavItem, PRIMARY_NAV, SETTINGS_NAV, SETTINGS_NAV_ITEMS, SETTINGS_ROOT
 Cohesion: 0.27
 Nodes (10): client(), _create_test_database(), db(), engine(), fixture, Session, TestClient, Test fixtures. Tests run inside the backend container against a separate… (+2 more)
 
-### Community 434 - "rank_with_ollama"
-Cohesion: 0.16
-Nodes (18): _build_prompt(), _fallback_order(), _fallback_rationale(), rank_with_ollama(), RankItem, RankResult, AI batch ranking of already-prioritized vulnerability groups via Ollama.…, Always returns a complete RankResult: AI order when Ollama cooperates,… (+10 more)
+### Community 434 - "checkRadialSpotlight"
+Cohesion: 0.60
+Nodes (5): checkElementRadialSpotlight(), checkElementRadialSpotlightDOM(), checkRadialSpotlight(), elementGradientValue(), spotlightLabel()
 
 ### Community 435 - "pre-dark-theme/backend/tests/conftest.py"
 Cohesion: 0.27
@@ -2340,10 +2328,6 @@ Nodes (8): Color & materials, Components & controls, iOS platform, Layout & stru
 Cohesion: 0.25
 Nodes (8): Cadence, Confirm and stop, Phase 1: Discovery interview, Phase 2: Resolve the design direction, Phase 3: Write the brief, Round 1: purpose, people, and outcome, Round 2: material, behavior, and boundaries, Shape
 
-### Community 462 - "post-port-round2/backend/app/grouping/pipeline.py"
-Cohesion: 0.07
-Nodes (36): compute_dedup_key(), compute_group_key(), group_scan_findings(), _merge_aggregates(), _norm(), NormalizedFinding, RawFinding, Session (+28 more)
-
 ### Community 463 - "backend/app/api/routes/scans.py"
 Cohesion: 0.18
 Nodes (17): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+9 more)
@@ -2368,17 +2352,13 @@ Nodes (16): _counts_by(), _field_expr(), get_breakdown(), get_dashboard_summary(
 Cohesion: 0.25
 Nodes (10): createSopRule(), deleteSopRule(), listSopRules(), SopRule, updateSopRule(), AddRuleForm(), BUCKETS, MATCH_TYPES (+2 more)
 
-### Community 470 - "post-port-round2/backend/app/prioritization/pipeline.py"
-Cohesion: 0.08
-Nodes (49): BatchScoreResultOut, Synchronously re-scores and PERSISTS just the given groups - a fast manual…, reprioritize_batch(), _apply_score_result(), _breakdown_dict(), _bucket_floor(), _build_rationale(), _collect_plugin_ids() (+41 more)
-
 ### Community 471 - "post-dark-theme/frontend/src/pages/SopRulesPage.tsx"
 Cohesion: 0.25
 Nodes (10): createSopRule(), deleteSopRule(), listSopRules(), SopRule, updateSopRule(), AddRuleForm(), BUCKETS, MATCH_TYPES (+2 more)
 
-### Community 472 - "readConfig"
-Cohesion: 0.21
-Nodes (12): allow(), deny(), done(), isStopEvent(), cloneDefaultConfig(), detectorSection(), hookSection(), readConfig() (+4 more)
+### Community 472 - "hook.mjs"
+Cohesion: 0.83
+Nodes (3): isStopEvent(), main(), readStdin()
 
 ### Community 473 - "task-0-base/frontend/src/theme/stitch.ts"
 Cohesion: 0.11
@@ -2425,8 +2405,8 @@ Cohesion: 0.47
 Nodes (5): _get_client(), Anthropic, AI-assisted priority scoring for vulnerabilities that don't match an SOP rule.…, Returns (priority_bucket, rationale), or None if no API key is configured or…, score_with_ai()
 
 ### Community 485 - "task-1-head/backend/app/api/routes/vulnerability_groups.py"
-Cohesion: 0.06
-Nodes (57): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+49 more)
+Cohesion: 0.05
+Nodes (75): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, BatchScoreResultOut, NotificationLogOut (+67 more)
 
 ### Community 486 - "task-2-head/backend/app/prioritization/ai_scorer.py"
 Cohesion: 0.47
@@ -2444,9 +2424,9 @@ Nodes (4): Heuristics Scoring Guide, Issue Severity (P0–P3), Reference Materia
 Cohesion: 0.50
 Nodes (3): candidates, detectorPath, __dirname
 
-### Community 491 - "get_setting"
-Cohesion: 0.05
-Nodes (67): CirclCache, CrowdStrikeCve, CveEnrichment, EpssCache, IntelLookup, KevEntry, PocRefCache, Base (+59 more)
+### Community 491 - "Base"
+Cohesion: 0.04
+Nodes (92): CirclCache, CrowdStrikeCve, CrowdStrikeLookup, CveEnrichment, ExploitRef, GreyNoiseCache, IntelLookup, PocGithubCache (+84 more)
 
 ### Community 492 - "Review package: task-0-base -> task-0-head"
 Cohesion: 0.50
@@ -2456,17 +2436,9 @@ Nodes (3): Changed files, Full diff (10 lines of context), Review package: task-
 Cohesion: 0.50
 Nodes (3): Changed files, Full diff (10 lines of context), Review package: task-0-head -> task-3-head
 
-### Community 609 - "scheduler.py"
-Cohesion: 0.09
-Nodes (21): get_mailbox_reader(), GraphMailboxReader, ImapMailboxReader, MailboxReader, parse_from_header(), _plain_body(), Read reply mail outbound — no inbound port. Two backends behind one Protocol:…, _loop() (+13 more)
-
-### Community 734 - "ingest.py"
-Cohesion: 0.13
-Nodes (32): MailIngest, One-to-two line summary of a reply via on-prem Ollama JSON mode. Runs only in…, summarize_reply(), extract_remark(), parse_subject(), process_mail(), Session, Turn one inbound reply into a status change or a review-queue entry. The… (+24 more)
-
-### Community 735 - "normalizeGitHubEvent"
-Cohesion: 0.47
-Nodes (6): applyPatchText(), envProjectDir(), looksLikeApplyPatch(), normalizeGitHubEvent(), normalizeHookEvent(), parseGitHubToolArgs()
+### Community 609 - "backend/app/main.py"
+Cohesion: 0.06
+Nodes (36): _backfill_scan_history(), _clear_ai_state(), _fail_interrupted_jobs(), health(), lifespan(), FastAPI, AI scoring was removed; drop the stored model-error and AI test-run state so no…, Hosts imported before scan history existed get a last-scanned date from their… (+28 more)
 
 ### Community 737 - "resolveLengthPx"
 Cohesion: 0.13
@@ -2474,15 +2446,11 @@ Nodes (21): checkElementHeroEyebrow(), checkElementHeroEyebrowDOM(), checkHeroEy
 
 ### Community 738 - "post-dark-theme/backend/app/api/routes/vulnerability_groups.py"
 Cohesion: 0.07
-Nodes (56): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+48 more)
+Nodes (51): get_vulnerability_group(), _groups_with_uninventoried_hosts(), list_vulnerability_groups(), notify_owner(), preview_priority(), BackgroundTasks, NotificationLogOut, patch (+43 more)
 
 ### Community 741 - "checkElementGptBorderShadowDOM"
 Cohesion: 0.38
 Nodes (7): borderColorsFromStyle(), borderWidthsFromStyle(), checkElementGptBorderShadow(), checkElementGptBorderShadowDOM(), checkGptThinBorderWideShadow(), shadowLayerAlpha(), shadowMaxBlurPx()
-
-### Community 742 - "post-port-round2/backend/app/api/routes/findings.py"
-Cohesion: 0.24
-Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
 
 ### Community 743 - "task-0-base/frontend/src/components/lob/LobBreakdown.tsx"
 Cohesion: 0.38
@@ -2492,21 +2460,9 @@ Nodes (6): getDashboardBreakdown(), LobBreakdown(), NON_GROUPABLE, STATUS_DIMENS
 Cohesion: 0.24
 Nodes (11): list_findings(), _normalize_header(), FindingListResponse, Session, Read a scan field out of raw_row, falling back to the verbatim source columns., _raw_float(), _raw_value(), FindingListResponse (+3 more)
 
-### Community 749 - "parse_nessus_csv_file"
+### Community 752 - "task-0-head/backend/app/api/routes/hosts.py"
 Cohesion: 0.27
-Nodes (11): _clean(), _normalize_header(), parse_nessus_csv_file(), ParsedHostFinding, Parser for Nessus/Tenable.sc CSV scan exports. Column layout is not fixed -…, Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row., _severity_from_risk(), _split_cves() (+3 more)
-
-### Community 750 - "generation-preflight.mjs"
-Cohesion: 0.35
-Nodes (9): buildGenerationPreflight(), compactError(), execFileAsync, insertTarget(), normalizeTarget(), replaceTarget(), runGenerationPreflight(), sourceResolutionCache (+1 more)
-
-### Community 751 - "template-extensions.mjs"
-Cohesion: 0.36
-Nodes (6): extensionCache, LIVE_TEMPLATE_EXTENSIONS, mergeExtensions(), normalizeExtensionEntries(), readLiveTemplateExtensions(), safeReadJson()
-
-### Community 752 - "task-0-head/frontend/src/components/lob/LobBreakdown.tsx"
-Cohesion: 0.38
-Nodes (6): getDashboardBreakdown(), LobBreakdown(), NON_GROUPABLE, STATUS_DIMENSIONS, statusColor(), SOLUTION_STATUS_COLOR
+Nodes (10): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+2 more)
 
 ### Community 753 - "serializeFindings"
 Cohesion: 0.40
@@ -2520,21 +2476,17 @@ Nodes (6): getDashboardBreakdown(), LobBreakdown(), NON_GROUPABLE, STATUS_DIMENS
 Cohesion: 0.27
 Nodes (10): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+2 more)
 
-### Community 756 - "parseAnyColor"
-Cohesion: 0.13
-Nodes (22): checkBorders(), checkCreamPalette(), checkElementBorders(), checkElementBordersDOM(), checkTextOcclusionDOM(), creamFromClassList(), elementDirectText(), hslToRgb() (+14 more)
+### Community 756 - "task-1-head/backend/app/api/routes/hosts.py"
+Cohesion: 0.27
+Nodes (10): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+2 more)
 
-### Community 760 - "GENERIC_FONTS"
-Cohesion: 0.16
-Nodes (16): checkPageTypography(), resolveSerif(), firstOverusedGoogleFont(), checkPageTypography(), checkTypography(), resolveSerif(), BRAND_FONT_DOMAINS, GENERIC_FONTS (+8 more)
+### Community 760 - "SAFE_TAGS"
+Cohesion: 0.08
+Nodes (26): checkPageTypography(), resolveSerif(), firstOverusedGoogleFont(), checkElementMotion(), checkElementMotionDOM(), checkLayout(), checkMotion(), checkPageTypography() (+18 more)
 
 ### Community 761 - "task-0-head/backend/app/models/__init__.py"
-Cohesion: 0.06
-Nodes (44): Base, DeclarativeBase, extract_software_identity(), normalized_severity_from_raw(), Derives normalized_finding fields from a raw finding. Extraction is…, Best-effort (cpe, oem_vendor, software_product, software_version). Prefers…, _flush_batch(), _get_or_create_host_asset() (+36 more)
-
-### Community 762 - "find_matching_sop_rule"
-Cohesion: 0.47
-Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
+Cohesion: 0.04
+Nodes (79): delete_scan(), delete_scan_data(), get_scan(), list_scans(), BackgroundTasks, delete, post, ScanImport (+71 more)
 
 ### Community 765 - "task-1-head/frontend/src/components/lob/LobBreakdown.tsx"
 Cohesion: 0.38
@@ -2544,21 +2496,13 @@ Nodes (6): getDashboardBreakdown(), LobBreakdown(), NON_GROUPABLE, STATUS_DIMENS
 Cohesion: 0.47
 Nodes (6): clippedByInset(), clippedByRect(), expandBoxShorthand(), firstMetricLengthPx(), isScreenReaderOnlyTextStyle(), metricLengthPx()
 
-### Community 767 - "pre-dark-theme/backend/app/api/routes/hosts.py"
-Cohesion: 0.27
-Nodes (10): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+2 more)
-
-### Community 769 - "task-2-head/backend/app/api/routes/hosts.py"
-Cohesion: 0.27
-Nodes (10): get_host(), list_hosts(), HostDetailOut, HostListResponse, Session, UUID, HostDetailOut, HostListResponse (+2 more)
-
 ### Community 770 - "render_digest"
 Cohesion: 0.33
 Nodes (9): _html_to_text(), _ordered(), Renders a digest email from an EmailTemplate against a set of…, A readable plain-text fallback from the HTML body. Not a full HTML parser and…, Render (subject, text_body, html_body) for `groups` under `template`. The…, render_digest(), _severity_breakdown(), _table_html() (+1 more)
 
-### Community 771 - "inline-ignores.mjs"
-Cohesion: 0.40
-Nodes (9): addRules(), applyInlineIgnores(), getSet(), hasDirectives(), isInlineIgnored(), normalizeRule(), parseInlineIgnores(), parseRuleList() (+1 more)
+### Community 771 - "embed-prompt.mjs"
+Cohesion: 0.20
+Nodes (7): args, buf, crc32(), crcTable, file, pngChunk(), readMode
 
 ### Community 772 - "staleness-notice.mjs"
 Cohesion: 0.38
@@ -2566,52 +2510,36 @@ Nodes (9): appendStalenessDirective(), buildStalenessDirective(), cachePath(), f
 
 ### Community 773 - "detect-text.mjs"
 Cohesion: 0.07
-Nodes (54): mergeDesignSystemFindings(), detectUrl(), launchBrowser(), measureContentHiddenAfterReveal(), runVisualContrastFallback(), serializeDesignSystemForBrowser(), blankCssComments(), CSS_IN_JS_EXTENSIONS (+46 more)
+Nodes (55): mergeDesignSystemFindings(), detectUrl(), launchBrowser(), measureContentHiddenAfterReveal(), runVisualContrastFallback(), serializeDesignSystemForBrowser(), blankCssComments(), CSS_IN_JS_EXTENSIONS (+47 more)
 
-### Community 774 - "syncEditBadgeHitProxies"
-Cohesion: 0.27
-Nodes (10): bindEditBadgeProxy(), editBadgeProxyTargets(), initEditBadge(), initEditBadgeHitProxies(), positionEditBadge(), proxyMouseEvent(), setImportantStyle(), styleEditBadgeProxy() (+2 more)
+### Community 774 - "render_lob_report"
+Cohesion: 0.29
+Nodes (9): _esc(), _kpi_block(), Per-LOB vulnerability report as a PDF, built with ReportLab. ReportLab (pure-…, Six KPI cells in a single row., Build the PDF for `groups` (already scoped to the LOB) and return the raw…, render_lob_report(), _severity_counts(), _styles() (+1 more)
 
-### Community 778 - "resolve_scope"
-Cohesion: 0.38
-Nodes (6): apply_filters(), Session, UUID, Restrict a VulnerabilityGroup query to the groups matching `scope_filters`.…, Resolve a scope triple into a VulnerabilityGroup query plus the resolved LOB…, resolve_scope()
-
-### Community 779 - "parse_nessus_file"
-Cohesion: 0.48
-Nodes (6): _float(), parse_nessus_file(), Element, Streaming parser for .nessus (XML) scan files. Scan files are untrusted input…, Stream-parse a .nessus file, yielding one record per ReportItem. Uses iterparse…, _text()
-
-### Community 780 - "get_severity_counts_by_host"
-Cohesion: 0.33
-Nodes (6): get_severity_counts_by_host(), CountBucket, Session, UUID, Shared query helpers for VulnerabilityGroup, reused by the dashboard, hosts,…, Per-host count of distinct VulnerabilityGroups by max_severity, for the given…
-
-### Community 784 - "expandScanTargets"
-Cohesion: 0.40
-Nodes (6): coLocatedStylesheets(), expandScanTargets(), isInsideProject(), parseStaticStyleImports(), STYLE_EXTS, UI_CODE_EXTS
-
-### Community 785 - "find_matching_sop_rule"
+### Community 779 - "find_matching_sop_rule"
 Cohesion: 0.47
 Nodes (5): find_matching_sop_rule(), Session, SopRule, Matches a vulnerability against the admin-defined SOP rule book. Rules are…, _rule_matches()
 
-### Community 786 - "_digest_group_row"
-Cohesion: 0.67
-Nodes (3): _digest_group_row(), VulnerabilityGroup, DigestGroupRow
+### Community 780 - "impeccable-paths.mjs"
+Cohesion: 0.11
+Nodes (26): resolveProjectRoot(), CRITIQUE_DIR, firstExisting(), getDesignSidecarCandidates(), getDesignSidecarPath(), getImpeccableDir(), getLegacyLiveAnnotationsDir(), getLegacyLiveConfigPath() (+18 more)
 
 ## Knowledge Gaps
 - **2037 isolated node(s):** `here`, `API_BASE`, `API_TIMEOUT_MS`, `localStates`, `SEED_MODES` (+2032 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **58 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **56 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `_get()` connect `_get` to `backend/app/api/routes/inventory.py`, `backend/app/api/routes/exploit_settings.py`, `routes/tracking.py`, `backend/app/api/routes/vulnerability_groups.py`, `routes/email_templates.py`, `backend/app/api/routes/sop_rules.py`, `backend/app/api/routes/lobs.py`, `backend/app/api/routes/templates.py`, `routes/jira_settings.py`, `task-0-head/backend/app/api/routes/vulnerability_groups.py`, `post-dark-theme/backend/app/prioritization/pipeline.py`, `pre-dark-theme/backend/app/api/routes/vulnerability_groups.py`, `post-page-port/backend/app/settings_store.py`, `post-page-port/backend/app/models/__init__.py`, `post-page-port/backend/app/api/routes/exploit_settings.py`, `task-1-head/backend/app/models/__init__.py`, `task-3-head/backend/app/api/routes/vulnerability_groups.py`, `task-2-head/backend/app/settings_store.py`, `post-port-round2/backend/app/api/routes/vulnerability_groups.py`, `task-0-base/backend/app/settings_store.py`, `backend/app/main.py`, `pre-dark-theme/backend/app/api/routes/scans.py`, `task-1-head/backend/app/prioritization/pipeline.py`, `task-2-head/backend/app/api/routes/inventory.py`, `post-port-round2/backend/app/api/routes/exploit_settings.py`, `post-dark-theme/backend/app/api/routes/scans.py`, `post-port-round2/backend/app/prioritization/scoring.py`, `task-3-head/backend/app/api/routes/exploit_settings.py`, `task-0-base/backend/app/api/routes/vulnerability_groups.py`, `task-0-base/backend/app/models/__init__.py`, `get_scoring_config`, `post-page-port/backend/app/api/routes/sop_rules.py`, `task-2-head/backend/app/api/routes/exploit_settings.py`, `get_scoring_config`, `post-page-port/backend/app/api/routes/inventory.py`, `task-0-base/backend/app/prioritization/scoring.py`, `task-0-head/backend/app/prioritization/scoring.py`, `task-1-head/backend/app/prioritization/scoring.py`, `pre-dark-theme/backend/app/api/routes/exploit_settings.py`, `pre-dark-theme/backend/app/api/routes/inventory.py`, `task-0-base/backend/app/api/routes/inventory.py`, `task-1-head/backend/app/api/routes/inventory.py`, `task-3-head/backend/app/prioritization/pipeline.py`, `post-dark-theme/backend/app/api/routes/exploit_settings.py`, `task-0-base/backend/app/api/routes/exploit_settings.py`, `task-0-head/backend/app/api/routes/exploit_settings.py`, `task-1-head/backend/app/api/routes/exploit_settings.py`, `post-port-round2/backend/app/settings_store.py`, `routes/exceptions.py`, `task-3-head/backend/app/models/__init__.py`, `post-dark-theme/backend/app/api/routes/grouping_settings.py`, `task-0-head/backend/app/api/routes/inventory.py`, `post-page-port/backend/app/api/routes/vulnerability_groups.py`, `get_ai_config`, `task-1-head/backend/app/api/routes/ai_settings.py`, `task-3-head/backend/app/api/routes/ai_settings.py`, `routes/risk_context.py`, `backend/app/api/routes/scoring_weights.py`, `task-3-head/backend/app/api/routes/inventory.py`, `task-0-head/backend/app/api/routes/grouping_settings.py`, `post-port-round2/backend/app/api/routes/scans.py`, `backend/app/api/routes/ai_settings.py`, `task-3-head/backend/app/prioritization/scoring.py`, `VulnerabilityGroupOut`, `post-dark-theme/backend/app/api/routes/vulnerability_groups.py`, `post-page-port/backend/app/prioritization/pipeline.py`, `post-port-round2/backend/app/api/routes/findings.py`, `post-port-round2/backend/app/api/routes/inventory.py`, `post-page-port/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/lobs.py`, `pre-dark-theme/backend/app/api/routes/lobs.py`, `task-0-head/backend/app/api/routes/findings.py`, `task-0-head/backend/app/api/routes/lobs.py`, `task-1-head/backend/app/api/routes/lobs.py`, `task-2-head/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/hosts.py`, `task-3-head/backend/app/api/routes/lobs.py`, `task-2-head/backend/app/prioritization/scoring.py`, `pre-dark-theme/backend/app/settings_store.py`, `post-dark-theme/backend/app/api/routes/templates.py`, `pre-dark-theme/backend/app/api/routes/hosts.py`, `task-2-head/backend/app/api/routes/hosts.py`, `routes/remediation.py`, `post-dark-theme/backend/app/api/routes/findings.py`, `post-dark-theme/backend/app/api/routes/sop_rules.py`, `post-page-port/backend/app/api/routes/ai_settings.py`, `post-port-round2/backend/app/api/routes/ai_settings.py`, `post-port-round2/backend/app/api/routes/sop_rules.py`, `pre-dark-theme/backend/app/api/routes/sop_rules.py`, `task-0-base/backend/app/api/routes/sop_rules.py`, `task-0-head/backend/app/api/routes/ai_settings.py`, `task-0-head/backend/app/api/routes/sop_rules.py`, `task-1-head/backend/app/api/routes/sop_rules.py`, `task-2-head/backend/app/api/routes/sop_rules.py`, `task-3-head/backend/app/api/routes/sop_rules.py`, `LineOfBusiness`, `post-page-port/backend/app/api/routes/templates.py`, `post-port-round2/backend/app/api/routes/templates.py`, `pre-dark-theme/backend/app/api/routes/templates.py`, `get_ai_config`, `task-0-base/backend/app/api/routes/lobs.py`, `task-0-base/backend/app/api/routes/templates.py`, `task-0-head/backend/app/api/routes/templates.py`, `task-1-head/backend/app/api/routes/templates.py`, `task-2-head/backend/app/api/routes/ai_settings.py`, `task-2-head/backend/app/api/routes/templates.py`, `task-3-head/backend/app/api/routes/templates.py`, `post-dark-theme/backend/app/api/routes/inventory.py`, `pre-dark-theme/backend/app/api/routes/ai_settings.py`, `post-dark-theme/backend/app/api/routes/dashboard.py`, `task-2-head/backend/app/prioritization/pipeline.py`, `task-2-head/backend/app/api/routes/vulnerability_groups.py`, `post-dark-theme/backend/app/settings_store.py`, `task-1-head/backend/app/api/routes/grouping_settings.py`, `routes/tenable_sc.py`, `is_overdue`, `routes/contact_types.py`, `routes/system.py`, `backend/app/api/routes/dashboard.py`, `post-page-port/backend/app/api/routes/dashboard.py`, `pre-dark-theme/backend/app/api/routes/dashboard.py`, `task-0-base/backend/app/api/routes/dashboard.py`, `task-0-head/backend/app/main.py`, `task-1-head/backend/app/api/routes/dashboard.py`, `task-2-head/backend/app/api/routes/dashboard.py`, `task-3-head/backend/app/api/routes/dashboard.py`, `task-0-base/backend/app/prioritization/pipeline.py`, `VulnHostState`, `task-0-base/backend/app/api/routes/scans.py`, `pre-dark-theme/backend/app/api/routes/findings.py`, `backend/app/api/routes/hosts.py`, `RawFinding`, `backend/app/api/routes/grouping_settings.py`, `task-2-head/backend/app/models/__init__.py`, `backend/app/api/routes/scans.py`, `post-port-round2/backend/app/api/routes/dashboard.py`, `post-port-round2/backend/app/prioritization/pipeline.py`, `task-1-head/backend/app/api/routes/vulnerability_groups.py`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
-- **Why does `Base` connect `Base` to `backend/app/api/routes/inventory.py`, `backend/app/api/routes/exploit_settings.py`, `post-page-port/backend/app/grouping/pipeline.py`, `task-0-base/backend/app/models/__init__.py`, `test_scan_lifecycle.py`, `task-0-head/backend/app/prioritization/exploit_intel.py`, `task-1-head/backend/app/api/routes/inventory.py`, `RawFinding`, `LineOfBusiness`, `pre-dark-theme/backend/app/prioritization/exploit_intel.py`, `post-port-round2/backend/app/settings_store.py`, `routes/exceptions.py`, `VulnerabilityGroup`, `task-3-head/backend/app/models/__init__.py`, `backend/app/api/routes/grouping_settings.py`, `post-port-round2/backend/app/models/__init__.py`, `ExploitRef`, `post-dark-theme/backend/tests/conftest.py`, `post-page-port/backend/app/settings_store.py`, `task-2-head/backend/app/grouping/pipeline.py`, `task-2-head/backend/app/prioritization/exploit_intel.py`, `post-page-port/backend/app/models/__init__.py`, `task-2-head/backend/app/models/__init__.py`, `routes/risk_context.py`, `task-3-head/backend/app/prioritization/exploit_intel.py`, `task-1-head/backend/app/models/__init__.py`, `routes/contact_types.py`, `task-1-head/backend/app/prioritization/exploit_intel.py`, `post-port-round2/backend/app/grouping/pipeline.py`, `post-port-round2/backend/app/api/routes/scans.py`, `task-0-base/backend/app/prioritization/exploit_intel.py`, `post-page-port/backend/app/prioritization/exploit_intel.py`, `ingest.py`, `pre-dark-theme/backend/app/models/__init__.py`, `task-0-base/backend/app/settings_store.py`, `pre-dark-theme/backend/app/api/routes/scans.py`, `task-0-head/backend/app/grouping/pipeline.py`, `task-3-head/backend/app/grouping/pipeline.py`, `asset_identity.py`, `get_setting`, `post-page-port/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/lobs.py`, `pre-dark-theme/backend/app/api/routes/lobs.py`, `task-0-head/backend/app/api/routes/lobs.py`, `task-1-head/backend/app/api/routes/lobs.py`, `task-2-head/backend/app/api/routes/lobs.py`, `task-3-head/backend/app/api/routes/lobs.py`, `task-1-head/backend/app/grouping/pipeline.py`, `task-2-head/backend/app/api/routes/inventory.py`, `VulnHostState`, `task-0-head/backend/app/models/__init__.py`, `task-0-base/backend/app/grouping/pipeline.py`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
-- **Why does `text()` connect `VulnerabilityExplorer.tsx` to `impeccable-config.mjs`, `hook-lib.mjs`?**
+- **Why does `_get()` connect `_get` to `backend/app/api/routes/inventory.py`, `backend/app/api/routes/exploit_settings.py`, `routes/tracking.py`, `backend/app/api/routes/vulnerability_groups.py`, `backend/app/api/routes/sop_rules.py`, `backend/app/api/routes/lobs.py`, `backend/app/api/routes/templates.py`, `routes/jira_settings.py`, `routes/contacts.py`, `task-0-head/backend/app/settings_store.py`, `crowdstrike_client.py`, `remediation/exceptions.py`, `pre-dark-theme/backend/app/api/routes/vulnerability_groups.py`, `post-port-round2/backend/app/models/__init__.py`, `post-page-port/backend/app/grouping/pipeline.py`, `post-page-port/backend/app/api/routes/grouping_settings.py`, `backend/app/prioritization/pipeline.py`, `post-page-port/backend/app/models/__init__.py`, `post-page-port/backend/app/api/routes/exploit_settings.py`, `task-1-head/backend/app/models/__init__.py`, `task-3-head/backend/app/api/routes/vulnerability_groups.py`, `post-port-round2/backend/app/prioritization/pipeline.py`, `post-port-round2/backend/app/api/routes/vulnerability_groups.py`, `LineOfBusiness`, `pre-dark-theme/backend/app/models/__init__.py`, `task-0-base/backend/app/settings_store.py`, `backend/app/main.py`, `pre-dark-theme/backend/app/grouping/pipeline.py`, `task-1-head/backend/app/settings_store.py`, `task-2-head/backend/app/api/routes/inventory.py`, `post-port-round2/backend/app/api/routes/exploit_settings.py`, `task-0-head/backend/app/api/routes/vulnerability_groups.py`, `post-port-round2/backend/app/settings_store.py`, `task-3-head/backend/app/api/routes/exploit_settings.py`, `task-0-base/backend/app/api/routes/vulnerability_groups.py`, `task-0-base/backend/app/models/__init__.py`, `pre-dark-theme/backend/app/prioritization/scoring.py`, `post-page-port/backend/app/api/routes/sop_rules.py`, `task-2-head/backend/app/api/routes/exploit_settings.py`, `get_scoring_config`, `post-page-port/backend/app/api/routes/inventory.py`, `task-0-base/backend/app/prioritization/scoring.py`, `get_scoring_config`, `get_scoring_config`, `pre-dark-theme/backend/app/api/routes/exploit_settings.py`, `pre-dark-theme/backend/app/api/routes/inventory.py`, `task-0-base/backend/app/api/routes/inventory.py`, `task-1-head/backend/app/api/routes/inventory.py`, `task-3-head/backend/app/prioritization/pipeline.py`, `post-dark-theme/backend/app/api/routes/exploit_settings.py`, `task-0-base/backend/app/api/routes/exploit_settings.py`, `task-0-head/backend/app/api/routes/exploit_settings.py`, `task-1-head/backend/app/api/routes/exploit_settings.py`, `post-port-round2/backend/app/api/routes/grouping_settings.py`, `VulnerabilityGroup`, `task-3-head/backend/app/models/__init__.py`, `post-dark-theme/backend/app/prioritization/pipeline.py`, `task-0-head/backend/app/api/routes/inventory.py`, `post-page-port/backend/app/api/routes/vulnerability_groups.py`, `post-dark-theme/backend/app/api/routes/ai_settings.py`, `get_ai_config`, `task-3-head/backend/app/api/routes/ai_settings.py`, `routes/risk_context.py`, `task-3-head/backend/app/api/routes/inventory.py`, `backend/app/api/routes/scoring_weights.py`, `backend/app/api/routes/ai_settings.py`, `task-3-head/backend/app/prioritization/scoring.py`, `post-dark-theme/backend/app/api/routes/vulnerability_groups.py`, `post-page-port/backend/app/prioritization/pipeline.py`, `post-port-round2/backend/app/api/routes/inventory.py`, `post-page-port/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/lobs.py`, `pre-dark-theme/backend/app/api/routes/lobs.py`, `task-0-head/backend/app/api/routes/findings.py`, `task-0-head/backend/app/api/routes/hosts.py`, `task-0-head/backend/app/api/routes/lobs.py`, `task-1-head/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/hosts.py`, `task-1-head/backend/app/api/routes/hosts.py`, `task-2-head/backend/app/api/routes/lobs.py`, `task-3-head/backend/app/api/routes/lobs.py`, `task-0-head/backend/app/models/__init__.py`, `task-2-head/backend/app/prioritization/scoring.py`, `pre-dark-theme/backend/app/prioritization/pipeline.py`, `post-dark-theme/backend/app/api/routes/templates.py`, `post-dark-theme/backend/app/api/routes/findings.py`, `post-dark-theme/backend/app/api/routes/sop_rules.py`, `get_ai_config`, `get_ai_config`, `post-port-round2/backend/app/api/routes/sop_rules.py`, `pre-dark-theme/backend/app/api/routes/sop_rules.py`, `task-0-base/backend/app/api/routes/sop_rules.py`, `get_ai_config`, `task-0-head/backend/app/api/routes/sop_rules.py`, `task-1-head/backend/app/api/routes/sop_rules.py`, `task-2-head/backend/app/api/routes/sop_rules.py`, `task-3-head/backend/app/api/routes/sop_rules.py`, `post-dark-theme/backend/app/api/routes/lobs.py`, `post-page-port/backend/app/api/routes/templates.py`, `post-port-round2/backend/app/api/routes/templates.py`, `pre-dark-theme/backend/app/api/routes/templates.py`, `get_ai_config`, `task-0-base/backend/app/api/routes/lobs.py`, `task-0-base/backend/app/api/routes/templates.py`, `task-0-head/backend/app/api/routes/templates.py`, `task-1-head/backend/app/api/routes/templates.py`, `task-2-head/backend/app/api/routes/ai_settings.py`, `task-2-head/backend/app/api/routes/templates.py`, `task-3-head/backend/app/api/routes/templates.py`, `post-dark-theme/backend/app/api/routes/inventory.py`, `pre-dark-theme/backend/app/api/routes/ai_settings.py`, `post-port-round2/backend/app/api/routes/scans.py`, `post-dark-theme/backend/app/api/routes/dashboard.py`, `task-2-head/backend/app/prioritization/pipeline.py`, `task-2-head/backend/app/api/routes/vulnerability_groups.py`, `post-dark-theme/backend/app/prioritization/scoring.py`, `task-3-head/backend/app/grouping/pipeline.py`, `routes/contact_types.py`, `routes/system.py`, `backend/app/api/routes/dashboard.py`, `post-page-port/backend/app/api/routes/dashboard.py`, `VulnerabilityGroup`, `task-0-base/backend/app/api/routes/dashboard.py`, `task-0-head/backend/app/api/routes/dashboard.py`, `task-1-head/backend/app/api/routes/dashboard.py`, `task-2-head/backend/app/api/routes/dashboard.py`, `VulnerabilityGroup`, `backend/app/api/routes/findings.py`, `task-0-base/backend/app/prioritization/pipeline.py`, `VulnHostState`, `task-0-base/backend/app/api/routes/scans.py`, `backend/app/api/routes/hosts.py`, `routes/attack_surface.py`, `backend/app/api/routes/grouping_settings.py`, `task-1-head/backend/app/api/routes/findings.py`, `task-2-head/backend/app/models/__init__.py`, `backend/app/api/routes/scans.py`, `post-port-round2/backend/app/api/routes/dashboard.py`, `task-1-head/backend/app/api/routes/vulnerability_groups.py`?**
+  _High betweenness centrality (0.116) - this node is a cross-community bridge._
+- **Why does `Base` connect `Base` to `post-port-round2/backend/app/prioritization/exploit_intel.py`, `task-0-base/backend/app/models/__init__.py`, `task-0-head/backend/app/prioritization/exploit_intel.py`, `task-1-head/backend/app/api/routes/inventory.py`, `pre-dark-theme/backend/app/prioritization/exploit_intel.py`, `remediation/exceptions.py`, `VulnerabilityGroup`, `deadlines.py`, `task-3-head/backend/app/models/__init__.py`, `post-port-round2/backend/app/models/__init__.py`, `post-page-port/backend/app/grouping/pipeline.py`, `ExploitRef`, `post-dark-theme/backend/tests/conftest.py`, `task-0-head/backend/app/api/routes/inventory.py`, `task-2-head/backend/app/grouping/pipeline.py`, `task-2-head/backend/app/prioritization/exploit_intel.py`, `post-page-port/backend/app/models/__init__.py`, `task-2-head/backend/app/models/__init__.py`, `routes/risk_context.py`, `task-3-head/backend/app/prioritization/exploit_intel.py`, `get_setting`, `task-1-head/backend/app/models/__init__.py`, `task-1-head/backend/app/prioritization/exploit_intel.py`, `VulnerabilityGroup`, `task-0-base/backend/app/prioritization/exploit_intel.py`, `test_node_criticality.py`, `VulnerabilityGroup`, `post-page-port/backend/app/prioritization/exploit_intel.py`, `LineOfBusiness`, `pre-dark-theme/backend/app/models/__init__.py`, `task-0-base/backend/app/settings_store.py`, `VulnHostState`, `backend/app/models/__init__.py`, `asset_identity.py`, `post-page-port/backend/app/api/routes/lobs.py`, `post-port-round2/backend/app/api/routes/lobs.py`, `pre-dark-theme/backend/app/api/routes/lobs.py`, `task-0-head/backend/app/api/routes/lobs.py`, `task-1-head/backend/app/api/routes/lobs.py`, `task-2-head/backend/app/api/routes/lobs.py`, `task-3-head/backend/app/api/routes/lobs.py`, `VulnerabilityGroup`, `task-0-head/backend/app/models/__init__.py`, `post-dark-theme/backend/app/api/routes/templates.py`, `task-0-base/backend/app/grouping/pipeline.py`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Why does `text()` connect `VulnerabilityExplorer.tsx` to `filterFindings`, `impeccable-config.mjs`?**
   _High betweenness centrality (0.010) - this node is a cross-community bridge._
-- **Are the 192 inferred relationships involving `Base` (e.g. with `AppSetting` and `Contact`) actually correct?**
-  _`Base` has 192 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 193 inferred relationships involving `Base` (e.g. with `AppSetting` and `Contact`) actually correct?**
+  _`Base` has 193 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 151 inferred relationships involving `ValueError` (e.g. with `import_controls()` and `run_inventory_match()`) actually correct?**
   _`ValueError` has 151 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 93 inferred relationships involving `CountBucket` (e.g. with `DigestGroupRow` and `DigestRecipient`) actually correct?**

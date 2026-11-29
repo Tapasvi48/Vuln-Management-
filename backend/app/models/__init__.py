@@ -11,6 +11,7 @@ from app.models.vulnerability_group import (
 )
 from app.models.threat_intel import (
     CrowdStrikeCve,
+    CrowdStrikeLookup,
     EpssCache,
     ExploitRef,
     GreyNoiseCache,
@@ -41,6 +42,7 @@ __all__ = [
     "VulnerabilityGroupInstance",
     "VulnEvent",
     "CrowdStrikeCve",
+    "CrowdStrikeLookup",
     "EpssCache",
     "KevEntry",
     "ExploitRef",

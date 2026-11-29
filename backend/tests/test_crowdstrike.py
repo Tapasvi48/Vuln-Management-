@@ -5,7 +5,7 @@ No test here touches the network - the sync's HTTP layer is exercised through a 
 import httpx
 import pytest
 
-from app.models.threat_intel import CrowdStrikeCve
+from app.models.threat_intel import CrowdStrikeCve, CrowdStrikeLookup
 from app.prioritization import crowdstrike_client as cs
 from app.settings_store import get_crowdstrike_sync_state, set_secret
 
@@ -157,20 +157,23 @@ class _FakeClient:
     def __exit__(self, *exc):
         return False
 
-    def get(self, path, params=None):
+    def request(self, method, path, params=None, **_kw):
         fql = dict(params)["filter"] if not isinstance(params, dict) else params["filter"]
         self.filters.append(fql)
         body = {"resources": self.pages.get(fql, []), "meta": {"pagination": {}}}
-        return httpx.Response(200, json=body, request=httpx.Request("GET", "https://x" + path))
+        return httpx.Response(200, json=body, request=httpx.Request(method, "https://x" + path))
 
 
-def test_sync_pulls_estate_then_targets_missing_scan_cves(db, monkeypatch):
+def _configure(db):
+    set_secret(db, "crowdstrike_client_id", "id-1234567890")
+    set_secret(db, "crowdstrike_client_secret", "s3cr3t-value-abcdef")
+
+
+def test_sync_looks_up_scan_cves_only_and_records_misses(db, monkeypatch):
     other = {**SPOTLIGHT_ROW, "aid": "aid2", "cve": {**SPOTLIGHT_ROW["cve"], "id": "CVE-2022-0002",
                                                      "exprt_rating": "MEDIUM", "exploit_status": 0}}
-    fake = _FakeClient({
-        "status:['open','reopen']": [SPOTLIGHT_ROW],
-        "cve.id:['CVE-2022-0002','CVE-2023-0003']": [other],
-    })
+    batch = "cve.id:['CVE-2021-44228','CVE-2022-0002','CVE-2023-0003']"
+    fake = _FakeClient({batch: [SPOTLIGHT_ROW, other]})
     monkeypatch.setattr(cs, "_open_client", lambda _db: fake)
     monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228", "CVE-2022-0002",
                                                       "CVE-2023-0003"])
@@ -178,10 +181,131 @@ def test_sync_pulls_estate_then_targets_missing_scan_cves(db, monkeypatch):
 
     state = cs.sync(db)
     assert state["status"] == "complete"
-    assert state["cves_written"] == 2
+    assert fake.filters == [batch]  # no whole-estate pull
+    assert (state["looked_up"], state["cves_written"]) == (3, 2)
     assert (state["scan_cves"], state["scan_cves_covered"]) == (3, 2)
-    assert fake.filters == ["status:['open','reopen']", "cve.id:['CVE-2022-0002','CVE-2023-0003']"]
     assert db.get(CrowdStrikeCve, "CVE-2022-0002").exprt_rating == "MEDIUM"
+    miss = db.get(CrowdStrikeLookup, "CVE-2023-0003")
+    assert miss is not None and miss.found is False
+
+    # Second sync the same day: every CVE is fresh, CrowdStrike is not called.
+    fake.filters.clear()
+    again = cs.sync(db)
+    assert again["status"] == "complete" and again["to_look_up"] == 0
+    assert fake.filters == []
+    assert "last 24 h" in again["notes"][0]
+
+    # Full sync asks about all of them again, including the one CrowdStrike did not know.
+    full = cs.sync(db, full=True)
+    assert full["mode"] == "full" and full["looked_up"] == 3
+    assert fake.filters == [batch]
+
+
+def test_full_sync_resumes_after_a_broken_connection(db, monkeypatch):
+    """100 CVEs, connection drops after the first batch: the next Full sync continues with
+    the rest instead of starting again."""
+    cves = [f"CVE-2024-{n:05d}" for n in range(1, 301)]  # two batches of 200 and 100
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: cves)
+    monkeypatch.setattr(cs, "_collect_intel", lambda *a: 0)
+    asked: list[list[str]] = []
+
+    class Flaky(_FakeClient):
+        def request(self, method, path, params=None, **kw):
+            fql = dict(params)["filter"]
+            batch = fql[len("cve.id:["):-1].replace("'", "").split(",")
+            asked.append(batch)
+            if len(asked) == 2 and self.fail:
+                raise httpx.ConnectError("connection reset")
+            return super().request(method, path, params=params, **kw)
+
+    fake = Flaky({})
+    fake.fail = True
+    monkeypatch.setattr(cs, "_open_client", lambda _db: fake)
+    first = cs.sync(db, full=True)
+    assert first["status"] == "failed" and first["looked_up"] == 200
+
+    fake.fail = False
+    asked.clear()
+    second = cs.sync(db, full=True)
+    assert second["status"] == "complete", second
+    assert second["looked_up"] == 100 and asked == [cves[200:]]
+    assert "Continued" in second["notes"][0]
+
+    # Once complete, the next Full sync is a fresh one over everything.
+    asked.clear()
+    third = cs.sync(db, full=True)
+    assert third["looked_up"] == 300 and len(asked) == 2
+
+
+def test_capped_spotlight_batch_asks_again_for_the_cves_not_seen(monkeypatch):
+    busy = {**SPOTLIGHT_ROW}
+    quiet = {**SPOTLIGHT_ROW, "cve": {**SPOTLIGHT_ROW["cve"], "id": "CVE-2022-0002"}}
+    filters = []
+
+    class Paged:
+        def request(self, method, path, params=None, **kw):
+            fql = dict(params)["filter"]
+            filters.append(fql)
+            if "CVE-2021-44228" in fql:  # busy CVE fills every page
+                body = {"resources": [busy], "meta": {"pagination": {"after": "more"}}}
+            else:
+                body = {"resources": [quiet], "meta": {"pagination": {}}}
+            return httpx.Response(200, json=body, request=httpx.Request(method, "https://x" + path))
+
+    monkeypatch.setattr(cs, "_MAX_PAGES_PER_BATCH", 2)
+    merged: dict = {}
+    cs._collect_spotlight(Paged(), "cve.id:['CVE-2021-44228','CVE-2022-0002']", merged,
+                          wanted={"CVE-2021-44228", "CVE-2022-0002"})
+    assert set(merged) == {"CVE-2021-44228", "CVE-2022-0002"}
+    assert filters[-1] == "cve.id:['CVE-2022-0002']"
+
+
+def test_sync_with_no_scan_cves_finishes_without_calling_crowdstrike(db, monkeypatch):
+    def boom(_db):
+        raise AssertionError("must not connect")
+
+    monkeypatch.setattr(cs, "_open_client", boom)
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: [])
+    for full in (False, True):
+        state = cs.sync(db, full=full)
+        assert state["status"] == "complete"
+        assert state["to_look_up"] == 0
+        assert "nothing to look up" in state["notes"][0]
+
+
+def test_sync_if_due_is_quiet_when_nothing_new(db, monkeypatch):
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228"])
+    assert cs.sync_if_due(db) is None  # not configured
+    _configure(db)
+    called = []
+    monkeypatch.setattr(cs, "sync", lambda _db, **kw: called.append(kw) or {"status": "complete"})
+    assert cs.sync_if_due(db) == {"status": "complete"}
+    cs._record_lookups(db, ["CVE-2021-44228"], set())
+    assert cs.sync_if_due(db) is None and len(called) == 1
+
+
+def test_targeted_spotlight_stops_paging_once_the_batch_is_seen(db, monkeypatch):
+    _configure(db)
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228"])
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/oauth2/token":
+            return httpx.Response(201, json={"access_token": "tok"})
+        calls.append(request.url.path)
+        if len(calls) == 1:  # rate limited once
+            return httpx.Response(429, headers={"Retry-After": "0"}, json={})
+        # A CVE on many hosts: Spotlight would page forever; one page is enough.
+        return httpx.Response(200, json={"resources": [SPOTLIGHT_ROW],
+                                         "meta": {"pagination": {"after": "next"}}})
+
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    state = cs.sync(db)
+    assert state["status"] == "complete", state
+    assert calls == [cs._SPOTLIGHT_PATH, cs._SPOTLIGHT_PATH]  # 429, retry, then stop
+    assert db.get(CrowdStrikeCve, "CVE-2021-44228").exprt_rating == "CRITICAL"
 
 
 def test_sync_failure_is_recorded_without_leaking_the_secret(db, monkeypatch):
@@ -198,6 +322,7 @@ def test_sync_failure_is_recorded_without_leaking_the_secret(db, monkeypatch):
         )
 
     monkeypatch.setattr(cs, "_open_client", refuse)
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228"])
     state = cs.sync(db)
     assert state["status"] == "failed"
     assert "HTTP 401" in state["error"] and "access denied" in state["error"]

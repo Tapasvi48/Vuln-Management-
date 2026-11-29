@@ -49,8 +49,9 @@ class CrowdStrikeStatusOut(BaseModel):
 
 
 class CrowdStrikeSyncIn(BaseModel):
-    # False = only look up CVEs from our scans that are not local yet (much faster).
-    include_estate: bool = True
+    # False (default) = only scan CVEs not looked up in the last day; True = all scan CVEs again.
+    full: bool = False
+    include_estate: bool | None = None  # older clients; True means full
 
 
 class CrowdStrikeCveOut(BaseModel):
