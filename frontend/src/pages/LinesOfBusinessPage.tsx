@@ -13,7 +13,7 @@ import {
   TextField,
 } from "@mui/material";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Icon, IconName } from "../components/uvm/Icon";
+import { Icon } from "../components/uvm/Icon";
 import { LobDetailDrawer, contactOwners, riskScoreOf } from "../components/lob/LobDetailDrawer";
 import { ACCENT } from "../theme/stitch";
 import {
@@ -102,30 +102,6 @@ function StatusMeter({ summary }: { summary?: DashboardSummary }) {
   );
 }
 
-function Kpi({
-  value,
-  label,
-  sub,
-  icon,
-  badge,
-}: {
-  value: string;
-  label: string;
-  sub?: string;
-  icon: IconName;
-  badge: string;
-}) {
-  return (
-    <article className="kpi">
-      <div className="num">{value}</div>
-      <div className="lab">{label}</div>
-      {sub && <div className="sub">{sub}</div>}
-      <span className={`badge ${badge}`}>
-        <Icon name={icon} size={17} strokeWidth={1.7} />
-      </span>
-    </article>
-  );
-}
 
 function DeleteLobDialog({ lob, onClose }: { lob: LineOfBusiness | null; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -337,56 +313,18 @@ export function LinesOfBusinessPage() {
     }
   });
 
-  /** Portfolio-level summary — gives a *distinct* owner breakdown so the "Contacts on file"
-   *  KPI doesn't double-count owners that appear on more than one LOB. The platform has no
-   *  dedicated contacts table, so distinct `by_owner` buckets are our best proxy for a
-   *  real contact list. */
-  const portfolioSummaryQuery = useQuery({
-    queryKey: ["dashboard-summary", "portfolio"],
-    queryFn: () => getDashboardSummary(),
-  });
 
-  const portfolioContacts = contactOwners(
-    portfolioSummaryQuery.data as DashboardSummary | undefined
-  ).length;
   const lobsWithContacts = lobs.filter((lob) => ownerCount(summaryByLob.get(lob.name)) > 0).length;
   const lobsWithoutContacts = lobs.length - lobsWithContacts;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {/* ---- portfolio totals ---- */}
-      <section className="kpis" aria-label="Portfolio summary">
-        <Kpi
-          value={lobsQuery.isLoading ? "—" : String(lobs.length)}
-          label="Lines of business"
-          sub={
-            lobs.length === 0
-              ? undefined
-              : `${lobsWithoutContacts} with no contact configured`
-          }
-          icon="nodes"
-          badge="b-blue"
-        />
-        <Kpi
-          value={portfolioUnresolved.toLocaleString()}
-          label="Unresolved across all LOBs"
-          icon="bell"
-          badge="b-red"
-        />
-        <Kpi
-          value={highestRisk.v == null ? "—" : highestRisk.v.toFixed(1)}
-          label="Highest LOB risk score"
-          sub={highestRisk.name || undefined}
-          icon="scale"
-          badge="b-pink"
-        />
-        <Kpi
-          value={portfolioContacts.toLocaleString()}
-          label="Contacts on file"
-          sub={`${lobsWithContacts} LOB${lobsWithContacts === 1 ? "" : "s"} with contacts`}
-          icon="user"
-          badge="b-emerald"
-        />
+      <section className="pb-progress" aria-label="Portfolio summary">
+        <div className="pb-stat"><span className="num">{lobsQuery.isLoading ? "—" : lobs.length}</span><span>lines of business</span></div>
+        <div className="pb-stat"><span className="num" style={{ color: portfolioUnresolved ? "#e5644e" : undefined }}>{portfolioUnresolved.toLocaleString()}</span><span>open vulnerabilities</span></div>
+        <div className="pb-stat" title={highestRisk.name || undefined}><span className="num">{highestRisk.v == null ? "—" : highestRisk.v.toFixed(1)}</span><span>highest risk{highestRisk.name ? ` · ${highestRisk.name}` : ""}</span></div>
+        <div className="pb-stat"><span className="num" style={{ color: lobsWithoutContacts ? "#dfa13a" : undefined }}>{lobsWithoutContacts}</span><span>without a contact</span></div>
       </section>
 
       {/* ---- controls ---- */}

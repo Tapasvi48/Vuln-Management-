@@ -91,16 +91,6 @@ function hostSecondary(h: AssetSummary): string {
   return parts.join(" · ");
 }
 
-function queryText(filters: AssetFilters): string {
-  const parts: string[] = [];
-  if (filters.lob) parts.push(`lob="${filters.lob}"`);
-  if (filters.node_type) parts.push(`node_type="${filters.node_type}"`);
-  if (filters.owner) parts.push(`owner="${filters.owner}"`);
-  if (filters.criticality) parts.push(`criticality="${filters.criticality}"`);
-  if (filters.scanned) parts.push(filters.scanned === "yes" ? "scanned" : "never scanned");
-  if (filters.search) parts.push(`contains "${filters.search}"`);
-  return parts.length ? `FIND Host WHERE ${parts.join(" AND ")}` : "FIND *";
-}
 
 export function AssetsPage() {
   const [filters, setFilters] = useState<AssetFilters>({});
@@ -454,16 +444,6 @@ export function AssetsPage() {
                 isCustomized={layout.isCustomized}
                 groupOrder={["Identity", "Classification", "From inventory", "Findings"]}
               />
-            </span>
-          </div>
-
-          <div className="qbar" style={{ padding: "10px 16px" }}>
-            <span className="qcode">
-              <span className="k">{queryText(filters).split(" ")[0]}</span>{" "}
-              <span className="lit">{queryText(filters).slice(5)}</span>
-            </span>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-              {hostsQuery.isFetching ? "loading…" : `${total.toLocaleString()} host${total === 1 ? "" : "s"}`}
             </span>
           </div>
 
