@@ -792,7 +792,16 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
                         stats["intel_cves"] += _collect_intel(client, unrated, merged)
                     except Exception as exc:  # noqa: BLE001 - Intelligence is optional
                         intel_on = False  # no licence/scope: don't ask again for every batch
-                        notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
+                        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 403:
+                            notes.append(
+                                "Falcon Intelligence not available to this API client (HTTP 403): "
+                                "Spotlight results were still saved. CVEs Spotlight does not rate get "
+                                "the public rating. To use Intelligence, add the Falcon Intelligence "
+                                "vulnerabilities Read scope (needs the Intelligence licence), or turn "
+                                "Intelligence off here to hide this note."
+                            )
+                        else:
+                            notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
 
                 stats["cves_written"] += upsert_rows(db, merged)
                 _record_lookups(db, batch, set(merged))
