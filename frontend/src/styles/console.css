@@ -260,15 +260,16 @@ tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2
 .c-key{background:rgba(251,191,36,.16);color:#fcd34d}
 
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.cvss{min-width:44px;justify-content:center;color:#fff}
-.c-crit{background:#d13b22}
-.c-high{background:#f97316;color:#1b1206}
-.c-med{background:#eab308;color:#1c1704}
-.s-crit{background:#e0402a;color:#fff}
-.s-high{background:#f59e0b;color:#1b1206}
-.s-med{background:#eab308;color:#1c1704}
-.s-low{background:#22c55e;color:#062b13}
-.s-info{background:#3f4650;color:#cbd5e1}
+/* Severity / CVSS: tinted, not solid - colour carries the level without shouting. */
+.cvss{min-width:40px;justify-content:center;font-variant-numeric:tabular-nums}
+.c-crit,.s-crit{--p:#e5644e}
+.c-high,.s-high{--p:#dfa13a}
+.c-med,.s-med{--p:#c8b45a}
+.s-low,.c-low{--p:#5fae86}
+.s-info{--p:#8b94a3}
+.c-crit,.c-high,.c-med,.c-low,.s-crit,.s-high,.s-med,.s-low,.s-info{
+  color:var(--p);background:color-mix(in srgb,var(--p) 13%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p) 32%,transparent);font-weight:550}
 .tagline{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500}
 .t-warn{color:#facc15;box-shadow:inset 0 0 0 1px #6b5307}
 .t-ok{color:#4ade80;box-shadow:inset 0 0 0 1px #206b3c}

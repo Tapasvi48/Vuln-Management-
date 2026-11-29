@@ -152,7 +152,7 @@ export function SourceMark({ name, size = 16 }: { name: string; size?: number })
 
 /** CVSS pill class by value, matching the mock's thresholds. */
 export function cvssClass(v: number): string {
-  return v >= 9 ? "c-crit" : v >= 7.5 ? "c-high" : "c-med";
+  return v >= 9 ? "c-crit" : v >= 7 ? "c-high" : v >= 4 ? "c-med" : "c-low";
 }
 
 export function SeverityPill({ value }: { value: string }) {
