@@ -44,11 +44,12 @@ import httpx
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.threat_intel import CrowdStrikeCve
+from app.models.threat_intel import CrowdStrikeCve, CrowdStrikeLookup
 from app.models.vulnerability_group import VulnerabilityGroup
 from app.settings_store import (
     CROWDSTRIKE_SYNC_STATE_KEY,
     get_crowdstrike_settings,
+    get_crowdstrike_sync_state,
     get_secret,
     set_setting,
 )
@@ -93,6 +94,10 @@ _INTEL_ENTITY_PATH = "/intel/entities/vulnerabilities/GET/v1"
 _PAGE_LIMIT = 5000  # Spotlight's maximum page size
 _CVE_FILTER_BATCH = 50  # CVE ids per targeted FQL filter - keeps the URL well under limits
 _UPSERT_BATCH = 500
+# A CVE looked up within this window is skipped by the incremental sync (not by a full one).
+LOOKUP_FRESH_HOURS = 24
+_MAX_PAGES_PER_BATCH = 20  # targeted Spotlight: stop paging once every CVE in the batch is seen
+_RETRIES = 3
 
 
 class CrowdStrikeError(Exception):
@@ -526,20 +531,52 @@ def _open_client(db: Session):
     token request has to come first."""
     api_base, client_id, client_secret = _credentials(db)
     with httpx.Client(base_url=api_base, timeout=60.0) as client:
-        resp = client.post(
-            "/oauth2/token", data={"client_id": client_id, "client_secret": client_secret}
-        )
-        resp.raise_for_status()
-        token = resp.json().get("access_token")
-        if not token:
-            raise CrowdStrikeError("CrowdStrike returned no access token.")
-        client.headers["Authorization"] = f"Bearer {token}"
+
+        def login() -> None:
+            client.headers.pop("Authorization", None)
+            resp = client.post(
+                "/oauth2/token", data={"client_id": client_id, "client_secret": client_secret}
+            )
+            resp.raise_for_status()
+            token = resp.json().get("access_token")
+            if not token:
+                raise CrowdStrikeError("CrowdStrike returned no access token.")
+            client.headers["Authorization"] = f"Bearer {token}"
+
+        login()
+        client._cs_login = login  # type: ignore[attr-defined]  # re-login on a 401 mid-sync
         yield client
 
 
-def _iter_spotlight(client: httpx.Client, fql: str):
-    """Pages a Spotlight query to exhaustion, yielding resources."""
+def _request(client: httpx.Client, method: str, path: str, **kwargs) -> httpx.Response:
+    """One API call with CrowdStrike's rate limit honoured (429 -> wait Retry-After, retry)
+    and one re-login when the 30-minute token expires mid-sync (401)."""
+    import time
+
+    reauthed = False
+    for attempt in range(_RETRIES + 1):
+        resp = client.request(method, path, **kwargs)
+        if resp.status_code == 429 and attempt < _RETRIES:
+            try:
+                wait = float(resp.headers.get("Retry-After") or 0)
+            except ValueError:
+                wait = 0
+            time.sleep(min(max(wait, 2 ** attempt), 30))
+            continue
+        if resp.status_code == 401 and not reauthed and getattr(client, "_cs_login", None):
+            reauthed = True
+            client._cs_login()  # type: ignore[attr-defined]
+            continue
+        resp.raise_for_status()
+        return resp
+    resp.raise_for_status()
+    return resp
+
+
+def _iter_spotlight(client: httpx.Client, fql: str, max_pages: int | None = None):
+    """Pages a Spotlight query, yielding resources. Stops after max_pages when given."""
     after: str | None = None
+    pages = 0
     while True:
         params: list[tuple[str, str]] = [
             ("filter", fql), ("limit", str(_PAGE_LIMIT)), ("facet", "cve"),
@@ -547,21 +584,25 @@ def _iter_spotlight(client: httpx.Client, fql: str):
         ]
         if after:
             params.append(("after", after))
-        resp = client.get(_SPOTLIGHT_PATH, params=params)
-        resp.raise_for_status()
-        body = resp.json()
+        body = _request(client, "GET", _SPOTLIGHT_PATH, params=params).json()
         resources = body.get("resources") or []
         yield from resources
+        pages += 1
         after = ((body.get("meta") or {}).get("pagination") or {}).get("after")
-        if not after or not resources:
+        if not after or not resources or (max_pages and pages >= max_pages):
             return
 
 
-def _collect_spotlight(client: httpx.Client, fql: str, merged: dict[str, dict]) -> int:
-    """Runs one Spotlight query into `merged`, counting distinct sensor hosts per CVE."""
+def _collect_spotlight(client: httpx.Client, fql: str, merged: dict[str, dict],
+                       wanted: set[str] | None = None) -> int:
+    """Runs one Spotlight query into `merged`, counting distinct sensor hosts per CVE.
+
+    With `wanted`, paging stops as soon as every wanted CVE has been seen: Spotlight returns
+    one row per host, and a CVE on 10,000 hosts needs only one of them for its rating."""
     hosts: dict[str, set[str]] = {}
     seen = 0
-    for resource in _iter_spotlight(client, fql):
+    pending = set(wanted) if wanted else None
+    for resource in _iter_spotlight(client, fql, _MAX_PAGES_PER_BATCH if wanted else None):
         seen += 1
         row = parse_spotlight_row(resource)
         if row is None:
@@ -570,6 +611,10 @@ def _collect_spotlight(client: httpx.Client, fql: str, merged: dict[str, dict]) 
         merged[cve_id] = merge_rows(merged.get(cve_id), row)
         if resource.get("aid"):
             hosts.setdefault(cve_id, set()).add(str(resource["aid"]))
+        if pending is not None:
+            pending.discard(cve_id)
+            if not pending:
+                break
     for cve_id, aids in hosts.items():
         merged[cve_id]["sensor_host_count"] = max(
             int(merged[cve_id].get("sensor_host_count") or 0), len(aids)
@@ -583,13 +628,11 @@ def _collect_intel(client: httpx.Client, cve_ids: list[str], merged: dict[str, d
     for start in range(0, len(cve_ids), _CVE_FILTER_BATCH):
         batch = cve_ids[start:start + _CVE_FILTER_BATCH]
         fql = "cve:[" + ",".join(f"'{c}'" for c in batch) + "]"
-        resp = client.get(_INTEL_QUERY_PATH, params={"filter": fql, "limit": "500"})
-        resp.raise_for_status()
+        resp = _request(client, "GET", _INTEL_QUERY_PATH, params={"filter": fql, "limit": "500"})
         ids = resp.json().get("resources") or []
         if not ids:
             continue
-        detail = client.post(_INTEL_ENTITY_PATH, json={"ids": ids})
-        detail.raise_for_status()
+        detail = _request(client, "POST", _INTEL_ENTITY_PATH, json={"ids": ids})
         for resource in detail.json().get("resources") or []:
             row = parse_intel_row(resource)
             if row is None:
@@ -627,73 +670,127 @@ def _set_state(db: Session, **state) -> None:
     set_setting(db, CROWDSTRIKE_SYNC_STATE_KEY, state)
 
 
-def sync(db: Session, *, include_estate: bool = True) -> dict:
-    """Pulls CrowdStrike intelligence into crowdstrike_cve and records the outcome.
+def cves_to_look_up(db: Session, full: bool = False) -> tuple[list[str], int]:
+    """(CVEs to ask CrowdStrike about, how many scan CVEs there are). Incremental skips any
+    looked up within LOOKUP_FRESH_HOURS, found or not; full asks about every scan CVE."""
+    from datetime import timedelta
 
-    Never raises: the outcome (including a failure and its admin-safe reason) is written to
-    the sync-state setting and returned, because this runs on a background thread where an
-    exception would simply vanish.
+    wanted = scan_cves(db)
+    if full or not wanted:
+        return wanted, len(wanted)
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=LOOKUP_FRESH_HOURS)
+    fresh = {
+        cve for (cve,) in db.query(CrowdStrikeLookup.cve_id)
+        .filter(CrowdStrikeLookup.checked_at >= cutoff).all()
+    }
+    return [c for c in wanted if c not in fresh], len(wanted)
+
+
+def _record_lookups(db: Session, cves: list[str], found: set[str]) -> None:
+    if not cves:
+        return
+    now = datetime.now(timezone.utc)
+    table = CrowdStrikeLookup.__table__
+    stmt = insert(table).values([{"cve_id": c, "checked_at": now, "found": c in found} for c in cves])
+    db.execute(stmt.on_conflict_do_update(
+        index_elements=[table.c.cve_id],
+        set_={"checked_at": stmt.excluded.checked_at, "found": stmt.excluded.found},
+    ))
+    db.commit()
+
+
+def _covered(db: Session, wanted: list[str]) -> int:
+    if not wanted:
+        return 0
+    from sqlalchemy import func
+
+    return db.query(func.count()).select_from(CrowdStrikeCve).filter(
+        CrowdStrikeCve.cve_id.in_(wanted)).scalar() or 0
+
+
+def sync(db: Session, *, full: bool = False, include_estate: bool | None = None) -> dict:
+    """Looks up the platform's scan CVEs in CrowdStrike and stores what it knows.
+
+    * Incremental (default): only scan CVEs not looked up in the last LOOKUP_FRESH_HOURS.
+    * Full: every scan CVE again.
+    * No scan CVEs, or none due: finishes at once without calling CrowdStrike.
+
+    Works batch by batch - Spotlight first (stopping as soon as the batch's CVEs are seen),
+    then Falcon Intelligence for what Spotlight did not rate - and saves each batch, so a
+    failure part way keeps what was already fetched. It no longer pages the whole Falcon
+    estate: CVEs that are not in the scans never affect a score.
+
+    Never raises: the outcome is written to the sync-state setting and returned, because this
+    runs on a background thread where an exception would simply vanish.
     """
+    if include_estate is not None:  # older callers: "include estate" meant the big sync
+        full = full or include_estate
     started = datetime.now(timezone.utc).isoformat()
-    _set_state(db, status="running", started_at=started)
-    merged: dict[str, dict] = {}
+    mode = "full" if full else "incremental"
+    todo, total_scan = cves_to_look_up(db, full)
+    base = {"mode": mode, "started_at": started, "scan_cves": total_scan}
+    stats = {"looked_up": 0, "targeted_cves": 0, "intel_cves": 0, "cves_written": 0}
     notes: list[str] = []
-    stats = {"estate_rows": 0, "targeted_cves": 0, "intel_cves": 0}
+
+    if not todo:
+        note = ("No CVEs in your scans yet - nothing to look up." if not total_scan else
+                f"All {total_scan} scan CVE(s) were looked up in the last {LOOKUP_FRESH_HOURS} h. "
+                "Use Full sync to ask again.")
+        state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
+                 "scan_cves_covered": _covered(db, scan_cves(db)), "notes": [note], "to_look_up": 0,
+                 **stats}
+        _set_state(db, **state)
+        return state
+
+    _set_state(db, status="running", to_look_up=len(todo), **base, **stats)
     try:
         cfg = get_crowdstrike_settings(db)
-        wanted = scan_cves(db)
+        intel_on = cfg["use_intel_api"]
         with _open_client(db) as client:
-            if include_estate:
-                stats["estate_rows"] = _collect_spotlight(
-                    client, "status:['open','reopen']", merged
-                )
-
-            # Every scan CVE CrowdStrike has not yet given an ExPRT rating - its CVE database
-            # covers far more than the CVEs found on Falcon hosts, so ask for all of them.
-            rated = {
-                row[0] for row in db.query(CrowdStrikeCve.cve_id)
-                .filter(CrowdStrikeCve.exprt_rating.isnot(None)).all()
-            }
-            missing = [c for c in wanted if not (merged.get(c) or {}).get("exprt_rating") and c not in rated]
-            before = len(merged)
-            for start in range(0, len(missing), _CVE_FILTER_BATCH):
-                batch = missing[start:start + _CVE_FILTER_BATCH]
+            for start in range(0, len(todo), _CVE_FILTER_BATCH):
+                batch = todo[start:start + _CVE_FILTER_BATCH]
+                merged: dict[str, dict] = {}
                 fql = "cve.id:[" + ",".join(f"'{c}'" for c in batch) + "]"
-                _collect_spotlight(client, fql, merged)
-            stats["targeted_cves"] = len(merged) - before
+                _collect_spotlight(client, fql, merged, wanted=set(batch))
+                stats["targeted_cves"] += sum(1 for c in batch if c in merged)
 
-            still_missing = [c for c in missing if not (merged.get(c) or {}).get("exprt_rating")]
-            if cfg["use_intel_api"] and still_missing:
-                try:
-                    stats["intel_cves"] = _collect_intel(client, still_missing, merged)
-                except Exception as exc:  # noqa: BLE001 - Intelligence is optional
-                    notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
+                unrated = [c for c in batch if not (merged.get(c) or {}).get("exprt_rating")]
+                if intel_on and unrated:
+                    try:
+                        stats["intel_cves"] += _collect_intel(client, unrated, merged)
+                    except Exception as exc:  # noqa: BLE001 - Intelligence is optional
+                        intel_on = False  # no licence/scope: don't ask again for every batch
+                        notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
 
-        written = upsert_rows(db, merged)
-        covered = sum(1 for c in wanted if c in merged) if wanted else 0
-        state = {
-            "status": "complete",
-            "started_at": started,
-            "finished_at": datetime.now(timezone.utc).isoformat(),
-            "cves_written": written,
-            "scan_cves": len(wanted),
-            "scan_cves_covered": covered,
-            "notes": notes,
-            **stats,
-        }
+                stats["cves_written"] += upsert_rows(db, merged)
+                _record_lookups(db, batch, set(merged))
+                stats["looked_up"] += len(batch)
+                _set_state(db, status="running", to_look_up=len(todo), notes=notes, **base, **stats)
+
+        state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
+                 "scan_cves_covered": _covered(db, scan_cves(db)), "to_look_up": len(todo),
+                 "notes": notes, **stats}
     except Exception as exc:  # noqa: BLE001 - see docstring
         db.rollback()
         logger.warning("CrowdStrike sync failed: %s", _safe_error(exc))
-        state = {
-            "status": "failed",
-            "started_at": started,
-            "finished_at": datetime.now(timezone.utc).isoformat(),
-            "error": _safe_error(exc),
-            "notes": notes,
-            **stats,
-        }
+        state = {**base, "status": "failed", "finished_at": datetime.now(timezone.utc).isoformat(),
+                 "error": _safe_error(exc), "to_look_up": len(todo), "notes": notes, **stats}
     _set_state(db, **state)
     return state
+
+
+def sync_if_due(db: Session) -> dict | None:
+    """Scheduler hook (hourly): looks up new scan CVEs only - a no-op, with no API call, when
+    CrowdStrike is not configured, a sync is running, or every scan CVE is fresh."""
+    if not (get_secret(db, "crowdstrike_client_id") and get_secret(db, "crowdstrike_client_secret")):
+        return None
+    state = get_crowdstrike_sync_state(db) or {}
+    if state.get("status") == "running":
+        return None
+    todo, _ = cves_to_look_up(db)
+    if not todo:
+        return None
+    return sync(db)
 
 
 def import_csv(db: Session, content: bytes, filename: str = "") -> dict:

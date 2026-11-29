@@ -1836,7 +1836,9 @@ export interface CrowdStrikeSyncState {
   cves_written?: number;
   scan_cves?: number;
   scan_cves_covered?: number;
-  estate_rows?: number;
+  mode?: "incremental" | "full";
+  to_look_up?: number;
+  looked_up?: number;
   targeted_cves?: number;
   intel_cves?: number;
   notes?: string[];
@@ -1899,10 +1901,8 @@ export async function getCrowdStrikeStatus(): Promise<CrowdStrikeStatus> {
   return data;
 }
 
-export async function startCrowdStrikeSync(includeEstate: boolean): Promise<CrowdStrikeStatus> {
-  const { data } = await apiClient.post<CrowdStrikeStatus>("/api/crowdstrike/sync", {
-    include_estate: includeEstate,
-  });
+export async function startCrowdStrikeSync(full: boolean): Promise<CrowdStrikeStatus> {
+  const { data } = await apiClient.post<CrowdStrikeStatus>("/api/crowdstrike/sync", { full });
   return data;
 }
 

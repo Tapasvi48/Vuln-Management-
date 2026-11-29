@@ -190,8 +190,8 @@
     "semantic_hash": ""
   },
   "backend/app/models/__init__.py": {
-    "mtime": 1795798449.1389313,
-    "ast_hash": "4d4fb0dc5ac06716526d5874b08a8134",
+    "mtime": 1795971016.3184505,
+    "ast_hash": "911c2a7f95637c34bf61a865c20a5e1f",
     "semantic_hash": ""
   },
   "backend/app/models/app_setting.py": {
@@ -240,8 +240,8 @@
     "semantic_hash": ""
   },
   "backend/app/models/threat_intel.py": {
-    "mtime": 1794514100.2242951,
-    "ast_hash": "db82d8206639e1992605bf95850b06f5",
+    "mtime": 1795970978.8674798,
+    "ast_hash": "2325178065870e63028c2eb73b0f0be2",
     "semantic_hash": ""
   },
   "backend/app/models/vulnerability_group.py": {
@@ -385,8 +385,8 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1795962626.941711,
-    "ast_hash": "fb2b5eb6613b40e2c7b6950d8dcdf963",
+    "mtime": 1795971042.9516184,
+    "ast_hash": "08aa2d1629a1fc460e4c007581744870",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -8660,8 +8660,8 @@
     "semantic_hash": ""
   },
   "backend/app/remediation/scheduler.py": {
-    "mtime": 1795798735.7542357,
-    "ast_hash": "5eee090e8ea2205e55f6977865b5ac33",
+    "mtime": 1795971027.5688832,
+    "ast_hash": "73b67eb2627ae8dc12dc5fd6981b10f1",
     "semantic_hash": ""
   },
   "backend/app/remediation/status.py": {
@@ -8835,13 +8835,13 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/crowdstrike.py": {
-    "mtime": 1795961376.0809329,
-    "ast_hash": "30cbb2c202db837717a585b00a00d7f9",
+    "mtime": 1795971027.5685394,
+    "ast_hash": "42b10aa344cdeecd977f0aea309a0a9a",
     "semantic_hash": ""
   },
   "backend/app/prioritization/crowdstrike_client.py": {
-    "mtime": 1795969609.6819508,
-    "ast_hash": "217ae61b86978ba1ae70ef8eb38bff8d",
+    "mtime": 1795971027.5676792,
+    "ast_hash": "accb1688eccbbd1ce4f617be89e11862",
     "semantic_hash": ""
   },
   "backend/app/prioritization/telecom_catalog.py": {
@@ -8850,13 +8850,13 @@
     "semantic_hash": ""
   },
   "backend/app/schemas/crowdstrike.py": {
-    "mtime": 1795961376.0804965,
-    "ast_hash": "ae4fa1c6675dba50ac449ddc6f622c27",
+    "mtime": 1795971027.568181,
+    "ast_hash": "7137666673c579c5ef1333b7c1ce816a",
     "semantic_hash": ""
   },
   "backend/tests/test_crowdstrike.py": {
-    "mtime": 1795969633.9029782,
-    "ast_hash": "9eef7312ee7b814160ccf9a5126c55f4",
+    "mtime": 1795971067.7415514,
+    "ast_hash": "c9a3f483177d1201180617352af19170",
     "semantic_hash": ""
   },
   "backend/tests/test_scoring_crowdstrike.py": {
@@ -8875,8 +8875,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/settings/CrowdStrikePanel.tsx": {
-    "mtime": 1795961550.3555956,
-    "ast_hash": "753cb7c17e808aae3ce3967be9490ffe",
+    "mtime": 1795971042.9522238,
+    "ast_hash": "44627db6f1007d2976c5d3ce5841041c",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/TelecomCriticalityPanel.tsx": {
@@ -8885,8 +8885,8 @@
     "semantic_hash": ""
   },
   "docs/prioritization-crowdstrike-telecom.md": {
-    "mtime": 1795962789.4120224,
-    "ast_hash": "26ff5b81551b9cfef2aaed94dee11683",
+    "mtime": 1795971113.779335,
+    "ast_hash": "bfde7baaf46232e9835b22d2632cc2e5",
     "semantic_hash": ""
   },
   "backend/alembic/versions/0031_telecom_intel_controls.py": {
@@ -9087,6 +9087,11 @@
   "frontend/src/components/uvm/WhyPriority.tsx": {
     "mtime": 1795962626.943006,
     "ast_hash": "9a301a431bfacda9074c3a08b1158a15",
+    "semantic_hash": ""
+  },
+  "backend/alembic/versions/0036_crowdstrike_lookup.py": {
+    "mtime": 1795970978.865081,
+    "ast_hash": "695641c411351002f3449ee572ea5d58",
     "semantic_hash": ""
   }
 }

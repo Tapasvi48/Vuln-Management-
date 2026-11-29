@@ -145,10 +145,10 @@ def get_status(db: Session = Depends(get_db)) -> CrowdStrikeStatusOut:
     return _status_out(db)
 
 
-def _run_sync(include_estate: bool) -> None:
+def _run_sync(full: bool) -> None:
     db = SessionLocal()
     try:
-        cs.sync(db, include_estate=include_estate)
+        cs.sync(db, full=full)
     except Exception:  # noqa: BLE001 - sync records its own failures; this is the last resort
         logger.exception("CrowdStrike sync thread crashed")
     finally:
@@ -169,7 +169,8 @@ def start_sync(
         raise HTTPException(status_code=409, detail="A CrowdStrike sync is already running.")
     cs._set_state(db, status="running", started_at=None)
     threading.Thread(
-        target=_run_sync, args=(payload.include_estate,), name="crowdstrike-sync", daemon=True
+        target=_run_sync, args=(payload.full or bool(payload.include_estate),),
+        name="crowdstrike-sync", daemon=True
     ).start()
     return _status_out(db)
 

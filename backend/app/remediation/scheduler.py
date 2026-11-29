@@ -29,12 +29,14 @@ def _loop(interval: int, work) -> None:
 
 
 def _periodic(db) -> None:
-    """Hourly: vendor follow-ups, then the Tenable.sc and ServiceNow pulls when they are
-    switched on and their own interval has passed. Each step is independent."""
+    """Hourly: vendor follow-ups, then the Tenable.sc pull, CrowdStrike lookup of new scan
+    CVEs, and the ServiceNow pull, each only when configured and due. Each step is independent."""
     from app.ingestion.tenable_sc import sync_if_due as tsc_sync_if_due
+    from app.prioritization.crowdstrike_client import sync_if_due as cs_sync_if_due
     from app.remediation.exceptions import snow_sync_if_due
 
-    for step in (sweep_deadlines, tsc_sync_if_due, snow_sync_if_due):
+    # Tenable first so CVEs from a scan pulled this hour are looked up in CrowdStrike now.
+    for step in (sweep_deadlines, tsc_sync_if_due, cs_sync_if_due, snow_sync_if_due):
         try:
             step(db)
         except Exception:  # noqa: BLE001 - one failing step must not stop the others

@@ -132,7 +132,7 @@ export function CrowdStrikePanel() {
     onSuccess: (r) => setMessage({ ok: r.ok, text: r.detail }),
   });
   const syncMutation = useMutation({
-    mutationFn: (includeEstate: boolean) => startCrowdStrikeSync(includeEstate),
+    mutationFn: (full: boolean) => startCrowdStrikeSync(full),
     onSuccess: () => {
       setMessage(null);
       refresh();
@@ -306,23 +306,24 @@ export function CrowdStrikePanel() {
           Sync
         </div>
         <p className="sub" style={{ margin: "4px 0 14px" }}>
-          Copies CrowdStrike's data locally. Sync, then rescore. No API client? Import a Spotlight CSV export.
+          Looks up the CVEs in your scans. Sync asks only about CVEs not looked up in the last 24 h (also runs hourly); Full sync asks about all of them again.
         </p>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button
             className="btn btn-primary"
             disabled={!status?.configured || running || syncMutation.isPending}
-            onClick={() => syncMutation.mutate(true)}
+            onClick={() => syncMutation.mutate(false)}
+            title="Only CVEs not looked up in the last 24 hours"
           >
-            {running ? "Syncing…" : "Full sync"}
+            {running ? "Syncing…" : "Sync new CVEs"}
           </button>
           <button
             className="btn"
             disabled={!status?.configured || running || syncMutation.isPending}
-            onClick={() => syncMutation.mutate(false)}
-            title="Only look up CVEs from your scans that are not held locally yet"
+            onClick={() => syncMutation.mutate(true)}
+            title="Look up every CVE in your scans again"
           >
-            Scan CVEs only
+            Full sync
           </button>
           <button
             className="btn btn-ghost"
@@ -346,14 +347,14 @@ export function CrowdStrikePanel() {
         </div>
         {status?.sync && (
           <div style={{ marginTop: 14, fontSize: 12.5 }} className="muted">
-            {status.sync.status === "running" && "Sync in progress…"}
-            {status.sync.status === "complete" && (
+            {status.sync.status === "running" && (
+              <>Looking up {(status.sync.looked_up ?? 0).toLocaleString()} / {(status.sync.to_look_up ?? 0).toLocaleString()} CVE(s)…</>
+            )}
+            {status.sync.status === "complete" && (status.sync.to_look_up ?? 0) > 0 && (
               <>
-                Last sync finished {when(status.sync.finished_at)} —{" "}
-                {(status.sync.cves_written ?? 0).toLocaleString()} CVE(s) written from{" "}
-                {(status.sync.estate_rows ?? 0).toLocaleString()} Spotlight row(s)
-                {status.sync.targeted_cves ? `, ${status.sync.targeted_cves} by targeted lookup` : ""}
-                {status.sync.intel_cves ? `, ${status.sync.intel_cves} from Intelligence` : ""}.
+                {status.sync.mode === "full" ? "Full sync" : "Sync"} finished {when(status.sync.finished_at)} —{" "}
+                {(status.sync.looked_up ?? 0).toLocaleString()} CVE(s) looked up, {(status.sync.cves_written ?? 0).toLocaleString()} known to CrowdStrike
+                {status.sync.intel_cves ? ` (${status.sync.intel_cves} from Intelligence)` : ""}.
               </>
             )}
             {status.sync.status === "failed" && (
