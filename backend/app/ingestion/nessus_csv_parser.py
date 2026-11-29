@@ -16,7 +16,22 @@ from collections.abc import Iterator
 
 from app.ingestion.nessus_xml_parser import ParsedHostFinding
 
-_RISK_TO_SEVERITY = {"none": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+_RISK_TO_SEVERITY = {
+    "none": 0, "info": 0, "informational": 0,
+    "low": 1, "medium": 2, "moderate": 2, "high": 3, "critical": 4,
+}
+
+
+def _severity_value(value: str | None) -> int | None:
+    """The "Severity" column: numeric 0-4 in Nessus exports, but text ("Critical", "High",
+    "Info") in Tenable Security Center and Tenable.io exports. Unknown text -> None, so the
+    Risk / CVSS fallback decides instead of the finding silently becoming informational."""
+    number = _to_int(value)
+    if number is not None:
+        return number if 0 <= number <= 4 else None
+    if value:
+        return _RISK_TO_SEVERITY.get(value.strip().lower())
+    return None
 
 # Normalized (lowercased, alnum-only) CSV header -> canonical field name.
 _HEADER_ALIASES = {
@@ -162,9 +177,9 @@ def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
             cvss_v2_score = _to_float(get(row, "cvss_v2_score"))
             cvss_v3_score = _to_float(get(row, "cvss_v3_score"))
             risk = get(row, "risk")
-            # "Severity" (numeric 0-4) is authoritative when present; Risk Factor text is
-            # only a fallback for exports that omit the numeric column.
-            severity_num = _to_int(get(row, "severity_num"))
+            # "Severity" (0-4, or its text form) is authoritative when present; Risk Factor
+            # text and then CVSS are the fallback for exports that omit it.
+            severity_num = _severity_value(get(row, "severity_num"))
             severity = (
                 severity_num
                 if severity_num is not None
