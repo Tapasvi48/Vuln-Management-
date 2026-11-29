@@ -451,6 +451,25 @@ export async function listFindings(
   return data;
 }
 
+/** Loads every page of a list endpoint (500 per request, the API maximum) up to `cap`
+ *  rows, so a client-side table is not silently cut at the first 500. */
+export async function fetchAllPages<T>(
+  fetchPage: (limit: number, offset: number) => Promise<{ total: number; items: T[] }>,
+  cap = 50000
+): Promise<{ total: number; items: T[] }> {
+  const first = await fetchPage(500, 0);
+  const items = [...first.items];
+  const want = Math.min(first.total, cap);
+  const offsets: number[] = [];
+  for (let off = 500; off < want; off += 500) offsets.push(off);
+  // A few requests at a time: fast, without flooding the backend.
+  for (let i = 0; i < offsets.length; i += 4) {
+    const pages = await Promise.all(offsets.slice(i, i + 4).map((off) => fetchPage(500, off)));
+    pages.forEach((p) => items.push(...p.items));
+  }
+  return { total: first.total, items: items.slice(0, want) };
+}
+
 export async function listUniqueVulnerabilities(
   filters: UniqueVulnerabilityFilters = {},
   limit = 100,
@@ -868,6 +887,8 @@ export interface AssetFilters {
   owner?: string;
   criticality?: string;
   search?: string;
+  /** "yes" = scanned at least once, "no" = only known from an inventory. */
+  scanned?: string;
 }
 
 export async function listHosts(

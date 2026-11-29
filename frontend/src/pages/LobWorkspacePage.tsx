@@ -832,8 +832,8 @@ function UnmatchedInventoryRows({ inventoryId, filename }: { inventoryId: string
         <span className="cap">Unmatched inventory rows — {filename}</span>
       </div>
       <Alert severity="info" sx={{ m: 2, mb: 0 }}>
-        These inventory rows named a host that no scan in this LOB has reported, so no
-        classification was applied.
+        No scan in this LOB has reported these hosts yet. They are listed in Assets as never
+        scanned, and their node type applies as soon as a scan reports them.
       </Alert>
       <div className="tscroll" style={{ maxHeight: 360 }}>
         <table>

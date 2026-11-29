@@ -105,6 +105,40 @@ def _fail_interrupted_jobs() -> None:
         db.close()
 
 
+_GROUPING_RULE_KEY = "grouping_rule_version"
+_GROUPING_RULE = 2  # 2 = a blank node type / OEM no longer splits a vulnerability per host
+
+
+def _regroup_once() -> None:
+    """Existing data was grouped with blank fields split per host, so nothing without an OEM
+    was ever deduplicated. Regroups every LOB once with the current rule (in place: status,
+    deadlines and history are kept) and rescores what changed. Background thread - a large
+    estate must not hold up startup."""
+    db = SessionLocal()
+    try:
+        from app.models.app_setting import AppSetting
+
+        row = db.get(AppSetting, _GROUPING_RULE_KEY)
+        if row is not None and row.value == _GROUPING_RULE:
+            return
+        from app.grouping.pipeline import regroup_lob
+        from app.models.line_of_business import LineOfBusiness
+        from app.prioritization.pipeline import prioritize_dedup_keys
+
+        touched: set[str] = set()
+        for lob_id in [r[0] for r in db.query(LineOfBusiness.id).all()] + [None]:
+            touched |= regroup_lob(db, lob_id)
+        if touched:
+            prioritize_dedup_keys(db, touched, session_factory=SessionLocal)
+        set_setting(db, _GROUPING_RULE_KEY, _GROUPING_RULE)
+        logger.info("Regrouped vulnerabilities with grouping rule %s (%d keys)", _GROUPING_RULE, len(touched))
+    except Exception:  # noqa: BLE001 - retried on the next start
+        logger.exception("One-time regroup failed")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def _clear_ai_state() -> None:
     """AI scoring was removed; drop the stored model-error and AI test-run state so no stale
     "model call failed" notice or AI run lingers."""
@@ -158,6 +192,7 @@ async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
     _backfill_scan_history()
     _clear_ai_state()
+    threading.Thread(target=_regroup_once, name="regroup-once", daemon=True).start()
     start_scheduler()
     try:
         yield

@@ -194,3 +194,60 @@ def test_a_scan_with_another_policy_does_not_close(db, ingest):
     assert db.query(ScanImport).filter_by(policy_name="Host discovery").count() == 1
     ingest(nessus(host("a.core", "10.0.0.1", [INFO], start="Wed Nov 12 10:00:00 2026")))
     assert _group(db).solution_status == "resolved"
+
+
+# --- deduplication and inventory-first ------------------------------------------------------
+
+def _inventory(db, tmp_path, lob, rows: str):
+    from app.ingestion.inventory_matcher import run_inventory_match
+    from app.models.inventory_import import InventoryImport
+
+    path = tmp_path / f"inv{abs(hash(rows))}.csv"
+    path.write_text("IP,Node Type,Owner\n" + rows)
+    inv = InventoryImport(lob_id=lob.id, filename=path.name, file_format="csv", storage_path=str(path),
+                          detected_columns=["IP", "Node Type", "Owner"],
+                          column_mapping={"host_id_column": "IP", "host_id_field": "ip",
+                                          "field_map": {"node_type": "Node Type", "owner": "Owner"}})
+    db.add(inv)
+    db.commit()
+    factory = sessionmaker(bind=db.get_bind(), autoflush=False)
+    run_inventory_match(inv.id, lambda: factory())
+    db.expire_all()
+    return db.get(InventoryImport, inv.id)
+
+
+def test_same_plugin_on_unclassified_hosts_is_one_vulnerability(db, ingest, monkeypatch):
+    """Default dedup fields (node type + OEM), neither known for these hosts: still one row.
+    A blank field used to fold in the host id, so nothing without an OEM was deduplicated."""
+    monkeypatch.setattr("app.grouping.pipeline.get_dedup_fields", lambda _db: ["node_type", "oem_vendor"])
+    ingest(nessus(host(ip="10.0.0.1", items=[X]), host(ip="10.0.0.2", items=[X]), host(ip="10.0.0.3", items=[X])))
+    groups = db.query(VulnerabilityGroup).filter(VulnerabilityGroup.vulnerability_name == X[1]).all()
+    assert len(groups) == 1
+
+
+def test_inventory_before_scan_creates_assets_and_the_scan_attaches(db, ingest, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.grouping.pipeline.get_dedup_fields", lambda _db: ["node_type", "oem_vendor"])
+    inv = _inventory(db, tmp_path, ingest.lob, "10.0.0.1,MME,Core Ops\n10.0.0.2,MME,Core Ops\n10.0.0.9,HLR,Core Ops\n")
+    assert (inv.status, inv.row_count, inv.matched_count, inv.unmatched_count) == ("complete", 3, 0, 3)
+    never = db.query(HostAsset).filter(HostAsset.lob == "Core").all()
+    assert {h.host_ip for h in never} == {"10.0.0.1", "10.0.0.2", "10.0.0.9"}
+    assert all(h.node_type and (h.scan_count or 0) == 0 for h in never)
+
+    ingest(nessus(host(ip="10.0.0.1", items=[X]), host(ip="10.0.0.2", items=[X])))
+    hosts = db.query(HostAsset).filter(HostAsset.lob == "Core").all()
+    assert len(hosts) == 3  # the scan attached to the inventory assets, no duplicates
+    by_ip = {h.host_ip: h for h in hosts}
+    assert by_ip["10.0.0.1"].scan_count == 1 and by_ip["10.0.0.9"].scan_count == 0
+    (group,) = db.query(VulnerabilityGroup).filter(VulnerabilityGroup.vulnerability_name == X[1]).all()
+    assert group.node_type == "MME"  # classified already, and the two hosts deduplicated
+
+
+def test_hosts_api_lists_never_scanned_inventory_assets(db, client, ingest, tmp_path):
+    _inventory(db, tmp_path, ingest.lob, "10.0.0.5,eNodeB,RAN\n")
+    ingest(nessus(host(ip="10.0.0.6", items=[X])))
+    never = client.get("/api/hosts", params={"scanned": "no", "lob": "Core"}).json()
+    assert [h["host_ip"] for h in never["items"]] == ["10.0.0.5"]
+    scanned = client.get("/api/hosts", params={"scanned": "yes", "lob": "Core"}).json()
+    assert [h["host_ip"] for h in scanned["items"]] == ["10.0.0.6"]
+    page = client.get("/api/hosts", params={"lob": "Core", "limit": 1, "offset": 1}).json()
+    assert page["total"] == 2 and len(page["items"]) == 1

@@ -22,6 +22,7 @@ def list_hosts(
     owner: str | None = None,
     criticality: str | None = None,
     search: str | None = None,
+    scanned: str | None = None,  # "yes" | "no" - "no" = only known from an inventory
     limit: int = Query(default=100, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> HostListResponse:
@@ -34,6 +35,13 @@ def list_hosts(
         query = query.filter(HostAsset.owner == owner)
     if criticality is not None:
         query = query.filter(HostAsset.criticality == criticality)
+    if scanned == "yes":
+        query = query.filter((HostAsset.scan_count > 0) | HostAsset.last_scanned_at.isnot(None))
+    elif scanned == "no":
+        query = query.filter(
+            ((HostAsset.scan_count == 0) | HostAsset.scan_count.is_(None))
+            & HostAsset.last_scanned_at.is_(None)
+        )
     if search:
         like = f"%{search}%"
         query = query.filter(

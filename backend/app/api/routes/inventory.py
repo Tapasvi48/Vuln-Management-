@@ -223,10 +223,18 @@ def list_records(
     query = db.query(InventoryRecord).filter(
         InventoryRecord.inventory_import_id == inventory_id
     )
+    # Every row now has an asset (rows no scan has reported get one, never scanned), so
+    # "matched" means the asset has actually been scanned.
+    scanned = db.query(HostAsset.id).filter(
+        (HostAsset.scan_count > 0) | HostAsset.last_scanned_at.isnot(None)
+    )
     if matched is True:
-        query = query.filter(InventoryRecord.matched_host_asset_id.isnot(None))
+        query = query.filter(InventoryRecord.matched_host_asset_id.in_(scanned))
     elif matched is False:
-        query = query.filter(InventoryRecord.matched_host_asset_id.is_(None))
+        query = query.filter(
+            InventoryRecord.matched_host_asset_id.is_(None)
+            | ~InventoryRecord.matched_host_asset_id.in_(scanned)
+        )
     records = query.limit(min(limit, 1000)).offset(offset).all()
 
     host_ids = [r.matched_host_asset_id for r in records if r.matched_host_asset_id is not None]

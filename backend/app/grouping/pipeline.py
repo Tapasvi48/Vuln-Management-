@@ -51,11 +51,12 @@ def compute_dedup_key(
     fixed (sorted) order regardless of how they're stored in settings, so the key is
     deterministic.
 
-    When an enabled field resolves to blank (no inventory match yet, or this particular host
-    never got a value for that custom field), the host's own id is folded into that segment
-    instead of a blank placeholder - otherwise every host sharing that blank value would
-    collapse into one group, merging unrelated hosts. Once the field is populated, regroup_lob
-    rebuilds the group with the real value.
+    When an enabled field is blank (no inventory match yet, or no OEM could be read from the
+    scan - the usual case for CSV exports), the segment is a shared "-": the same plugin on
+    several unclassified hosts is ONE vulnerability, which is what deduplication is for.
+    (It used to fold in the host id, so a blank OEM meant one row per host and nothing was
+    ever deduplicated.) Once the field is populated, regroup_lob splits the group by the
+    real value.
     """
     builtin_values = {
         "node_type": node_type,
@@ -71,10 +72,7 @@ def compute_dedup_key(
         )
         normalized = _norm(raw_value, "")
         is_blank = not normalized or (field == "node_type" and normalized == "unclassified")
-        if is_blank:
-            segments.append(f"unclassified:{field}:{host_id}")
-        else:
-            segments.append(normalized)
+        segments.append("-" if is_blank else normalized)
     return "|".join(segments)
 
 

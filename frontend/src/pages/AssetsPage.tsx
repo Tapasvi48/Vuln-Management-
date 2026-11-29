@@ -1,5 +1,5 @@
-import { Crit } from "../components/uvm/kit";
-import { useMemo, useState, type ReactNode } from "react";
+import { Crit, Pager } from "../components/uvm/kit";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
 import { ColumnPicker, type PickerColumn } from "../components/uvm/ColumnPicker";
@@ -92,6 +92,7 @@ function queryText(filters: AssetFilters): string {
   if (filters.node_type) parts.push(`node_type="${filters.node_type}"`);
   if (filters.owner) parts.push(`owner="${filters.owner}"`);
   if (filters.criticality) parts.push(`criticality="${filters.criticality}"`);
+  if (filters.scanned) parts.push(filters.scanned === "yes" ? "scanned" : "never scanned");
   if (filters.search) parts.push(`contains "${filters.search}"`);
   return parts.length ? `FIND Host WHERE ${parts.join(" AND ")}` : "FIND *";
 }
@@ -100,9 +101,14 @@ export function AssetsPage() {
   const [filters, setFilters] = useState<AssetFilters>({});
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
 
+  // Server-side paging: the estate can be far larger than one response.
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  useEffect(() => setPage(0), [filters]);
   const hostsQuery = useQuery({
-    queryKey: ["assets", filters],
-    queryFn: () => listHosts(filters, 500, 0),
+    queryKey: ["assets", filters, page, pageSize],
+    queryFn: () => listHosts(filters, pageSize, page * pageSize),
+    placeholderData: (prev) => prev,
   });
   const lobsQuery = useQuery({ queryKey: ["lobs"], queryFn: () => listLobs() });
   const lobs: LineOfBusiness[] = lobsQuery.data ?? [];
@@ -355,7 +361,7 @@ export function AssetsPage() {
           ))}
         </div>
         <p className="hint" style={{ marginTop: 12 }}>
-          Assets arrive through inventory imports and carry the LOB that classified them.
+          Assets come from inventories and scans. Inventory rows no scan has reported yet are listed as never scanned.
         </p>
       </aside>
 
@@ -414,6 +420,16 @@ export function AssetsPage() {
                 </option>
               ))}
             </select>
+            <select
+              className="sel"
+              value={filters.scanned ?? ""}
+              onChange={(e) => setFilter("scanned", e.target.value)}
+              aria-label="Filter by scan status"
+            >
+              <option value="">Scanned or not</option>
+              <option value="yes">Scanned</option>
+              <option value="no">Never scanned (inventory only)</option>
+            </select>
             <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
               {activeChips.length > 0 && (
                 <button className="link" onClick={() => setFilters({})}>
@@ -464,7 +480,9 @@ export function AssetsPage() {
                     <td colSpan={visibleColumns.length} className="empty">
                       {hostsQuery.isLoading
                         ? "Loading\u2026"
-                        : "No hosts yet. Upload a scan and map an inventory to classify hosts into LOBs."}
+                        : activeChips.length
+                          ? "No assets match these filters."
+                          : "No assets yet. Upload an inventory or a scan for a LOB."}
                     </td>
                   </tr>
                 ) : (
@@ -480,12 +498,7 @@ export function AssetsPage() {
             </table>
           </div>
           <div className="tfoot">
-            <span>
-              Showing {hosts.length.toLocaleString()} of {total.toLocaleString()} hosts
-            </span>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-              Click a host to see its vulnerabilities and attack surface
-            </span>
+            <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={setPageSize} label="assets" />
           </div>
         </section>
       </div>
