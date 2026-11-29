@@ -1121,12 +1121,53 @@ def _score_one_key(
         db.close()
 
 
+SCORING_PROGRESS_KEY = "scoring_progress"
+
+
+class _ProgressWriter:
+    """Publishes a background scoring run's progress (for the progress bar and its ETA) to
+    app_setting, at most every 2 s, on its own session so it never touches the caller's
+    transaction."""
+
+    def __init__(self, session_factory, label: str, total: int):
+        import time
+        from datetime import datetime, timezone
+
+        self.factory, self.label, self.total = session_factory, label, total
+        self.started = datetime.now(timezone.utc).isoformat()
+        self._time = time
+        self._last = 0.0
+        self.write(0, phase="Fetching public intel", force=True)
+
+    def write(self, done: int, *, phase: str = "Scoring", status: str = "running", force: bool = False) -> None:
+        from datetime import datetime, timezone
+
+        now = self._time.monotonic()
+        if not force and now - self._last < 2:
+            return
+        self._last = now
+        db = self.factory()
+        try:
+            from app.settings_store import set_setting
+
+            set_setting(db, SCORING_PROGRESS_KEY, {
+                "status": status, "label": self.label, "phase": phase, "done": done,
+                "total": self.total, "started_at": self.started,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+        except Exception:  # noqa: BLE001 - progress is cosmetic
+            db.rollback()
+        finally:
+            db.close()
+
+
 def prioritize_dedup_keys(
     db: Session,
     dedup_keys: set[str],
     progress_cb: Callable[[int, int], None] | None = None,
     session_factory: Callable[[], Session] | None = None,
     max_workers: int | None = None,
+    label: str = "Scoring vulnerabilities",
 ) -> bool:
     """Scores every VulnerabilityGroup sharing each dedup_key, writing the same
     priority/tags onto all of them (they represent one vulnerability across LOBs/owners).
@@ -1159,7 +1200,9 @@ def prioritize_dedup_keys(
             db, dedup_keys, ai_config, tiers, scoring_config, criticality_rules, progress_cb
         )
 
+    writer = _ProgressWriter(session_factory, label, total)
     _prewarm_feeds(db, dedup_keys)
+    writer.write(0, force=True)
 
     cancelled = False
     done = 0
@@ -1191,7 +1234,9 @@ def prioritize_dedup_keys(
                 current = done
             if progress_cb is not None:
                 progress_cb(current, total)
+            writer.write(current)
 
+    writer.write(done, status="cancelled" if cancelled else "complete", phase="Done", force=True)
     logger.info(
         "Prioritized %d/%d dedup_key(s) across %d worker(s)%s",
         done,
@@ -1308,6 +1353,7 @@ def run_reprioritize_all(
             db,
             dedup_keys,
             progress_cb=_on_progress,
+            label="Rescoring all" if lob is None else f"Rescoring {lob}",
             session_factory=session_factory,
         )
 
@@ -1344,3 +1390,32 @@ def run_reprioritize_all(
         )
     finally:
         db.close()
+
+
+def score_unscored(db: Session, session_factory: Callable[[], Session] | None = None) -> int:
+    """Scores every vulnerability that has no score yet (an upload whose scoring was
+    interrupted, a regroup, a restart). Every vulnerability should carry a rank."""
+    keys = {
+        row[0] for row in db.query(VulnerabilityGroup.dedup_key)
+        .filter(VulnerabilityGroup.risk_score.is_(None)).distinct().all()
+    }
+    if not keys:
+        return 0
+    prioritize_dedup_keys(db, keys, session_factory=session_factory, label="Scoring unscored vulnerabilities")
+    logger.info("Scored %d previously unscored vulnerability key(s)", len(keys))
+    return len(keys)
+
+
+def rescore_for_cves(db: Session, cve_ids: set[str], session_factory: Callable[[], Session] | None = None) -> int:
+    """Rescores the vulnerabilities carrying any of these CVEs - after a CrowdStrike sync
+    brought new ratings for them. Returns how many dedup keys were rescored."""
+    wanted = {c.upper() for c in cve_ids}
+    if not wanted:
+        return 0
+    keys = {
+        key for key, cves in db.query(VulnerabilityGroup.dedup_key, VulnerabilityGroup.cve_list).all()
+        if any((c or "").upper() in wanted for c in (cves or []))
+    }
+    if keys:
+        prioritize_dedup_keys(db, keys, session_factory=session_factory, label="Rescoring after CrowdStrike sync")
+    return len(keys)

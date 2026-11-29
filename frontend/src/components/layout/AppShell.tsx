@@ -1,3 +1,4 @@
+import { ScoringProgress } from "./ScoringProgress";
 import { useState } from "react";
 import {
   Box,
@@ -210,7 +211,9 @@ export function AppShell() {
             {title}
           </Typography>
 
-          <Box sx={{ flex: 1 }} />
+          <Box sx={{ flex: 1, display: "flex", justifyContent: "center", minWidth: 0, px: 2 }}>
+            <ScoringProgress />
+          </Box>
 
           <Box component="form" onSubmit={submitSearch} sx={{ display: { xs: "none", sm: "block" } }}>
             <OutlinedInput

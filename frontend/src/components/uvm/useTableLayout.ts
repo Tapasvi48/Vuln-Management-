@@ -51,9 +51,15 @@ export function useTableLayout(
   }, [storageKey, stored]);
 
   const orderedKeys = useMemo(() => {
-    const saved = (stored.order ?? []).filter((k) => allKeys.includes(k));
-    const rest = allKeys.filter((k) => !saved.includes(k));
-    return [...saved, ...rest];
+    // A column added since the order was saved goes next to the column it follows in the
+    // template, not to the far right where nobody sees it.
+    const result = (stored.order ?? []).filter((k) => allKeys.includes(k));
+    allKeys.forEach((k, i) => {
+      if (result.includes(k)) return;
+      const before = allKeys.slice(0, i).reverse().find((p) => result.includes(p));
+      result.splice(before ? result.indexOf(before) + 1 : 0, 0, k);
+    });
+    return result;
   }, [stored.order, allKeys]);
 
   const visibility = useMemo(

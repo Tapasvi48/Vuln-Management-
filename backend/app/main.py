@@ -83,6 +83,13 @@ def _fail_interrupted_jobs() -> None:
                              "error": "Interrupted by a backend restart."}
                 db.commit()
 
+        from app.prioritization.pipeline import SCORING_PROGRESS_KEY
+
+        scoring = db.get(AppSetting, SCORING_PROGRESS_KEY)
+        if scoring is not None and (scoring.value or {}).get("status") == "running":
+            scoring.value = {**scoring.value, "status": "interrupted", "phase": "Interrupted by a restart"}
+            db.commit()
+
         cs_sync = get_crowdstrike_sync_state(db)
         if cs_sync is not None and cs_sync.get("status") == "running":
             cs_sync.update(
@@ -134,6 +141,22 @@ def _regroup_once() -> None:
         logger.info("Regrouped vulnerabilities with grouping rule %s (%d keys)", _GROUPING_RULE, len(touched))
     except Exception:  # noqa: BLE001 - retried on the next start
         logger.exception("One-time regroup failed")
+        db.rollback()
+    finally:
+        db.close()
+
+
+def _startup_scoring() -> None:
+    """Background, after start: the one-time regroup, then score anything left unscored so
+    every vulnerability carries a rank."""
+    _regroup_once()
+    db = SessionLocal()
+    try:
+        from app.prioritization.pipeline import score_unscored
+
+        score_unscored(db, session_factory=SessionLocal)
+    except Exception:  # noqa: BLE001
+        logger.exception("Scoring unscored vulnerabilities at startup failed")
         db.rollback()
     finally:
         db.close()
@@ -192,13 +215,17 @@ async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
     _backfill_scan_history()
     _clear_ai_state()
-    threading.Thread(target=_regroup_once, name="regroup-once", daemon=True).start()
+    threading.Thread(target=_startup_scoring, name="startup-scoring", daemon=True).start()
     start_scheduler()
     try:
         yield
     finally:
         stop_scheduler()
 
+
+from app import net_guard  # noqa: E402
+
+net_guard.install()
 
 app = FastAPI(title="Vulnerability Management Platform", version="0.1.0", lifespan=lifespan)
 

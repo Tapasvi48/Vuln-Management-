@@ -203,3 +203,40 @@ def list_notifications(db: Session = Depends(get_db)) -> SystemNotificationsOut:
         warning_count=sum(1 for i in items if i.level == "warning"),
         running=running,
     )
+
+
+@router.get("/scoring-coverage")
+def scoring_coverage(db: Session = Depends(get_db)) -> dict:
+    """How many vulnerabilities are scored, and from what: CrowdStrike ExPRT or the public
+    rating - plus which public sources this network can reach."""
+    from sqlalchemy import func
+
+    from app import net_guard
+    from app.models.vulnerability_group import VulnerabilityGroup
+
+    total = db.query(func.count(VulnerabilityGroup.id)).scalar() or 0
+    scored = db.query(func.count(VulnerabilityGroup.id)).filter(VulnerabilityGroup.risk_score.isnot(None)).scalar() or 0
+    by_source = {"crowdstrike": 0, "public": 0}
+    for (bd,) in db.query(VulnerabilityGroup.score_breakdown).filter(VulnerabilityGroup.risk_score.isnot(None)).all():
+        src = ((bd or {}).get("cve_profile") or {}).get("rating_source")
+        by_source["crowdstrike" if src == "crowdstrike" else "public"] += 1
+    return {"total": total, "scored": scored, "unscored": total - scored, "by_source": by_source,
+            "public_sources": net_guard.status()}
+
+
+@router.get("/scoring-progress")
+def scoring_progress(db: Session = Depends(get_db)) -> dict:
+    """The latest background scoring run (upload, CrowdStrike sync, rescore, startup)."""
+    from app.models.app_setting import AppSetting
+    from app.prioritization.pipeline import SCORING_PROGRESS_KEY
+    from app.settings_store import get_reprioritize_progress
+
+    row = db.get(AppSetting, SCORING_PROGRESS_KEY)
+    progress = dict(row.value) if row is not None and row.value else {"status": "idle"}
+    # "Rescore all" keeps its own progress record; show it when it is the one running.
+    reprio = get_reprioritize_progress(db) or {}
+    if reprio.get("status") == "running" and progress.get("status") != "running":
+        progress = {"status": "running", "label": "Rescoring all", "phase": "Scoring",
+                    "done": reprio.get("done", 0), "total": reprio.get("total", 0),
+                    "started_at": reprio.get("started_at")}
+    return progress

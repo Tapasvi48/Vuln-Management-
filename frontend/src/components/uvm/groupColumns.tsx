@@ -176,6 +176,19 @@ const SCAN_GROUP_SPEC: Record<string, (g: UniqueVulnerability) => ReactNode> = {
     ),
 };
 
+/** Where the threat rating behind the score came from: CrowdStrike (ExPRT) or Public (KEV,
+ *  exploits, EPSS, CVSS - for CVEs CrowdStrike does not rate). Nothing else. */
+export function ratedBy(g: UniqueVulnerability): "CrowdStrike" | "Public" | "Not scored" {
+  if (g.risk_score == null) return "Not scored";
+  const p = (g.score_breakdown as { cve_profile?: { rating_source?: string } } | undefined)?.cve_profile;
+  return p?.rating_source === "crowdstrike" ? "CrowdStrike" : "Public";
+}
+
+export function RatedBy({ g }: { g: UniqueVulnerability }) {
+  const v = ratedBy(g);
+  return <span className={`tone ${v === "CrowdStrike" ? "info" : "off"}`} style={{ whiteSpace: "nowrap" }}>{v}</span>;
+}
+
 export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] {
   const columns: GroupColumn[] = [
     {
@@ -280,6 +293,12 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
         g.priority_bucket ? <SeverityPill value={titleCase(g.priority_bucket)} /> : dash(),
     },
     {
+      key: "rated_by",
+      header: "Rated by",
+      group: GROUP_DERIVED,
+      render: (g) => <RatedBy g={g} />,
+    },
+    {
       key: "priority_source",
       header: "Priority source",
       group: GROUP_DERIVED,
@@ -350,6 +369,7 @@ export const DEFAULT_VISIBLE_COLUMNS = [
   "vulnerability_name",
   "severity",
   "priority_bucket",
+  "rated_by",
   "node_type",
   "host_count",
   "lob",

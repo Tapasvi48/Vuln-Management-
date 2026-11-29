@@ -811,6 +811,17 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
         state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
                  "scan_cves_covered": _covered(db, scan_cves(db)), "to_look_up": len(todo),
                  "notes": notes, **stats}
+        # The new ratings only reach the priorities when the vulnerabilities are rescored.
+        _set_state(db, status="running", phase="rescoring", to_look_up=len(todo), notes=notes, **base, **stats)
+        try:
+            from app.db.session import SessionLocal
+            from app.prioritization.pipeline import rescore_for_cves
+
+            state["rescored"] = rescore_for_cves(db, set(todo), session_factory=SessionLocal)
+        except Exception:  # noqa: BLE001 - the sync itself succeeded
+            logger.exception("Rescore after CrowdStrike sync failed")
+            db.rollback()
+            notes.append("Rescore after the sync failed - use Rescore all.")
     except Exception as exc:  # noqa: BLE001 - see docstring
         db.rollback()
         logger.warning("CrowdStrike sync failed: %s", _safe_error(exc))

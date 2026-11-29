@@ -248,6 +248,17 @@ export interface VulnerabilityDetails {
   vuln_publication_date: string | null;
   patch_publication_date: string | null;
   remarks: string[];
+  crowdstrike?: {
+    cve_id: string;
+    exprt_rating: string | null;
+    exploit_status: string | null;
+    is_cisa_kev: boolean;
+    actors: string[];
+    remediation: { title: string | null; action: string | null; link: string | null }[];
+    vendor_advisory: string[];
+    base_score: number | null;
+    synced_at: string | null;
+  }[];
 }
 
 export interface VulnerabilityOccurrence {
@@ -2600,5 +2611,18 @@ export async function importNodeCriticality(file: File): Promise<{
   const form = new FormData();
   form.append("file", file);
   const { data } = await apiClient.post("/api/settings/telecom-criticality/import", form);
+  return data;
+}
+
+export interface ScoringCoverage {
+  total: number;
+  scored: number;
+  unscored: number;
+  by_source: { crowdstrike: number; public: number };
+  public_sources: { host: string; reachable: boolean; last_ok: string | null; last_error: string | null; last_error_at: string | null }[];
+}
+
+export async function getScoringCoverage(): Promise<ScoringCoverage> {
+  const { data } = await apiClient.get<ScoringCoverage>("/api/system/scoring-coverage");
   return data;
 }

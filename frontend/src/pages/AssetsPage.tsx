@@ -1,5 +1,6 @@
-import { Crit, Pager } from "../components/uvm/kit";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Crit, Pager, usePaged } from "../components/uvm/kit";
+import { applyColumnFilters, ColumnFilterButton, ColumnFilterChips, type ColumnFilterState } from "../components/uvm/ColumnFilter";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
 import { ColumnPicker, type PickerColumn } from "../components/uvm/ColumnPicker";
@@ -10,6 +11,7 @@ import { severityColor } from "../theme/theme";
 import {
   ASSET_CRITICALITY_LEVELS,
   getNodeCriticalityValues,
+  fetchAllPages,
   listHosts,
   listLobs,
   type AssetSummary,
@@ -101,20 +103,21 @@ export function AssetsPage() {
   const [filters, setFilters] = useState<AssetFilters>({});
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
 
-  // Server-side paging: the estate can be far larger than one response.
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(100);
-  useEffect(() => setPage(0), [filters]);
+  // All matching assets are loaded (in 500-row pages) so any column can be filtered; the
+  // table shows one page of them.
   const hostsQuery = useQuery({
-    queryKey: ["assets", filters, page, pageSize],
-    queryFn: () => listHosts(filters, pageSize, page * pageSize),
+    queryKey: ["assets", filters],
+    queryFn: () => fetchAllPages((l, o) => listHosts(filters, l, o)),
     placeholderData: (prev) => prev,
   });
+  const [colFilters, setColFilters] = useState<ColumnFilterState>({});
   const lobsQuery = useQuery({ queryKey: ["lobs"], queryFn: () => listLobs() });
   const lobs: LineOfBusiness[] = lobsQuery.data ?? [];
 
-  const hosts: AssetSummary[] = hostsQuery.data?.items ?? [];
-  const total = hostsQuery.data?.total ?? 0;
+  const allHosts: AssetSummary[] = hostsQuery.data?.items ?? [];
+  const filteredHosts = useMemo(() => applyColumnFilters(allHosts, colFilters), [allHosts, colFilters]);
+  const { pageRows: hosts, pager } = usePaged(filteredHosts, [filters, colFilters]);
+  const total = filteredHosts.length;
 
   /**
    * Filter vocabularies, and the inventory fields available as extra columns.
@@ -459,12 +462,17 @@ export function AssetsPage() {
             </span>
           </div>
 
+          <ColumnFilterChips filters={colFilters} labels={Object.fromEntries(columns.map((c) => [c.key, c.header]))} onChange={setColFilters} />
           <div className="tscroll">
             <table>
               <thead>
                 <tr>
                   {visibleColumns.map((c) => (
-                    <th key={c.key}>{c.header}</th>
+                    <th key={c.key} style={{ whiteSpace: "nowrap" }}>
+                      {c.header}
+                      <ColumnFilterButton columnKey={c.key} label={c.header} rows={allHosts as unknown[]}
+                        filters={colFilters} onChange={setColFilters} />
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -498,7 +506,7 @@ export function AssetsPage() {
             </table>
           </div>
           <div className="tfoot">
-            <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={setPageSize} label="assets" />
+            <Pager {...pager} label={total !== allHosts.length ? `assets (filtered from ${allHosts.length.toLocaleString()})` : "assets"} />
           </div>
         </section>
       </div>

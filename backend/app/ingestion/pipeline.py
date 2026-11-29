@@ -162,6 +162,14 @@ def run_ingestion(
             logger.exception("Post-scan reconcile failed for scan_import=%s", scan_import_id)
             db.rollback()
 
+        # The findings and unique vulnerabilities are complete and visible now; scoring
+        # follows. It used to run first, so on a network where the public intel sites are slow
+        # or blocked the upload sat in "deduping" until scoring finished.
+        scan_import.finding_count = finding_count
+        scan_import.groups_total = len(touched_dedup_keys)
+        scan_import.status = "complete"
+        db.commit()
+
         # Score at upload. This was disabled while scoring made one model call per
         # vulnerability; the score is now arithmetic over cached intel, so a new scan is
         # prioritized - and gets its deadlines - without anyone pressing Rescore.
@@ -171,7 +179,8 @@ def run_ingestion(
             from app.prioritization.pipeline import prioritize_dedup_keys
 
             if touched_dedup_keys and prioritize_dedup_keys(
-                db, touched_dedup_keys, session_factory=SessionLocal
+                db, touched_dedup_keys, session_factory=SessionLocal,
+                label=f"Scoring {scan_import.filename}",
             ):
                 prioritized = len(touched_dedup_keys)
         except Exception:
