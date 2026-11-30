@@ -190,7 +190,14 @@ export function SopRulesPage() {
           </div>
         ))}
         {rules.length === 0 && (
-          <div className="empty">{query.isLoading ? "Loading…" : needle ? "No rules match." : "No rules yet. Add one to apply house policy to matching findings."}</div>
+          <div className="empty">
+            {query.isLoading ? "Loading…" : needle ? "No rules match." : (
+              <span className="stack" style={{ alignItems: "center", gap: 10 }}>
+                <span>No rules yet. A rule applies house policy to matching findings, e.g. "Telnet open on core → Critical".</span>
+                <button className="btn btn-primary btn-sm" onClick={() => open()}>Add a rule</button>
+              </span>
+            )}
+          </div>
         )}
       </div>
     </div>

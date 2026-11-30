@@ -192,7 +192,7 @@ export function EmailTemplatesPage() {
                   </Button>
                   <Button
                     variant="contained"
-                    color="error"
+                    color="primary"
                     startIcon={<Icon name="mail" size={14} strokeWidth={1.8} />}
                     onClick={() => setSendTarget(template)}
                   >
