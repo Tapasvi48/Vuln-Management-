@@ -189,6 +189,7 @@ export interface UniqueVulnerability {
   exploit_links: Record<string, string[]>;
   tags: string[];
   solution_status: string;
+  assignee?: string | null;
   custom_fields: Record<string, unknown>;
   host_count: number;
   first_seen_at: string;
@@ -305,6 +306,19 @@ export interface UniqueVulnerabilityFilters {
 
 export interface UniqueVulnerabilityUpdate {
   solution_status?: string;
+  assignee?: string | null;
+}
+
+export async function bulkUpdateVulnerabilities(ids: string[], patch: { solution_status?: string; assignee?: string | null }): Promise<{ updated: number; changed: number }> {
+  const { data } = await apiClient.post("/api/vulnerabilities/bulk", { ids, ...patch });
+  return data;
+}
+
+/** URL of the current view as CSV (same filters and tab as the table). */
+export function vulnerabilitiesCsvUrl(params: Record<string, string | undefined>): string {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v); });
+  return `${apiClient.defaults.baseURL ?? ""}/api/vulnerabilities/export.csv?${q.toString()}`;
 }
 
 export const SOLUTION_STATUS_OPTIONS = [

@@ -20,29 +20,29 @@
 /** Material-style role tokens, mapped onto the dark console surfaces. */
 export const COLOR = {
   // Surfaces climb from the page background up to the most raised control.
-  surface: "#0a0b0d",
-  surfaceDim: "#08090b",
-  surfaceBright: "#1e2126",
-  surfaceContainerLowest: "#131417",
-  surfaceContainerLow: "#181a1e",
-  surfaceContainer: "#1e2126",
-  surfaceContainerHigh: "#24272c",
-  surfaceContainerHighest: "#2a2e34",
+  surface: "#0b0e14",
+  surfaceDim: "#0d1118",
+  surfaceBright: "#1e2534",
+  surfaceContainerLowest: "#121722",
+  surfaceContainerLow: "#171d2a",
+  surfaceContainer: "#1e2534",
+  surfaceContainerHigh: "#242c3d",
+  surfaceContainerHighest: "#2b3446",
 
-  onSurface: "#f2f3f5",
-  onSurfaceVariant: "#a4a9b0",
+  onSurface: "#eef1f6",
+  onSurfaceVariant: "#98a1b0",
   inverseSurface: "#e7e8e9",
   inverseOnSurface: "#191c1d",
 
   outline: "#4b5057",
-  outlineVariant: "#242629",
-  surfaceTint: "#34d399",
+  outlineVariant: "#222a38",
+  surfaceTint: "#7aa2f7",
 
-  // Green is the product's accent — the rail mark, the primary action, the "good" signal.
-  primary: "#34d399",
-  onPrimary: "#071410",
-  primaryContainer: "#1c6f52",
-  onPrimaryContainer: "#a7f3d0",
+  // A calm blue is the product accent: the rail mark, primary actions, focus. Green stays "good".
+  primary: "#7aa2f7",
+  onPrimary: "#0b1220",
+  primaryContainer: "#26375f",
+  onPrimaryContainer: "#c9d8fb",
   inversePrimary: "#1c6f52",
 
   secondary: "#a4a9b0",
