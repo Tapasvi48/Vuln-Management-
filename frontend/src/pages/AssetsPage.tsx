@@ -71,9 +71,8 @@ function LobBadge({ name }: { name: string | null }) {
       className="chip"
       style={{
         color: lobColor(name),
-        borderColor: lobColor(name),
-        border: "1px solid",
-        background: `${lobColor(name)}1a`,
+        background: `${lobColor(name)}14`,
+        boxShadow: "none",
       }}
       title={`Belongs to LOB: ${name}`}
     >
@@ -265,7 +264,7 @@ export function AssetsPage() {
           if (!h.last_scanned_at) return <span className="dash">Never</span>;
           const days = Math.floor((Date.now() - new Date(h.last_scanned_at).getTime()) / 86400000);
           return (
-            <span title={new Date(h.last_scanned_at).toLocaleString()} style={{ color: days > 30 ? "#fbbf24" : undefined }}>
+            <span title={new Date(h.last_scanned_at).toLocaleString()} style={{ color: days > 30 ? "#dfa13a" : undefined }}>
               {days <= 0 ? "Today" : `${days}d ago`}
             </span>
           );
@@ -279,9 +278,9 @@ export function AssetsPage() {
           h.last_credentialed == null ? (
             <span className="dash">—</span>
           ) : h.last_credentialed ? (
-            <span style={{ color: "#4ade80" }}>Yes</span>
+            <span style={{ color: "#5fae86" }}>Yes</span>
           ) : (
-            <span style={{ color: "#fbbf24" }}>No</span>
+            <span style={{ color: "#dfa13a" }}>No</span>
           ),
       },
       { key: "scan_count", header: "Scans", group: "Scanning", render: (h) => <span className="num">{h.scan_count ?? 0}</span> },

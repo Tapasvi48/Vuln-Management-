@@ -107,7 +107,7 @@ export function TenableScPanel() {
       </div>
 
       <div className="panel panel-p row wrap">
-        <span className="sub grow" style={{ color: message ? (message.ok ? "#4ade80" : "#fca5a5") : undefined }}>
+        <span className="sub grow" style={{ color: message ? (message.ok ? "#5fae86" : "#fca5a5") : undefined }}>
           {message?.text ?? (running ? "Sync running…" : s.state?.status === "failed" ? `Last sync failed: ${s.state.error}` : s.state?.finished_at ? `Last sync ${new Date(s.state.finished_at).toLocaleString()}: ${s.state.imported?.length ?? 0} imported, ${s.state.skipped?.length ?? 0} skipped` : "Never synced")}
         </span>
         <button className="btn" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending ? "Testing…" : "Test"}</button>

@@ -50,7 +50,7 @@ export const COLOR = {
   secondaryContainer: "#2a2e34",
   onSecondaryContainer: "#d5d8dd",
 
-  error: "#e0402a",
+  error: "#e5644e",
   onError: "#ffffff",
   errorContainer: "#4a1109",
   onErrorContainer: "#fca5a5",
@@ -60,9 +60,9 @@ export const COLOR = {
   onPrimaryFixed: "#a7f3d0",
   secondaryFixedDim: "#2a2e34",
 
-  background: "#0a0b0d",
+  background: "#0b0e14",
   onBackground: "#f2f3f5",
-  surfaceVariant: "#1e2126",
+  surfaceVariant: "#1e2534",
 } as const;
 
 /** 4px-increment spacing scale. `edge` is the page gutter used by every screen. */
@@ -99,10 +99,10 @@ export const SHADOW = {
  * StatusBadge's dark label stays readable on it.
  */
 export const SEVERITY_BADGE: Record<string, string> = {
-  critical: "#e0402a",
+  critical: "#e5644e",
   high: "#f59e0b",
   medium: "#eab308",
-  low: "#22c55e",
+  low: "#5fae86",
   info: "#94a3b8",
 };
 
@@ -111,19 +111,19 @@ export const SEVERITY_BADGE: Record<string, string> = {
  * ground needs less luminance than a pill that has to carry text.
  */
 export const SEVERITY_MARK: Record<string, string> = {
-  critical: "#e0402a",
+  critical: "#e5644e",
   high: "#f97316",
   medium: "#eab308",
-  low: "#22c55e",
+  low: "#5fae86",
   info: "#64748b",
 };
 
 /** Priority reuses the severity marks at the same rank - same meaning, same colour. */
 export const PRIORITY_MARK: Record<string, string> = {
-  critical: "#e0402a",
+  critical: "#e5644e",
   high: "#f97316",
   medium: "#eab308",
-  low: "#22c55e",
+  low: "#5fae86",
 };
 
 /**
@@ -131,8 +131,8 @@ export const PRIORITY_MARK: Record<string, string> = {
  * Green/red/grey rather than tonal steps — this axis is a judgement, not a magnitude.
  */
 export const SOLUTION_STATUS_MARK: Record<string, string> = {
-  solution_available: "#22c55e",
-  solution_not_available: "#e0402a",
+  solution_available: "#5fae86",
+  solution_not_available: "#e5644e",
   resolved: "#3f4650",
 };
 

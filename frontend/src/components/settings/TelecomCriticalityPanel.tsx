@@ -536,7 +536,7 @@ function WorkedExample({
       {factors.map((f) => (
         <div key={f.key} className="row" style={{ gap: 8 }}>
           <span className="sub" style={{ width: 130 }}>{f.label}</span>
-          <div className="meter grow"><i style={{ width: `${((r[f.key] ?? 3) / 5) * 100}%`, background: (r[f.key] ?? 3) >= 5 ? "#ff6b57" : (r[f.key] ?? 3) >= 4 ? "#fbbf24" : "#60a5fa" }} /></div>
+          <div className="meter grow"><i style={{ width: `${((r[f.key] ?? 3) / 5) * 100}%`, background: (r[f.key] ?? 3) >= 5 ? "#e5644e" : (r[f.key] ?? 3) >= 4 ? "#dfa13a" : "#60a5fa" }} /></div>
           <span className="num" style={{ width: 28, textAlign: "right" }}>{r[f.key] ?? 3}/5</span>
         </div>
       ))}

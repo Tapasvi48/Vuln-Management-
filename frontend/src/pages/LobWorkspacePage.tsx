@@ -149,25 +149,13 @@ function SeverityPills({ counts }: { counts: { key: string; count: number }[] })
   );
 }
 
-function Kpi({
-  value,
-  label,
-  icon,
-  badge,
-}: {
-  value: string;
-  label: string;
-  icon: IconName;
-  badge: string;
-}) {
+/** One figure in a compact summary line (icon and badge kept for call-site compatibility). */
+function Kpi({ value, label }: { value: string; label: string; icon?: IconName; badge?: string }) {
   return (
-    <article className="kpi">
-      <div className="num">{value}</div>
-      <div className="lab">{label}</div>
-      <span className={`badge ${badge}`}>
-        <Icon name={icon} size={17} strokeWidth={1.7} />
-      </span>
-    </article>
+    <div className="pb-stat">
+      <span className="num">{value}</span>
+      <span>{label}</span>
+    </div>
   );
 }
 
@@ -322,7 +310,7 @@ function ScanTab({ lobId }: { lobId: string }) {
         <Alert severity="error">{(uploadMutation.error as Error).message}</Alert>
       )}
 
-      <section className="kpis" aria-label="Scan summary">
+      <section className="pb-progress" aria-label="Scan summary">
         <Kpi
           value={scansQuery.isLoading ? "—" : String(files.length)}
           label="Scan files"
@@ -340,7 +328,7 @@ function ScanTab({ lobId }: { lobId: string }) {
 
       <section className="tablewrap">
         <div className="tbar">
-          <span className="cap">Raw scans</span>
+          <span className="h2">Scans</span>
           <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
             <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
               <Icon name="clock" size={15} strokeWidth={1.9} /> Upload history
@@ -1008,7 +996,7 @@ function InventoryTab({ lobId, lobName }: { lobId: string; lobName: string }) {
         onDone={() => setMappingId(null)}
       />
 
-      <section className="kpis" aria-label="Inventory summary">
+      <section className="pb-progress" aria-label="Inventory summary">
         <Kpi
           value={hostsQuery.isLoading ? "—" : String(hosts.length)}
           label="Classified hosts"
@@ -1159,7 +1147,7 @@ export function LobWorkspacePage() {
       value: inventoryImports.length,
       unit: "inventory imports",
       bg: "rgba(34,197,94,.12)",
-      fg: "#4ade80",
+      fg: "#5fae86",
     },
     {
       icon: <BugReportOutlinedIcon sx={{ fontSize: 13 }} />,
@@ -1204,7 +1192,6 @@ export function LobWorkspacePage() {
               flexWrap="wrap"
               useFlexGap
               spacing={1}
-              className="mono"
             >
               {stats.map((stat) => (
                 <StatBadge

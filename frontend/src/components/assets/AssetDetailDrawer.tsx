@@ -128,7 +128,7 @@ function CriticalityEditor({
         })}
       </div>
       {mutation.isError && (
-        <p className="hint" style={{ color: "#f87171", marginTop: 10 }}>
+        <p className="hint" style={{ color: "#e5644e", marginTop: 10 }}>
           {(mutation.error as Error).message}
         </p>
       )}

@@ -89,15 +89,15 @@ export function ControlsPanel() {
 
   return (
     <>
-      <div className="panel panel-p stack" style={{ gap: 8 }}>
-        <span className="h2">How to add</span>
-        <div className="sub">
+      <details className="db-card db-fold">
+        <summary>How compensating controls work</summary>
+        <div className="sub" style={{ paddingTop: 10 }}>
           A control says <b>what it protects</b> (node types, LOBs, CVEs, plugin IDs or text in the finding name — every
           field you fill must match) and <b>how much it lowers the score</b> (5–90%). Example: “Signalling firewall in front
           of STP/DRA”, node types <span className="num">STP, DRA</span>, −30%. Add one with <b>New control</b>, or fill the
           Excel template and import it (re-importing updates controls with the same name). Rescore afterwards.
         </div>
-      </div>
+      </details>
       <div className="row wrap">
         <span className="sub grow">
           {rows.length} control{rows.length === 1 ? "" : "s"} · the largest that applies is used, never added together
@@ -197,7 +197,14 @@ export function ControlsPanel() {
           </div>
         ))}
         {rows.length === 0 && (
-          <div className="empty">{controls.isLoading ? "Loading…" : "No compensating controls yet."}</div>
+          <div className="empty">
+            {controls.isLoading ? "Loading…" : (
+              <span className="stack" style={{ alignItems: "center", gap: 10 }}>
+                <span>No compensating controls yet. A control lowers the score of what it protects.</span>
+                <button className="btn btn-primary btn-sm" onClick={() => open()}>Add a control</button>
+              </span>
+            )}
+          </div>
         )}
       </div>
     </>

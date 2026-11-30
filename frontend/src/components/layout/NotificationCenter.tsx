@@ -27,10 +27,10 @@ const LEVEL: Record<
   SystemNotification["level"],
   { icon: IconName; tone: string; tag: string; label: string }
 > = {
-  error: { icon: "alertc", tone: "#f87171", tag: "t-warn", label: "Error" },
+  error: { icon: "alertc", tone: "#e5644e", tag: "t-warn", label: "Error" },
   warning: { icon: "shield", tone: "#facc15", tag: "t-warn", label: "Warning" },
   info: { icon: "spark", tone: "#93c5fd", tag: "t-info", label: "In progress" },
-  success: { icon: "check", tone: "#4ade80", tag: "t-ok", label: "Done" },
+  success: { icon: "check", tone: "#5fae86", tag: "t-ok", label: "Done" },
 };
 
 const SOURCE_LABEL: Record<SystemNotification["source"], string> = {

@@ -34,10 +34,10 @@ const CLOUDS = [
 ];
 
 const EXPRT_TONE: Record<string, string> = {
-  CRITICAL: "#e0402a",
+  CRITICAL: "#e5644e",
   HIGH: "#f59e0b",
   MEDIUM: "#eab308",
-  LOW: "#22c55e",
+  LOW: "#5fae86",
   UNRATED: "#64748b",
 };
 
@@ -293,7 +293,7 @@ export function CrowdStrikePanel() {
             </button>
           )}
           {message && (
-            <span style={{ fontSize: 12.5, color: message.ok ? "#34d399" : "#f87171" }}>
+            <span style={{ fontSize: 12.5, color: message.ok ? "#34d399" : "#e5644e" }}>
               {message.text}
             </span>
           )}
@@ -358,7 +358,7 @@ export function CrowdStrikePanel() {
               </>
             )}
             {status.sync.status === "failed" && (
-              <span style={{ color: "#f87171" }}>
+              <span style={{ color: "#e5644e" }}>
                 Last sync failed {when(status.sync.finished_at)}: {status.sync.error}
               </span>
             )}
@@ -385,7 +385,7 @@ export function CrowdStrikePanel() {
             }
             tone={coverage === null ? undefined : coverage >= 60 ? "#34d399" : "#f59e0b"}
           />
-          <Stat label="Actively used" value={(status?.actively_used ?? 0).toLocaleString()} tone="#e0402a" />
+          <Stat label="Actively used" value={(status?.actively_used ?? 0).toLocaleString()} tone="#e5644e" />
           <Stat label="Telecom adversary" value={(status?.telecom_actor_cves ?? 0).toLocaleString()} tone="#f472b6" />
           <Stat label="Last synced" value={status?.last_synced_at ? new Date(status.last_synced_at).toLocaleDateString() : "never"} />
         </div>
@@ -476,7 +476,7 @@ export function CrowdStrikePanel() {
                       <span className="muted">—</span>
                     )}
                   </td>
-                  <td style={{ textAlign: "center", color: row.exploit_status === 90 ? "#e0402a" : undefined }}>
+                  <td style={{ textAlign: "center", color: row.exploit_status === 90 ? "#e5644e" : undefined }}>
                     {row.exploit_status_label ?? "—"}
                   </td>
                   <td className="mono" style={{ textAlign: "center" }}>
