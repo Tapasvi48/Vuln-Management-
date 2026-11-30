@@ -31,7 +31,7 @@ const PRIORITIES: [string, string, string][] = [
 
 const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
-function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
+export function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="db-card">
       {title && (
@@ -120,7 +120,7 @@ function TrendChart({ trend }: { trend: Overview["trend"] }) {
   );
 }
 
-function Donut({ counts }: { counts: Record<string, number> }) {
+export function Donut({ counts }: { counts: Record<string, number> }) {
   const total = PRIORITIES.reduce((n, [k]) => n + (counts[k] ?? 0), 0);
   const R = 54, C = 2 * Math.PI * R;
   let offset = 0;
@@ -157,7 +157,7 @@ function Donut({ counts }: { counts: Record<string, number> }) {
   );
 }
 
-function Ring({ pct }: { pct: number | null }) {
+export function Ring({ pct }: { pct: number | null }) {
   const R = 34, C = 2 * Math.PI * R;
   const v = pct ?? 0;
   const color = pct == null ? SIGNAL.muted : v >= 90 ? SIGNAL.low : v >= 70 ? SIGNAL.high : SIGNAL.critical;
@@ -171,7 +171,7 @@ function Ring({ pct }: { pct: number | null }) {
   );
 }
 
-function TopRisks({ lob }: { lob?: string }) {
+export function TopRisks({ lob }: { lob?: string }) {
   const q = useQuery({
     queryKey: ["vulnerabilities", "top5", lob ?? ""],
     queryFn: () => listUniqueVulnerabilities({ lob, tab: "unresolved" }, 5, 0),

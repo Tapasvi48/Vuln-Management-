@@ -185,8 +185,8 @@
     "semantic_hash": ""
   },
   "backend/app/main.py": {
-    "mtime": 1796032388.9037266,
-    "ast_hash": "79ba550c1450690c79e75b4e3b39b08e",
+    "mtime": 1796032978.3001256,
+    "ast_hash": "7c06fe040fd1627e5254ff72cbbcd4cd",
     "semantic_hash": ""
   },
   "backend/app/models/__init__.py": {
@@ -385,8 +385,8 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1796015923.503748,
-    "ast_hash": "71d2aa31e5c69e2598e57c862a88e600",
+    "mtime": 1796032998.8041294,
+    "ast_hash": "1cae176486faf766850189d036b79eba",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -8260,8 +8260,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/lob/LobDetailDrawer.tsx": {
-    "mtime": 1795984017.3321893,
-    "ast_hash": "695807214a008fc4c7bc85e34f179b8e",
+    "mtime": 1796033167.7104833,
+    "ast_hash": "228a68ea29076409f7d1554a20fffa17",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/groupColumns.tsx": {
@@ -8480,8 +8480,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/system.py": {
-    "mtime": 1796015899.2761097,
-    "ast_hash": "e6a8b8b6c03b546a4821b921230fed20",
+    "mtime": 1796032978.2995346,
+    "ast_hash": "51e4e04550f06962c5e6a333ce490030",
     "semantic_hash": ""
   },
   "backend/app/schemas/system.py": {
@@ -8855,8 +8855,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_crowdstrike.py": {
-    "mtime": 1796015964.2601204,
-    "ast_hash": "08ea5044d9106844246db4571ba5dcbe",
+    "mtime": 1796032978.3182638,
+    "ast_hash": "55ee3b7445382af08820e248c3abd83e",
     "semantic_hash": ""
   },
   "backend/tests/test_scoring_crowdstrike.py": {
@@ -9025,8 +9025,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/CisoOverview.tsx": {
-    "mtime": 1796032748.1820862,
-    "ast_hash": "9961ab17b5610e8863af148009960f99",
+    "mtime": 1796033167.5841718,
+    "ast_hash": "1f63a666183bdf840ba614c96e296f36",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/DrawerPanels.tsx": {
@@ -9070,8 +9070,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/AnalyticsPanel.tsx": {
-    "mtime": 1795957220.0381258,
-    "ast_hash": "9caa44f1d420acb2d027cdd7ffe8211d",
+    "mtime": 1796033078.6015463,
+    "ast_hash": "fb2e3f8ffc8fdf16dc07c21840aea63b",
     "semantic_hash": ""
   },
   "backend/app/api/routes/cves.py": {
@@ -9105,8 +9105,8 @@
     "semantic_hash": ""
   },
   "backend/app/net_guard.py": {
-    "mtime": 1796032388.9032729,
-    "ast_hash": "613c4d7b0231652c6072041fde49234d",
+    "mtime": 1796032978.2987611,
+    "ast_hash": "66324fb64bf2fd6809e85e6a0efb9247",
     "semantic_hash": ""
   },
   "frontend/src/components/layout/ScoringProgress.tsx": {
@@ -9135,8 +9135,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/settings/PublicSourcesPanel.tsx": {
-    "mtime": 1796032408.508518,
-    "ast_hash": "2d9b8a840d51bc27f7597841d0ffd132",
+    "mtime": 1796032998.8046038,
+    "ast_hash": "1f1880ec3fe622541dd63441235496fa",
     "semantic_hash": ""
   },
   "certs/README.md": {

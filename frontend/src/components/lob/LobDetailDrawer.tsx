@@ -12,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExposureStrip, SIGNAL } from "../uvm/CisoOverview";
+import { Card, Donut, Ring, SIGNAL, TopRisks } from "../uvm/CisoOverview";
 import { useNavigate } from "react-router-dom";
 import { CvssPill, Icon, SeverityPill } from "../uvm/Icon";
 import { ConsoleDrawer } from "../uvm/ConsoleDrawer";
@@ -460,15 +460,17 @@ export function LobDetailDrawer({
         }
         chips={
           <>
-            <span className="chip chip-out">{lob?.description || "No description"}</span>
+            {lob?.description && <span className="sub" style={{ marginRight: 4 }}>{lob.description}</span>}
             <span className={`tagline ${contacts === 0 ? "t-warn" : "t-ok"}`}>
               {contacts === 0
                 ? "No contact configured"
                 : `${contacts} contact${contacts === 1 ? "" : "s"}`}
             </span>
-            <span className="tagline t-info">
-              {oems.length} OEM{oems.length === 1 ? "" : "s"} in scope
-            </span>
+            {oems.length > 0 && (
+              <span className="tagline t-info">
+                {oems.length} OEM{oems.length === 1 ? "" : "s"}
+              </span>
+            )}
             {lob && !lob.is_active && <span className="tagline t-off">Inactive</span>}
           </>
         }
@@ -483,19 +485,25 @@ export function LobDetailDrawer({
               <div className="pb-stat"><span className="num">{hostItems.length.toLocaleString()}</span><span>assets</span></div>
             </section>
 
-            {ciso && (
-              <ExposureStrip counts={ciso.open_by_priority}
-                onPick={(p) => `/lobs/${lob?.id}?priority=${p}`} />
-            )}
-
-            <div className="row wrap" style={{ gap: 8 }}>
-              {([["solution_available", "Rollout pending", SIGNAL.low], ["solution_not_available", "No solution", SIGNAL.high],
-                 ["no_remark", "No remark", SIGNAL.muted]] as [string, string, string][]).map(([k, label, color]) => (
-                <span key={k} className="tone" style={{ color }}>
-                  {label} <b className="num" style={{ color: "var(--fg)" }}>{(ciso?.status_counts?.[k] ?? 0).toLocaleString()}</b>
-                </span>
-              ))}
+            <div className="db-row" style={{ gridTemplateColumns: "minmax(0,1.2fr) minmax(0,1fr)" }}>
+              <Card title="By priority">
+                {ciso ? <Donut counts={ciso.open_by_priority} /> : <div className="db-empty">Loading…</div>}
+              </Card>
+              <Card title="Remediation">
+                <div className="db-sla">
+                  <Ring pct={ciso && ciso.overdue + ciso.within_sla > 0 ? Math.round((ciso.within_sla / (ciso.overdue + ciso.within_sla)) * 100) : null} />
+                  <dl>
+                    <div><dt>Rollout pending</dt><dd>{(ciso?.status_counts?.solution_available ?? 0).toLocaleString()}</dd></div>
+                    <div><dt>No solution</dt><dd>{(ciso?.status_counts?.solution_not_available ?? 0).toLocaleString()}</dd></div>
+                    <div><dt>No remark</dt><dd>{(ciso?.status_counts?.no_remark ?? 0).toLocaleString()}</dd></div>
+                  </dl>
+                </div>
+              </Card>
             </div>
+
+            <Card title="Top risks">
+              <TopRisks lob={lob?.name} />
+            </Card>
 
             {contacts === 0 && (
               <div className="panel panel-p" style={{ boxShadow: "inset 0 0 0 1px #6b5307" }}>
