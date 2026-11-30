@@ -293,6 +293,12 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
         g.priority_bucket ? <SeverityPill value={titleCase(g.priority_bucket)} /> : dash(),
     },
     {
+      key: "assignee",
+      header: "Assignee",
+      group: GROUP_DERIVED,
+      render: (g) => (g.assignee ? <span style={{ whiteSpace: "nowrap" }}>{g.assignee}</span> : dash()),
+    },
+    {
       key: "rated_by",
       header: "Rated by",
       group: GROUP_DERIVED,
@@ -375,4 +381,5 @@ export const DEFAULT_VISIBLE_COLUMNS = [
   "lob",
   "cvss_v3_base_score",
   "solution_status",
+  "assignee",
 ];
