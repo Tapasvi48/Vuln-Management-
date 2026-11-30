@@ -480,7 +480,7 @@ tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2
 /* --- from results.html --- */
 /* The result grid keeps its own height so the empty space below the last row
      reads as "this is the whole answer", not as a truncated page. */
-.tscroll{min-height:420px}
+.tscroll{min-height:0}
 
 /* --- from assets.html --- */
 /* Class tree left, query + grid right. The tree is the filter; the FIND box

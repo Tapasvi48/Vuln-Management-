@@ -405,8 +405,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/AppShell.tsx": {
-    "mtime": 1796039487.6115658,
-    "ast_hash": "099521aad9a57ad571401e5bf84e1253",
+    "mtime": 1796040000.9040947,
+    "ast_hash": "7c6e746d0ab4395cfb6105dbe3db26e1",
     "semantic_hash": ""
   },
   "frontend/src/components/lob/LobBreakdown.tsx": {

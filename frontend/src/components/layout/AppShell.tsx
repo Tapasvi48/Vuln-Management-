@@ -109,7 +109,8 @@ export function AppShell() {
 
   const settingsActive = isActive(location.pathname, SETTINGS_ROOT);
   const current = RAIL.find((item) => isActive(location.pathname, item.path));
-  const title = settingsActive ? "Settings" : (current?.label ?? "");
+  const EXTRA_TITLES: Record<string, string> = { "/users": "Users and access", "/tickets": "Tickets" };
+  const title = settingsActive ? "Settings" : (current?.label ?? EXTRA_TITLES[location.pathname] ?? "");
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
