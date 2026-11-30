@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getReprioritizeStatus, reprioritizeAll } from "../../api/client";
+import { getCrowdStrikeStatus, getReprioritizeStatus, reprioritizeAll, startIntelSync } from "../../api/client";
 import { Icon } from "./Icon";
 
 /** Small shared pieces for the console-styled settings and workflow screens. */
@@ -194,4 +194,39 @@ export function usePaged<T>(rows: T[], resetKey: unknown, initialSize = 100) {
     pageRows: rows.slice(current * pageSize, (current + 1) * pageSize),
     pager: { page: current, pageSize, total: rows.length, onPage: setPage, onPageSize: setPageSize },
   };
+}
+
+
+/** One button for all intel: CrowdStrike for the scan CVEs, then public sources for the ones
+ *  CrowdStrike does not rate, then a rescore. Shows the split when the run finishes. */
+export function SyncIntelButton({ showResult = false }: { showResult?: boolean }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: ["crowdstrike-status"],
+    queryFn: getCrowdStrikeStatus,
+    refetchInterval: (q) => (q.state.data?.sync?.status === "running" ? 3000 : false),
+  });
+  const run = useMutation({
+    mutationFn: () => startIntelSync(false),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["crowdstrike-status"] });
+      queryClient.invalidateQueries({ queryKey: ["scoring-progress"] });
+    },
+  });
+  const sync = status.data?.sync;
+  const running = sync?.status === "running" || run.isPending;
+  return (
+    <span className="row" style={{ gap: 10 }}>
+      <button className="btn btn-sm" onClick={() => run.mutate()} disabled={running}
+        title="CrowdStrike first, then public sources for CVEs it does not rate, then rescore">
+        {running ? "Syncing…" : "Sync intel"}
+      </button>
+      {showResult && run.data && !running && <span className="sub">{run.data.detail}</span>}
+      {showResult && sync?.status === "complete" && sync.to_look_up ? (
+        <span className="sub">
+          Last sync: {sync.looked_up ?? 0} CVEs checked · CrowdStrike rated {sync.crowdstrike_rated ?? 0} · {sync.sent_to_public ?? 0} to public sources
+        </span>
+      ) : null}
+    </span>
+  );
 }

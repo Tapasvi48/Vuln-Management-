@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SyncIntelButton } from "../uvm/kit";
 import {
+  getCrowdStrikeStatus,
+  getExploitIntelSettings,
+  updateExploitIntelSettings,
   getScoringCoverage,
   listIntelSources,
   testIntelSource,
@@ -72,7 +77,7 @@ export function PublicSourcesPanel() {
     if (r === "running") return <span className="tone off">Testing…</span>;
     if (r) return <span className={`tone ${r.ok ? "low" : "crit"}`} title={r.detail}>{r.ok ? "Working" : "Failed"}</span>;
     if (down.has(hostOf(s.url))) return <span className="tone crit" title="Failed 3 times in a row; skipped for 15 min">Unreachable</span>;
-    if (s.last_refreshed_at) return <span className="tone low">Working</span>;
+    if (s.last_refreshed_at || s.unique_cves_searched > 0) return <span className="tone low">Working</span>;
     return <span className="tone off">Not used yet</span>;
   };
 
@@ -81,7 +86,8 @@ export function PublicSourcesPanel() {
       <div className="pb-panel">
         <div className="row" style={{ marginBottom: 12 }}>
           <h2 className="pb-h grow">Sources used in the score</h2>
-          <button className="btn btn-sm" onClick={testAll} disabled={active.length === 0}>Test all</button>
+          <button className="btn btn-ghost btn-sm" onClick={testAll} disabled={active.length === 0}>Test all</button>
+          <SyncIntelButton />
         </div>
         <div className="tscroll" style={{ maxHeight: "none" }}>
           <table className="pb-table">
@@ -130,6 +136,9 @@ export function PublicSourcesPanel() {
         )}
       </div>
 
+      <SyncSummary />
+      <NvdKey />
+
       <details className="pb-fold">
         <summary>When are they looked up?</summary>
         <div className="stack" style={{ gap: 6, paddingTop: 10, fontSize: 13, color: "var(--fg-2)" }}>
@@ -140,5 +149,62 @@ export function PublicSourcesPanel() {
         </div>
       </details>
     </div>
+  );
+}
+
+
+/** NVD API key: without one NVD allows ~5 requests per 30 s; with one, ~50. Write-only - the
+ *  key is never sent back, only a masked hint. */
+function NvdKey() {
+  const queryClient = useQueryClient();
+  const settings = useQuery({ queryKey: ["exploit-intel-settings"], queryFn: getExploitIntelSettings });
+  const [value, setValue] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (clear: boolean) => updateExploitIntelSettings(clear ? { clear_nvd_api_key: true } : { nvd_api_key: value.trim() }),
+    onSuccess: (_d, clear) => {
+      setValue("");
+      setMsg(clear ? "Key removed." : "Key saved.");
+      queryClient.invalidateQueries({ queryKey: ["exploit-intel-settings"] });
+    },
+    onError: () => setMsg("Could not save the key."),
+  });
+  const status = settings.data?.nvd_key;
+  return (
+    <div className="pb-panel">
+      <div className="row wrap" style={{ gap: 10 }}>
+        <h2 className="pb-h grow">NVD API key</h2>
+        <span className={`tone ${status?.configured ? "low" : "off"}`}>
+          {status?.configured ? `Set · ${status.hint ?? ""}${status.source === "env" ? " (from .env)" : ""}` : "Not set"}
+        </span>
+      </div>
+      <div className="sub" style={{ margin: "6px 0 10px" }}>About 10× faster NVD lookups. Free from nvd.nist.gov.</div>
+      <form className="row wrap" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (value.trim()) save.mutate(false); }}>
+        <input className="input input-sm" type="password" autoComplete="off" placeholder={status?.configured ? "Enter a new key to replace it" : "Paste your NVD API key"}
+          value={value} onChange={(e) => { setValue(e.target.value); setMsg(null); }} style={{ flex: "1 1 260px" }} aria-label="NVD API key" />
+        <button className="btn btn-primary btn-sm" type="submit" disabled={!value.trim() || save.isPending}>Save</button>
+        {status?.configured && status.source === "db" && (
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => save.mutate(true)} disabled={save.isPending}>Remove</button>
+        )}
+        {msg && <span className="sub">{msg}</span>}
+      </form>
+    </div>
+  );
+}
+
+
+/** How the last intel sync split the CVEs: rated by CrowdStrike vs sent to public sources. */
+function SyncSummary() {
+  const status = useQuery({ queryKey: ["crowdstrike-status"], queryFn: getCrowdStrikeStatus });
+  const coverage = useQuery({ queryKey: ["scoring-coverage"], queryFn: getScoringCoverage });
+  const sync = status.data?.sync;
+  const c = coverage.data;
+  return (
+    <section className="pb-progress" aria-label="Last sync">
+      <div className="pb-stat"><span className="num">{(sync?.looked_up ?? 0).toLocaleString()}</span><span>CVEs checked last sync</span></div>
+      <div className="pb-stat"><span className="num" style={{ color: "#7f9ec6" }}>{(sync?.crowdstrike_rated ?? 0).toLocaleString()}</span><span>rated by CrowdStrike</span></div>
+      <div className="pb-stat"><span className="num">{(sync?.sent_to_public ?? 0).toLocaleString()}</span><span>sent to public sources</span></div>
+      <div className="pb-stat"><span className="num">{(c?.by_source.crowdstrike ?? 0).toLocaleString()} / {(c?.by_source.public ?? 0).toLocaleString()}</span><span>vulnerabilities scored CrowdStrike / public</span></div>
+    </section>
   );
 }

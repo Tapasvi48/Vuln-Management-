@@ -817,6 +817,12 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
         state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
                  "scan_cves_covered": _covered(db, scan_cves(db)), "to_look_up": len(todo),
                  "notes": notes, **stats}
+        # Not known to CrowdStrike (or known without an ExPRT rating): the public sources rate
+        # these, in the rescore below and its background public lookups.
+        rated = {r[0] for r in db.query(CrowdStrikeCve.cve_id).filter(
+            CrowdStrikeCve.cve_id.in_(todo), CrowdStrikeCve.exprt_rating.isnot(None)).all()} if todo else set()
+        state["crowdstrike_rated"] = len(rated)
+        state["sent_to_public"] = len(todo) - len(rated)
         # The new ratings only reach the priorities when the vulnerabilities are rescored.
         _set_state(db, status="running", phase="rescoring", to_look_up=len(todo), notes=notes, **base, **stats)
         try:

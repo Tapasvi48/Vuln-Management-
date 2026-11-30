@@ -199,6 +199,8 @@ class ScoreInput:
     open_host_count: int | None = None
     # CVSS of the CVE that set the ExPRT rating - places the score within the rating's band.
     rating_cvss: float | None = None
+    # cvss_v3 was estimated from the scanner's severity (the finding has no CVSS) - say so.
+    cvss_from_severity: str | None = None
     # Which evidence tiers apply, e.g. {"cisa_kev", "public_poc"}.
     evidence: set[str] = field(default_factory=set)
     # How many distinct CVEs behind this finding carry exploitation evidence.
@@ -385,16 +387,16 @@ def public_rating(inp: ScoreInput) -> tuple[str, list[str]]:
         ("telecom_campaign", "telecom watchlist"), ("telecom_threat_actor", "telecom adversary"),
     ) if tier in ev]
     weaponized = "weaponized_exploit" in ev
-    poc = bool({"public_poc", "nvd_poc"} & ev)
+    poc = bool({"public_poc", "nvd_poc", "scanner_exploit"} & ev)
     facts = exploited[:]
     if weaponized:
         facts.append("weaponized exploit")
     elif poc:
-        facts.append("public PoC")
+        facts.append("scanner reports an exploit" if ev & {"public_poc", "nvd_poc"} == set() else "public PoC")
     if epss is not None:
         facts.append(f"EPSS {epss * 100:.1f}%")
     if cvss is not None:
-        facts.append(f"CVSS {cvss:.1f}")
+        facts.append(f"scanner severity {inp.cvss_from_severity} (no CVSS)" if inp.cvss_from_severity else f"CVSS {cvss:.1f}")
     if "telecom_weakness" in ev:
         facts.append("telecom weak configuration")
 

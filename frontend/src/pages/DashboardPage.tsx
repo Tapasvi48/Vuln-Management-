@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { CisoOverview } from "../components/uvm/CisoOverview";
-import { RescoreButton } from "../components/uvm/kit";
+import { RescoreButton, SyncIntelButton } from "../components/uvm/kit";
 import { listLobs } from "../api/client";
 import { useState } from "react";
 
@@ -22,6 +22,7 @@ export function DashboardPage() {
           <option value="">All lines of business</option>
           {(lobsQuery.data ?? []).map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}
         </select>
+        <SyncIntelButton />
         <RescoreButton />
       </div>
       <CisoOverview lob={lob || undefined} />
