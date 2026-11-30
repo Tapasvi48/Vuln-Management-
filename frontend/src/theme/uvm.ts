@@ -60,9 +60,9 @@ export const COLOR = {
   onPrimaryFixed: "#a7f3d0",
   secondaryFixedDim: "#2a2e34",
 
-  background: "#0a0b0d",
+  background: "#0b0e14",
   onBackground: "#f2f3f5",
-  surfaceVariant: "#1e2126",
+  surfaceVariant: "#1e2534",
 } as const;
 
 /** 4px-increment spacing scale. `edge` is the page gutter used by every screen. */

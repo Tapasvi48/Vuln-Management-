@@ -71,9 +71,8 @@ function LobBadge({ name }: { name: string | null }) {
       className="chip"
       style={{
         color: lobColor(name),
-        borderColor: lobColor(name),
-        border: "1px solid",
-        background: `${lobColor(name)}1a`,
+        background: `${lobColor(name)}14`,
+        boxShadow: "none",
       }}
       title={`Belongs to LOB: ${name}`}
     >

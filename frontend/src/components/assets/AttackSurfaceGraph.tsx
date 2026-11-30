@@ -185,7 +185,7 @@ export function AttackSurfaceGraph({
 
         {/* Host node */}
         <g>
-          <circle cx={HOST_X + 4} cy={hostY} r={26} fill="#181a1e" stroke={hostTone} strokeWidth={1.6} />
+          <circle cx={HOST_X + 4} cy={hostY} r={26} fill="#171d2a" stroke={hostTone} strokeWidth={1.6} />
           <Glyph icon="server" x={HOST_X + 4} y={hostY} size={18} color={hostTone} />
           <text className="gnode-label" x={HOST_X + 4} y={hostY + 44} textAnchor="middle">
             {truncate(surface.host_name, 22)}
