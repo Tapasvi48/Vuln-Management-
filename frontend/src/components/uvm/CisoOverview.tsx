@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getCisoOverview, listUniqueVulnerabilities, type CisoOverview as Overview } from "../../api/client";
+import { getCisoOverview, getCrowdStrikeStatus, getScoringCoverage, listTickets, listUniqueVulnerabilities, type CisoOverview as Overview } from "../../api/client";
 import { AnalyticsPanel } from "./AnalyticsPanel";
 import { Icon } from "./Icon";
 
@@ -223,6 +223,62 @@ function LobBars({ rows }: { rows: Overview["breakdown"] }) {
   );
 }
 
+function Meter({ parts }: { parts: [number, string][] }) {
+  const total = parts.reduce((n, [v]) => n + v, 0);
+  return (
+    <div className="db-meter">
+      {total === 0 ? <i style={{ flexGrow: 1, background: "var(--panel-3)" }} /> :
+        parts.map(([v, c], i) => v > 0 && <i key={i} style={{ flexGrow: v, background: c }} />)}
+    </div>
+  );
+}
+
+function TicketsCard({ lob }: { lob?: string }) {
+  const q = useQuery({ queryKey: ["tickets", "dash", lob ?? ""], queryFn: () => listTickets({ lob, status: "active", limit: 1 }) });
+  const c = q.data?.counts ?? {};
+  const rows: [string, number, string, string][] = [
+    ["Open", c.open ?? 0, SIGNAL.info, "open"],
+    ["In progress", c.in_progress ?? 0, SIGNAL.high, "in_progress"],
+    ["Waiting on vendor", c.waiting_vendor ?? 0, "#c98bb0", "waiting_vendor"],
+    ["Awaiting rescan", c.resolved ?? 0, SIGNAL.medium, "resolved"],
+    ["Verified", c.verified ?? 0, SIGNAL.low, "verified"],
+  ];
+  return (
+    <Card title="Tickets" action={<Link className="db-more" to="/tickets">Open tickets</Link>}>
+      <Meter parts={rows.map(([, n, col]) => [n, col])} />
+      <ul className="db-list">
+        {rows.map(([label, n, col]) => (
+          <li key={label}><i style={{ background: col }} /><span>{label}</span><b>{fmt(n)}</b></li>
+        ))}
+      </ul>
+      {(c.active ?? 0) + (c.verified ?? 0) + (c.resolved ?? 0) === 0 && (
+        <div className="sub" style={{ marginTop: 8 }}>No tickets yet. Select vulnerabilities and choose <b>Raise ticket</b>.</div>
+      )}
+    </Card>
+  );
+}
+
+function IntelCard() {
+  const cov = useQuery({ queryKey: ["scoring-coverage"], queryFn: getScoringCoverage });
+  const cs = useQuery({ queryKey: ["crowdstrike-status"], queryFn: getCrowdStrikeStatus });
+  const c = cov.data;
+  const sync = cs.data?.sync;
+  const down = (c?.public_sources ?? []).filter((x) => !x.reachable).length;
+  return (
+    <Card title="Threat intel" action={<Link className="db-more" to="/settings">Sources</Link>}>
+      <Meter parts={[[c?.by_source.crowdstrike ?? 0, SIGNAL.info], [c?.by_source.public ?? 0, "#8b94a3"], [c?.unscored ?? 0, SIGNAL.muted]]} />
+      <ul className="db-list">
+        <li><i style={{ background: SIGNAL.info }} /><span>Rated by CrowdStrike</span><b>{fmt(c?.by_source.crowdstrike)}</b></li>
+        <li><i style={{ background: "#8b94a3" }} /><span>Public rating</span><b>{fmt(c?.by_source.public)}</b></li>
+        <li><i style={{ background: SIGNAL.muted }} /><span>Not scored yet</span><b>{fmt(c?.unscored)}</b></li>
+        <li><i style={{ background: "transparent" }} /><span>Last CrowdStrike sync</span>
+          <b>{sync?.finished_at ? new Date(sync.finished_at).toLocaleDateString() : cs.data?.configured ? "never" : "not connected"}</b></li>
+        {down > 0 && <li><i style={{ background: SIGNAL.critical }} /><span>Public sources unreachable</span><b>{down}</b></li>}
+      </ul>
+    </Card>
+  );
+}
+
 const DIMS = ["lob", "node_type", "oem_vendor"];
 
 function Breakdown({ d, by, setBy }: { d: Overview; by: string; setBy: (v: string) => void }) {
@@ -332,6 +388,11 @@ export function CisoOverview({ lob }: { lob?: string }) {
             </dl>
           </div>
         </Card>
+      </div>
+
+      <div className="db-row db-row-2b">
+        <TicketsCard lob={lob} />
+        <IntelCard />
       </div>
 
       <details className="db-card db-fold">
