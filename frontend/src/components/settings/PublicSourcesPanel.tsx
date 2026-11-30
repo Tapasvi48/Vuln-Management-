@@ -75,6 +75,8 @@ export function PublicSourcesPanel() {
   const status = (s: IntelSourceStatus) => {
     const r = results[s.id];
     if (r === "running") return <span className="tone off">Testing…</span>;
+    if (r && !r.ok && /CERTIFICATE_VERIFY_FAILED|certificate verify failed/i.test(r.detail))
+      return <span className="tone high" title={r.detail}>SSL blocked by proxy</span>;
     if (r) return <span className={`tone ${r.ok ? "low" : "crit"}`} title={r.detail}>{r.ok ? "Working" : "Failed"}</span>;
     if (down.has(hostOf(s.url))) return <span className="tone crit" title="Failed 3 times in a row; skipped for 15 min">Unreachable</span>;
     if (s.last_refreshed_at || s.unique_cves_searched > 0) return <span className="tone low">Working</span>;
@@ -113,7 +115,13 @@ export function PublicSourcesPanel() {
                     <td>{USED_FOR[s.id]}</td>
                     <td>
                       {status(s)}
-                      {r && r !== "running" && !r.ok && <div className="sub" style={{ maxWidth: 280 }}>{r.detail}</div>}
+                      {r && r !== "running" && !r.ok && (
+                        <div className="sub" style={{ maxWidth: 280 }}>
+                          {/CERTIFICATE_VERIFY_FAILED|certificate verify failed/i.test(r.detail)
+                            ? "Put your proxy's root certificate (e.g. Zscaler) in the certs folder and restart."
+                            : r.detail.slice(0, 120)}
+                        </div>
+                      )}
                     </td>
                     <td className="num" style={{ textAlign: "center" }}>{ago(s.last_refreshed_at)}</td>
                     <td className="num" style={{ textAlign: "center" }}>

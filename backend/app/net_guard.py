@@ -92,3 +92,36 @@ def install() -> None:
     if not _installed:
         httpx.HTTPTransport.handle_request = _guarded
         _installed = True
+
+
+def install_extra_cas(folder: str = "/certs") -> int:
+    """Trust the root certificates in `folder` (e.g. a Zscaler root CA) for every outbound
+    HTTPS call: certifi's bundle plus those files, set as SSL_CERT_FILE, which httpx reads.
+    Returns how many certificates were added."""
+    import glob
+    import os
+
+    files = sorted(
+        f for pattern in ("*.pem", "*.crt", "*.cer") for f in glob.glob(os.path.join(folder, pattern))
+    )
+    if not files:
+        return 0
+    try:
+        import certifi
+
+        bundle = "/tmp/ca-bundle-with-extra.pem"
+        with open(bundle, "w") as out:
+            out.write(open(certifi.where()).read())
+            for f in files:
+                text = open(f, "rb").read().decode("utf-8", "ignore")
+                if "BEGIN CERTIFICATE" not in text:
+                    logger.warning("Skipped %s: not a PEM certificate (export it as Base-64 / PEM)", f)
+                    continue
+                out.write("\n" + text.strip() + "\n")
+        os.environ["SSL_CERT_FILE"] = bundle
+        os.environ["REQUESTS_CA_BUNDLE"] = bundle
+        logger.info("Trusting %d extra root certificate file(s) from %s", len(files), folder)
+        return len(files)
+    except Exception:  # noqa: BLE001 - never block startup on this
+        logger.exception("Could not load extra root certificates")
+        return 0
