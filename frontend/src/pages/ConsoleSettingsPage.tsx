@@ -9,6 +9,7 @@ import { TelecomIntelPanel } from "../components/settings/TelecomIntelPanel";
 import { ControlsPanel } from "../components/settings/ControlsPanel";
 import { RemediationPolicyPanel } from "../components/settings/RemediationPolicyPanel";
 import { TenableScPanel } from "../components/settings/TenableScPanel";
+import { PublicSourcesPanel } from "../components/settings/PublicSourcesPanel";
 
 /**
  * Settings — everything that decides a vulnerability's priority and its deadline.
@@ -26,6 +27,7 @@ const SECTIONS: { key: string; icon: IconName; label: string; title: string; bod
   { key: "scoring", icon: "scale", label: "Risk scoring", title: "Risk scoring", body: "Threat rating + node criticality + blast radius → 0–100 score." },
   { key: "nodes", icon: "net", label: "Node criticality", title: "Node criticality", body: "What each inventory node type is, and how critical it is (1–10)." },
   { key: "intel", icon: "shield", label: "CrowdStrike", title: "CrowdStrike", body: "Connect Falcon and pull its view of every CVE." },
+  { key: "public", icon: "binoc", label: "Public sources", title: "Public sources", body: "What rates CVEs CrowdStrike does not - and whether each source is reachable." },
   { key: "scanner", icon: "server", label: "Scanner sync", title: "Tenable Security Center", body: "Pull finished scans automatically and route each to its LOB." },
   { key: "controls", icon: "check", label: "Compensating controls", title: "Compensating controls", body: "Controls that lower the score of what they protect." },
   { key: "remediation", icon: "clock", label: "Remediation deadlines", title: "Remediation deadlines", body: "Days allowed per priority, and automatic follow-up." },
@@ -80,6 +82,7 @@ export function ConsoleSettingsPage() {
             </details>
           </>
         )}
+        {section === "public" && <PublicSourcesPanel />}
         {section === "scanner" && <TenableScPanel />}
         {section === "controls" && <ControlsPanel />}
         {section === "remediation" && <RemediationPolicyPanel />}

@@ -1673,6 +1673,7 @@ export interface ApiKeyStatus {
 export interface ExploitIntelSettings {
   vulncheck_key: ApiKeyStatus;
   greynoise_key: ApiKeyStatus;
+  nvd_key?: ApiKeyStatus | null;
   exploitdb_csv_url: string;
   metasploit_modules_url: string;
   nuclei_templates_url: string;
@@ -1696,6 +1697,8 @@ export interface ExploitIntelSettingsUpdate {
   greynoise_api_key?: string;
   clear_vulncheck_api_key?: boolean;
   clear_greynoise_api_key?: boolean;
+  nvd_api_key?: string;
+  clear_nvd_api_key?: boolean;
   exploitdb_csv_url?: string;
   metasploit_modules_url?: string;
   nuclei_templates_url?: string;
@@ -1941,6 +1944,9 @@ export interface CrowdStrikeSyncState {
   scan_cves?: number;
   scan_cves_covered?: number;
   mode?: "incremental" | "full";
+  crowdstrike_rated?: number;
+  sent_to_public?: number;
+  rescored?: number;
   to_look_up?: number;
   looked_up?: number;
   targeted_cves?: number;
@@ -2670,5 +2676,10 @@ export interface ScoringCoverage {
 
 export async function getScoringCoverage(): Promise<ScoringCoverage> {
   const { data } = await apiClient.get<ScoringCoverage>("/api/system/scoring-coverage");
+  return data;
+}
+
+export async function startIntelSync(full = false): Promise<{ started: boolean; crowdstrike?: boolean; detail: string }> {
+  const { data } = await apiClient.post("/api/system/intel-sync", null, { params: { full } });
   return data;
 }

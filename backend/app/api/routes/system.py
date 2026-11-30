@@ -242,3 +242,46 @@ def scoring_progress(db: Session = Depends(get_db)) -> dict:
                     "done": reprio.get("done", 0), "total": reprio.get("total", 0),
                     "started_at": reprio.get("started_at")}
     return progress
+
+
+@router.post("/intel-sync", status_code=202)
+def intel_sync(full: bool = False, db: Session = Depends(get_db)) -> dict:
+    """One action for all intel: CrowdStrike for the scan CVEs (when configured), then the
+    public sources for every CVE CrowdStrike did not rate, then a rescore. Background; the
+    header progress bar and the CrowdStrike / Public sources pages show how it went."""
+    import threading
+
+    from app.db.session import SessionLocal
+    from app.prioritization import crowdstrike_client as cs
+    from app.prioritization.pipeline import score_unscored, start_public_enrichment
+    from app.models.vulnerability_group import VulnerabilityGroup
+    from app.settings_store import get_crowdstrike_sync_state, get_secret
+
+    configured = bool(get_secret(db, "crowdstrike_client_id") and get_secret(db, "crowdstrike_client_secret"))
+    if configured:
+        state = get_crowdstrike_sync_state(db) or {}
+        if state.get("status") == "running":
+            return {"started": False, "detail": "A CrowdStrike sync is already running."}
+        cs._set_state(db, status="running", started_at=None)
+
+        def run_cs():
+            s = SessionLocal()
+            try:
+                cs.sync(s, full=full)  # rescores what it looked up -> public lookups follow
+            finally:
+                s.close()
+        threading.Thread(target=run_cs, name="intel-sync", daemon=True).start()
+        return {"started": True, "crowdstrike": True,
+                "detail": "CrowdStrike first, then public sources for the CVEs it does not rate."}
+
+    def run_public():
+        s = SessionLocal()
+        try:
+            score_unscored(s, session_factory=SessionLocal)
+            keys = {r[0] for r in s.query(VulnerabilityGroup.dedup_key).distinct().all()}
+            start_public_enrichment(keys, SessionLocal)
+        finally:
+            s.close()
+    threading.Thread(target=run_public, name="intel-sync", daemon=True).start()
+    return {"started": True, "crowdstrike": False,
+            "detail": "CrowdStrike is not connected - checking public sources only."}

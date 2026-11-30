@@ -462,6 +462,27 @@ def resolve_node_criticality(
     return resolve_node_criticality_detail(db, group_ids, rules, catalog).value
 
 
+# A finding with no CVSS is rated on its scanner severity, placed mid-band.
+_SEVERITY_AS_CVSS = {"critical": 9.5, "high": 7.8, "medium": 5.5, "low": 2.5}
+
+
+def _scanner_reports_exploit(db: Session, group_ids: list) -> bool:
+    """True when the scanner itself says an exploit exists for any of these findings."""
+    row = (
+        db.query(RawFinding.id)
+        .join(NormalizedFinding, NormalizedFinding.raw_finding_id == RawFinding.id)
+        .join(VulnerabilityGroupInstance, VulnerabilityGroupInstance.normalized_finding_id == NormalizedFinding.id)
+        .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(group_ids))
+        .filter(
+            RawFinding.exploit_available.is_(True)
+            | RawFinding.raw_row["exploit_ease"].astext.ilike("%exploits are available%")
+            | RawFinding.raw_row["exploit_ease"].astext.ilike("%no exploit is required%")
+        )
+        .first()
+    )
+    return row is not None
+
+
 def _representative_raw_finding(db: Session, group_ids: list) -> RawFinding | None:
     return (
         _joined_instances_query(db, group_ids)
@@ -845,6 +866,16 @@ def score_dedup_key(
         # The AI risk score was removed from prioritization: the score is the four signals
         # and nothing else, so it is the same every run and needs no model to be reachable.
         evidence = _evidence_set(signals, None, public_exploit_enabled)
+        # The scanner's own exploit flag ("Exploit?" / "Exploit Ease: Exploits are available")
+        # - the only exploit signal a finding without a CVE has.
+        if _scanner_reports_exploit(db, group_ids):
+            evidence.add("scanner_exploit")
+        # No CVSS (common for findings without a CVE): the scanner's severity stands in.
+        rating_cvss_input = max_cvss_v3
+        cvss_from_severity = None
+        if rating_cvss_input is None and normalized_severity in _SEVERITY_AS_CVSS:
+            rating_cvss_input = _SEVERITY_AS_CVSS[normalized_severity]
+            cvss_from_severity = normalized_severity.capitalize()
 
         with trace.step(
             "Weighted score",
@@ -864,7 +895,8 @@ def score_dedup_key(
                 scoring.ScoreInput(
                     epss_score=epss_score,
                     epss_percentile=epss_percentile,
-                    cvss_v3=max_cvss_v3,
+                    cvss_v3=rating_cvss_input,
+                    cvss_from_severity=cvss_from_severity,
                     node_criticality=node_criticality,
                     node_criticality_reason=criticality.reason,
                     exprt_rating=cs.exprt_rating,
@@ -945,7 +977,8 @@ def score_dedup_key(
             rating, rating_facts = (cs.exprt_rating or "").upper(), ["CrowdStrike ExPRT"]
         else:
             rating, rating_facts = scoring.public_rating(scoring.ScoreInput(
-                epss_score=epss_score, cvss_v3=max_cvss_v3, evidence=evidence))
+                epss_score=epss_score, cvss_v3=rating_cvss_input, cvss_from_severity=cvss_from_severity,
+                evidence=evidence))
         breakdown["cve_profile"] = {
             "rating": rating,
             "rating_source": scored.cve_risk_source,

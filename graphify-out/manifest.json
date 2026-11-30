@@ -285,8 +285,8 @@
     "semantic_hash": ""
   },
   "backend/app/prioritization/pipeline.py": {
-    "mtime": 1795982959.026798,
-    "ast_hash": "2ea04e7d4b165e831aa64aa0dafc2397",
+    "mtime": 1796015788.1782253,
+    "ast_hash": "1a9dd976fe17c1547340d0a5b3b15bed",
     "semantic_hash": ""
   },
   "backend/app/prioritization/sop_matcher.py": {
@@ -385,8 +385,8 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1795982859.1587553,
-    "ast_hash": "2208edc4bfafcc981ac4be9de8d4f9cf",
+    "mtime": 1796015923.503748,
+    "ast_hash": "71d2aa31e5c69e2598e57c862a88e600",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -425,8 +425,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/DashboardPage.tsx": {
-    "mtime": 1795983108.2250347,
-    "ast_hash": "a8704cde0dfcc8b11d51087e7903b24f",
+    "mtime": 1796015923.5052226,
+    "ast_hash": "8bf68102708e0ccc648a081666e441d3",
     "semantic_hash": ""
   },
   "frontend/src/pages/FindingsPage.tsx": {
@@ -505,8 +505,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/exploit_settings.py": {
-    "mtime": 1794514544.4625134,
-    "ast_hash": "d79c63c4ab4490c66710ef6f6a6302ba",
+    "mtime": 1796015845.9145103,
+    "ast_hash": "ca2fe75b240d618653796459c58062cb",
     "semantic_hash": ""
   },
   "backend/app/api/routes/scoring_weights.py": {
@@ -515,13 +515,13 @@
     "semantic_hash": ""
   },
   "backend/app/prioritization/scoring.py": {
-    "mtime": 1795979054.267426,
-    "ast_hash": "7b3ce4b89060c6d7cdcb428dc94ac5c9",
+    "mtime": 1796015788.1751883,
+    "ast_hash": "2534f360d3681606ea167f48fce89f3a",
     "semantic_hash": ""
   },
   "backend/app/schemas/exploit_settings.py": {
-    "mtime": 1792558894.6885498,
-    "ast_hash": "77fce0304441ffe04892e7b769a899b3",
+    "mtime": 1796015831.2455206,
+    "ast_hash": "62db3c6c7de6da0dd85871b56bd196da",
     "semantic_hash": ""
   },
   "backend/app/schemas/scoring_weights.py": {
@@ -7845,8 +7845,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ConsoleSettingsPage.tsx": {
-    "mtime": 1795979160.7510052,
-    "ast_hash": "297221007402277083fa08554e011274",
+    "mtime": 1796015390.345149,
+    "ast_hash": "2b687964f9a97a6dba9c0d9ebb4d477a",
     "semantic_hash": ""
   },
   "frontend/src/pages/QueryResultsPage.tsx": {
@@ -8480,8 +8480,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/system.py": {
-    "mtime": 1795979802.5908744,
-    "ast_hash": "c426523c8b2f389916105f3dc6493df6",
+    "mtime": 1796015899.2761097,
+    "ast_hash": "e6a8b8b6c03b546a4821b921230fed20",
     "semantic_hash": ""
   },
   "backend/app/schemas/system.py": {
@@ -8840,8 +8840,8 @@
     "semantic_hash": ""
   },
   "backend/app/prioritization/crowdstrike_client.py": {
-    "mtime": 1795979054.2678902,
-    "ast_hash": "2ad000ef65d52bd0ac8159ef2323fae3",
+    "mtime": 1796015899.2752817,
+    "ast_hash": "ef8ac10e6e7cbb7d1bbc9dc027e86612",
     "semantic_hash": ""
   },
   "backend/app/prioritization/telecom_catalog.py": {
@@ -8855,13 +8855,13 @@
     "semantic_hash": ""
   },
   "backend/tests/test_crowdstrike.py": {
-    "mtime": 1795978051.6779852,
-    "ast_hash": "20cd7262429808ad886a2b844c8fbcb3",
+    "mtime": 1796015964.2601204,
+    "ast_hash": "08ea5044d9106844246db4571ba5dcbe",
     "semantic_hash": ""
   },
   "backend/tests/test_scoring_crowdstrike.py": {
-    "mtime": 1795979088.4109259,
-    "ast_hash": "f694031236bc5f82f5843365c48be2ac",
+    "mtime": 1796015807.3819828,
+    "ast_hash": "9dfdc8c6cd8eec2d5109ee1dc861842a",
     "semantic_hash": ""
   },
   "backend/tests/test_telecom_catalog.py": {
@@ -9035,8 +9035,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/kit.tsx": {
-    "mtime": 1795976159.2204494,
-    "ast_hash": "e903b7e7a0282885a3ce06691f5a7c1c",
+    "mtime": 1796015923.5045836,
+    "ast_hash": "bfdd03cdfb25b54b145ccb4fa5819bb6",
     "semantic_hash": ""
   },
   "frontend/src/pages/DeadlinesPage.tsx": {
@@ -9132,6 +9132,11 @@
   "docs/architecture-scale.md": {
     "mtime": 1795980129.8518565,
     "ast_hash": "0378a48cd9ee79edff114252d0db4133",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/settings/PublicSourcesPanel.tsx": {
+    "mtime": 1796015996.7256281,
+    "ast_hash": "feefa09150c0272bc437829acad0240e",
     "semantic_hash": ""
   }
 }

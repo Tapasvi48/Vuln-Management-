@@ -135,3 +135,15 @@ def test_floors():
     assert _floor_for_node(_bucket_floor(used), used, 9, 8) == "critical"
     assert _floor_for_node(_bucket_floor(used), used, 2, 8) == "high"
     assert _floor_for_node("high", used, 10, 0) == "high"
+
+
+def test_finding_without_a_cve_uses_scanner_exploit_and_severity():
+    # Scanner says an exploit exists, severity High stands in for the missing CVSS.
+    rating, facts = scoring.public_rating(scoring.ScoreInput(
+        evidence={"scanner_exploit"}, cvss_v3=7.8, cvss_from_severity="High"))
+    assert rating == "HIGH"
+    assert "scanner reports an exploit" in facts and "scanner severity High (no CVSS)" in facts
+    # Without the exploit flag, a Medium-severity finding with no CVSS rates Low.
+    assert scoring.public_rating(scoring.ScoreInput(cvss_v3=5.5, cvss_from_severity="Medium"))[0] == "LOW"
+    # Critical severity and no CVSS: High.
+    assert scoring.public_rating(scoring.ScoreInput(cvss_v3=9.5, cvss_from_severity="Critical"))[0] == "HIGH"

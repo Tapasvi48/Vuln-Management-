@@ -185,6 +185,8 @@ def test_sync_looks_up_scan_cves_only_and_records_misses(db, monkeypatch):
     assert (state["looked_up"], state["cves_written"]) == (3, 2)
     assert (state["scan_cves"], state["scan_cves_covered"]) == (3, 2)
     assert db.get(CrowdStrikeCve, "CVE-2022-0002").exprt_rating == "MEDIUM"
+    # Two CVEs rated by CrowdStrike; the third goes to the public sources.
+    assert (state["crowdstrike_rated"], state["sent_to_public"]) == (2, 1)
     miss = db.get(CrowdStrikeLookup, "CVE-2023-0003")
     assert miss is not None and miss.found is False
 
