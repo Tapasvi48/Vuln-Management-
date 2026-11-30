@@ -2707,3 +2707,71 @@ export async function setPublicSsl(verify: boolean): Promise<{ verify: boolean }
   const { data } = await apiClient.put("/api/system/public-ssl", { verify });
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// Remediation tickets
+// ---------------------------------------------------------------------------
+
+export type TicketStatus = "open" | "in_progress" | "waiting_vendor" | "resolved" | "verified";
+
+export interface TicketSummary {
+  id: string;
+  ref: string;
+  title: string;
+  status: TicketStatus;
+  status_label: string;
+  priority: string | null;
+  assignee: string | null;
+  due_date: string | null;
+  overdue: boolean;
+  lob: string | null;
+  external_ref: string | null;
+  notes: string | null;
+  vulnerabilities: number;
+  vulnerabilities_open: number;
+  hosts_open: number;
+  created_at: string | null;
+  updated_at: string | null;
+  resolved_at: string | null;
+  verified_at: string | null;
+}
+
+export interface TicketDetail extends TicketSummary {
+  vulnerability_items: {
+    id: string; vulnerability_name: string; node_type: string; lob: string; priority_bucket: string | null;
+    risk_score: number | null; solution_status: string; open_hosts: number;
+  }[];
+  events: { kind: string; detail: string; actor: string; at: string | null }[];
+}
+
+export interface TicketList {
+  total: number;
+  counts: Record<string, number>;
+  assignees: string[];
+  items: TicketSummary[];
+}
+
+export async function listTickets(params: { status?: string; assignee?: string; search?: string; lob?: string; limit?: number; offset?: number }): Promise<TicketList> {
+  const { data } = await apiClient.get<TicketList>("/api/tickets", { params });
+  return data;
+}
+
+export async function getTicket(id: string): Promise<TicketDetail> {
+  const { data } = await apiClient.get<TicketDetail>(`/api/tickets/${id}`);
+  return data;
+}
+
+export async function createTicket(payload: { vulnerability_ids: string[]; title?: string; assignee?: string; due_date?: string; notes?: string; external_ref?: string }): Promise<TicketSummary> {
+  const { data } = await apiClient.post<TicketSummary>("/api/tickets", payload);
+  return data;
+}
+
+export async function updateTicket(id: string, patch: { status?: TicketStatus; comment?: string; assignee?: string | null; due_date?: string | null; title?: string; external_ref?: string }): Promise<TicketDetail> {
+  const { data } = await apiClient.patch<TicketDetail>(`/api/tickets/${id}`, patch);
+  return data;
+}
+
+export async function ticketsForVulnerability(groupId: string): Promise<{ id: string; ref: string; title: string; status: TicketStatus; status_label: string; assignee: string | null }[]> {
+  const { data } = await apiClient.get(`/api/tickets/for-vulnerability/${groupId}`);
+  return data;
+}

@@ -11,7 +11,7 @@ provide (Tenable One, Qualys VMDR, Vulcan, Brinqa, Kenna, Wiz).
 | Deduplication | Same plugin on the same node type and OEM is one vulnerability per LOB. Per-host open/fixed state is replayed from scan history. |
 | Prioritisation | Threat rating (CrowdStrike ExPRT placed within its level by CVSS, or a public rating), node criticality (telecom catalog, rules, labels) and blast radius, weighted 40/40/20. Floors for exploited-in-the-wild. Compensating controls and SOP rules. |
 | Threat intel | CrowdStrike Spotlight and Intelligence. Public sources: CISA KEV, EPSS, ExploitDB, Metasploit, Nuclei, PoC-in-GitHub, NVD. Health and Test per source. One "Sync intel" action. |
-| Remediation | SLA deadlines per priority, solution status, vendor follow-up, auto-close and reopen on rescan, exceptions (SOD) with ServiceNow sync. **Assignee**, **bulk status and assignment**, **CSV export** of any view. |
+| Remediation | SLA deadlines per priority, solution status, vendor follow-up, auto-close and reopen on rescan, exceptions (SOD) with ServiceNow sync. **Assignee**, **bulk status and assignment**, **CSV export** of any view. **Tickets**: raise from one or many vulnerabilities, Open → In progress → Waiting on vendor → Resolved, comments and timeline; **Verified** automatically when a rescan closes every vulnerability on the ticket, and reopened if a rescan finds one again. |
 | Reporting | Dashboard (KPIs, opened vs fixed, priority mix, top risks, by LOB / node type / OEM, remediation SLA), trend analytics, PDF report per LOB. |
 | Scale | Set-based ingestion; tables paged and filtered on the server; background scoring with progress. |
 
@@ -25,15 +25,13 @@ In rough order of value.
    - Needed: SSO (SAML/OIDC), roles (admin, analyst, LOB owner, read-only), and the real
      name on every event.
    - Without this, "assignee" is free text.
-2. **Ticketing.**
-   - Today: Jira sync exists but is broken (its tests are skipped), and there is no
-     ServiceNow ticket creation.
-   - Needed: create a ticket per vulnerability or per assignee in bulk, sync its status
-     back, and close it when a rescan confirms the fix.
-3. **Remediation campaigns.**
-   - Group vulnerabilities into a named campaign with an owner and a target date
-     (for example "Patch OpenSSH on core"), with burn-down progress.
-   - Reference platforms track work this way rather than one vulnerability at a time.
+2. **External ticketing.**
+   - Internal tickets exist, with an external reference field.
+   - Not done yet: creating and syncing the ticket in Jira or ServiceNow itself (the Jira
+     sync is broken and its tests are skipped).
+3. **Ticket burn-down.**
+   - Tickets already group vulnerabilities under an owner and a due date.
+   - Still to add: progress over time (hosts fixed per day) and an SLA view per assignee.
 4. **Notifications.**
    - Today: an email digest exists.
    - Needed: per-assignee digests of overdue and due-soon items, a weekly summary for the

@@ -7,6 +7,7 @@ import { ConsoleSettingsPage } from "./pages/ConsoleSettingsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SopRulesPage } from "./pages/SopRulesPage";
 import { DeadlinesPage } from "./pages/DeadlinesPage";
+import { TicketsPage } from "./pages/TicketsPage";
 import { ExceptionsPage } from "./pages/ExceptionsPage";
 import { UnifiedPage } from "./pages/UnifiedPage";
 import { TemplateSettingsPage } from "./pages/TemplateSettingsPage";
@@ -37,6 +38,7 @@ export function App() {
         <Route path="/email-templates" element={<EmailTemplatesPage />} />
         <Route path="/sandbox/*" element={<Navigate to="/" replace />} />
         <Route path="/remediation" element={<DeadlinesPage />} />
+        <Route path="/tickets" element={<TicketsPage />} />
         <Route path="/exceptions" element={<ExceptionsPage />} />
         <Route path="/sop-rules" element={<SopRulesPage />} />
         <Route path="/unified" element={<UnifiedPage />} />

@@ -115,8 +115,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/vulnerability_groups.py": {
-    "mtime": 1795981799.4047236,
-    "ast_hash": "7331049a5c80143f73b407be0e9b33be",
+    "mtime": 1796034268.5042827,
+    "ast_hash": "bec136d051f4ba27c5aed8ff1a854332",
     "semantic_hash": ""
   },
   "backend/app/config.py": {
@@ -245,8 +245,8 @@
     "semantic_hash": ""
   },
   "backend/app/models/vulnerability_group.py": {
-    "mtime": 1795979279.1588886,
-    "ast_hash": "94b76fbc4b2820055e6d968f04a90c0a",
+    "mtime": 1796034228.2131312,
+    "ast_hash": "9dded439ac7d0eea04374aa9fa3f94af",
     "semantic_hash": ""
   },
   "backend/app/notifications/__init__.py": {
@@ -350,8 +350,8 @@
     "semantic_hash": ""
   },
   "backend/app/schemas/vulnerability_groups.py": {
-    "mtime": 1795977925.1992562,
-    "ast_hash": "df5afdff1eefdb54c736310c8d103003",
+    "mtime": 1796034228.2140687,
+    "ast_hash": "e3de39a7028f6f38cc7c96e9dfc25282",
     "semantic_hash": ""
   },
   "backend/app/settings_store.py": {
@@ -385,8 +385,8 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1796032998.8041294,
-    "ast_hash": "1cae176486faf766850189d036b79eba",
+    "mtime": 1796034295.2093158,
+    "ast_hash": "d7dd04406eda574b235b0024347b4af8",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -730,8 +730,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_vulnerability_routes.py": {
-    "mtime": 1795980056.644006,
-    "ast_hash": "e892d89b50c08e2d7d5d90e19d10f47d",
+    "mtime": 1796034268.5227473,
+    "ast_hash": "aacc1939ab79c30e5c8fa170d4907ad8",
     "semantic_hash": ""
   },
   "designs/uvm/shell.js": {
@@ -7860,8 +7860,8 @@
     "semantic_hash": ""
   },
   "frontend/src/theme/uvm.ts": {
-    "mtime": 1792558894.8208692,
-    "ast_hash": "14490c2655b637c3e03b9114f86edffd",
+    "mtime": 1796034183.0877275,
+    "ast_hash": "4209c48ae42bf28eca2a79f956159199",
     "semantic_hash": ""
   },
   ".claude/skills/impeccable/SKILL.md": {
@@ -8265,8 +8265,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/groupColumns.tsx": {
-    "mtime": 1795978141.8366845,
-    "ast_hash": "70ca608f93361f9be689ce3be64002da",
+    "mtime": 1796034295.2105477,
+    "ast_hash": "e6e5233eb93cc82b427e8a4c89717160",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/ColumnPicker.tsx": {
@@ -8275,8 +8275,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/VulnerabilityExplorer.tsx": {
-    "mtime": 1796032408.510751,
-    "ast_hash": "c22836679d40a71fee4d06f09b257ca4",
+    "mtime": 1796034346.4311714,
+    "ast_hash": "4811b9131c26e58db4a37ffe89f1d829",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/findingColumns.tsx": {
@@ -9125,8 +9125,8 @@
     "semantic_hash": ""
   },
   "backend/app/vulnerability_groups/listing.py": {
-    "mtime": 1795980082.6895392,
-    "ast_hash": "56ee22f1658901af6b9ece0377a2717f",
+    "mtime": 1796034228.2154362,
+    "ast_hash": "1720a464bca7f874426f0985f6caf236",
     "semantic_hash": ""
   },
   "docs/architecture-scale.md": {
@@ -9142,6 +9142,16 @@
   "certs/README.md": {
     "mtime": 1796032387.530471,
     "ast_hash": "00c78e5b03af36c31959286760c90c8e",
+    "semantic_hash": ""
+  },
+  "backend/alembic/versions/0038_assignee.py": {
+    "mtime": 1796034227.0088565,
+    "ast_hash": "08b995848613a9c2ed5abe6918cfbbf3",
+    "semantic_hash": ""
+  },
+  "docs/roadmap.md": {
+    "mtime": 1796034428.3809323,
+    "ast_hash": "a6fe6e9d9cb1bc1b01a54752b25ed6c1",
     "semantic_hash": ""
   }
 }

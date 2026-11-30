@@ -67,3 +67,5 @@ __all__ = [
     "RiskException",
     "TelecomIntelEntry",
 ]
+
+from app.models.ticket import Ticket, TicketEvent, TicketVulnerability  # noqa: E402,F401
