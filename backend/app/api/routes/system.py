@@ -285,3 +285,25 @@ def intel_sync(full: bool = False, db: Session = Depends(get_db)) -> dict:
     threading.Thread(target=run_public, name="intel-sync", daemon=True).start()
     return {"started": True, "crowdstrike": False,
             "detail": "CrowdStrike is not connected - checking public sources only."}
+
+
+@router.get("/public-ssl")
+def get_public_ssl(db: Session = Depends(get_db)) -> dict:
+    from app import net_guard
+
+    return {"verify": net_guard.public_verify()}
+
+
+@router.put("/public-ssl")
+def set_public_ssl(payload: dict, db: Session = Depends(get_db)) -> dict:
+    """Turn certificate checks for the public, keyless intel feeds on or off (for TLS-
+    inspecting proxies such as Zscaler). Hosts with credentials always verify."""
+    from app import net_guard
+    from app.settings_store import set_setting
+
+    verify = bool(payload.get("verify", True))
+    set_setting(db, net_guard.PUBLIC_SSL_VERIFY_KEY, verify)
+    net_guard.set_public_verify(verify)
+    # A source marked unreachable because of the certificate should be retried at once.
+    net_guard._state.clear()
+    return {"verify": verify}

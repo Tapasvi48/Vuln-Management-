@@ -2683,3 +2683,13 @@ export async function startIntelSync(full = false): Promise<{ started: boolean; 
   const { data } = await apiClient.post("/api/system/intel-sync", null, { params: { full } });
   return data;
 }
+
+export async function getPublicSsl(): Promise<{ verify: boolean }> {
+  const { data } = await apiClient.get("/api/system/public-ssl");
+  return data;
+}
+
+export async function setPublicSsl(verify: boolean): Promise<{ verify: boolean }> {
+  const { data } = await apiClient.put("/api/system/public-ssl", { verify });
+  return data;
+}
