@@ -81,3 +81,39 @@ def test_missing_name_falls_back_to_the_plugin_id(tmp_path):
     path.write_text("Plugin ID,Severity,IP Address\n1001,High,10.0.0.1\n")
     (finding,) = list(parse_nessus_csv_file(str(path)))
     assert finding.plugin_name == "Plugin 1001"
+
+
+def test_report_lines_above_the_header_are_skipped(tmp_path):
+    path = tmp_path / "scan.csv"
+    path.write_text("Tenable report,Generated 2026-11-30,Scope: Core,Analyst X\n\n" + USER_HEADER + USER_ROW)
+    (finding,) = list(parse_nessus_csv_file(str(path)))
+    _check(finding)
+
+
+def test_excel_with_a_summary_row_and_sheet(tmp_path):
+    import csv
+    import io
+
+    from openpyxl import Workbook
+
+    from app.ingestion.nessus_csv_parser import parse_nessus_xlsx_file
+
+    wb = Workbook()
+    summary = wb.active
+    summary.title = "Summary"
+    summary.append(["Total", "Critical", "High", "Medium"])
+    data = wb.create_sheet("Vulnerabilities")
+    data.append(["Report", "Core network", "2026-11-30", "Tenable SC"])  # 4 cells, not the header
+    for row in csv.reader(io.StringIO(USER_HEADER + USER_ROW)):
+        data.append(row)
+    path = tmp_path / "scan.xlsx"
+    wb.save(path)
+    (finding,) = list(parse_nessus_xlsx_file(str(path)))
+    _check(finding)
+
+
+def test_utf16_csv(tmp_path):
+    path = tmp_path / "scan.csv"
+    path.write_bytes((USER_HEADER + USER_ROW).encode("utf-16"))
+    (finding,) = list(parse_nessus_csv_file(str(path)))
+    _check(finding)

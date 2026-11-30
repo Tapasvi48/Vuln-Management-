@@ -6,3 +6,6 @@ node_modules/
 dist/
 data/uploads/*
 !data/uploads/.gitkeep
+
+certs/*
+!certs/README.md

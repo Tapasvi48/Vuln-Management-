@@ -108,7 +108,13 @@ def run_ingestion(
         )
         hosts_seen: dict = {}
 
+        unnamed = 0
+        columns_seen: list[str] = []
         for item in parse_file(file_path):
+            if item.plugin_name == f"Plugin {item.plugin_id}":
+                unnamed += 1
+                if not columns_seen:
+                    columns_seen = list(((item.raw_row or {}).get("source_columns") or {}).keys())
             host = resolver.resolve(item)
             hosts_seen[host.id] = host
             recorder.observe(host, item)
@@ -147,6 +153,13 @@ def run_ingestion(
         if batch:
             _flush_batch(db, batch)
         scan_import.host_count = recorder.flush(db, hosts_seen)
+        if finding_count and unnamed >= finding_count * 0.9:
+            # Not a failure - the findings are usable - but say plainly why names are missing.
+            scan_import.error_message = (
+                "No vulnerability-name column was recognised, so findings are named by plugin ID. "
+                "Expected a column such as 'Vulnerability Name', 'Plugin Name' or 'Name'. "
+                f"Columns in the file: {', '.join(columns_seen[:25]) or 'none detected'}."
+            )[:2000]
 
         scan_import.status = "deduping"
         db.commit()

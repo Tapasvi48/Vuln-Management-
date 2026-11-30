@@ -167,20 +167,29 @@ def _severity_from_risk(
     return 0
 
 
+def _known_headers(cells: list[str]) -> int:
+    """How many cells are column names this parser recognises."""
+    return sum(1 for c in cells if c and _normalize_header(c) in _HEADER_ALIASES)
+
+
 def _xlsx_rows(file_path: str) -> tuple[list[str], Iterator[dict]]:
     """Header row + data rows of the first sheet. Header = the first row with at least three
     non-empty cells, so a title line above the table is skipped."""
     from openpyxl import load_workbook
 
     wb = load_workbook(file_path, read_only=True, data_only=True)
-    sheet = wb.worksheets[0]
-    rows = sheet.iter_rows(values_only=True)
-    headers: list[str] = []
-    for row in rows:
-        cells = ["" if c is None else str(c).strip() for c in row]
-        if sum(1 for c in cells if c) >= 3:
-            headers = cells
-            break
+    # The sheet with the most recognisable Tenable headers (a workbook may open on a summary).
+    best = None
+    for sheet in wb.worksheets:
+        for index, row in enumerate(sheet.iter_rows(values_only=True, max_row=30)):
+            cells = ["" if c is None else str(c).strip() for c in row]
+            score = _known_headers(cells)
+            if score >= 2 and (best is None or score > best[0]):
+                best = (score, sheet, index, cells)
+    if best is None:
+        return [], iter(())
+    _, sheet, header_index, headers = best
+    rows = sheet.iter_rows(values_only=True, min_row=header_index + 2)
 
     def data() -> Iterator[dict]:
         for row in rows:
@@ -200,11 +209,28 @@ def parse_nessus_xlsx_file(file_path: str) -> Iterator[ParsedHostFinding]:
 
 def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
     """Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row."""
-    with open(file_path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames is None:
-            return
-        yield from _parse_rows(list(reader.fieldnames), reader)
+    with open(file_path, newline="", encoding=_encoding(file_path)) as f:
+        # Skip report lines above the table: the header is the first line (of 30) that names
+        # at least two columns this parser knows.
+        lines = f.readlines()
+    start = 0
+    for i, row in enumerate(csv.reader(lines[:30])):
+        if _known_headers(row) >= 2:
+            start = i
+            break
+    reader = csv.DictReader(lines[start:])
+    if reader.fieldnames is None:
+        return
+    yield from _parse_rows(list(reader.fieldnames), reader)
+
+
+def _encoding(file_path: str) -> str:
+    """Excel's "Unicode text" CSVs are UTF-16; everything else is read as UTF-8 (BOM ok)."""
+    with open(file_path, "rb") as f:
+        head = f.read(4)
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    return "utf-8-sig"
 
 
 def _parse_rows(fieldnames: list[str], reader) -> Iterator[ParsedHostFinding]:

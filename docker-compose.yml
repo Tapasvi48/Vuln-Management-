@@ -20,6 +20,7 @@ services:
     volumes:
       - ./backend:/app
       - ./data/uploads:/data/uploads
+      - ./certs:/certs:ro  # extra root CAs, e.g. Zscaler (see certs/README.md)
     environment:
       DATABASE_URL: postgresql+psycopg://vuln:vuln@db:5432/vuln_platform
       UPLOAD_DIR: /data/uploads
