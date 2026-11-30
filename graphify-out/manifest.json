@@ -7845,8 +7845,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ConsoleSettingsPage.tsx": {
-    "mtime": 1795979160.7510052,
-    "ast_hash": "297221007402277083fa08554e011274",
+    "mtime": 1796015390.345149,
+    "ast_hash": "2b687964f9a97a6dba9c0d9ebb4d477a",
     "semantic_hash": ""
   },
   "frontend/src/pages/QueryResultsPage.tsx": {
@@ -9132,6 +9132,11 @@
   "docs/architecture-scale.md": {
     "mtime": 1795980129.8518565,
     "ast_hash": "0378a48cd9ee79edff114252d0db4133",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/settings/PublicSourcesPanel.tsx": {
+    "mtime": 1796015381.4490921,
+    "ast_hash": "7443fa29a4f146c3d45f489e276d4752",
     "semantic_hash": ""
   }
 }
