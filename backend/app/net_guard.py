@@ -68,6 +68,25 @@ def _failed(host: str, exc: Exception) -> None:
 _original = httpx.HTTPTransport.handle_request
 _installed = False
 
+# Behind a TLS-inspecting proxy (Zscaler and the like) the public feeds fail certificate checks.
+# An admin can switch verification off for the PUBLIC, keyless feeds only - never for hosts that
+# carry credentials (CrowdStrike, Tenable.sc, ServiceNow). Off is opt-in, stored in app_setting.
+PUBLIC_SSL_VERIFY_KEY = "public_ssl_verify"
+_verify_public = True
+_insecure_transport: httpx.HTTPTransport | None = None
+
+
+def set_public_verify(verify: bool) -> None:
+    global _verify_public, _insecure_transport
+    _verify_public = bool(verify)
+    if not _verify_public and _insecure_transport is None:
+        _insecure_transport = httpx.HTTPTransport(verify=False)
+    logger.info("Certificate checks for public intel sources: %s", "on" if _verify_public else "OFF")
+
+
+def public_verify() -> bool:
+    return _verify_public
+
 
 def _guarded(self, request: httpx.Request) -> httpx.Response:
     host = request.url.host
@@ -77,8 +96,9 @@ def _guarded(self, request: httpx.Request) -> httpx.Response:
         down = _state.get(host, {}).get("down_until", 0) > time.time()
     if down:
         raise httpx.ConnectError(f"{host} skipped: unreachable from this network", request=request)
+    transport = self if _verify_public or _insecure_transport is None else _insecure_transport
     try:
-        response = _original(self, request)
+        response = _original(transport, request)
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.ProxyError) as exc:
         _failed(host, exc)
         raise

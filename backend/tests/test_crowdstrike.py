@@ -459,3 +459,26 @@ def test_unreachable_public_host_is_skipped_after_a_few_failures():
     finally:
         net_guard._original = original
         net_guard._state.clear()
+
+
+def test_public_ssl_switch_only_affects_public_hosts():
+    from app import net_guard
+
+    seen = []
+    original = net_guard._original
+
+    def record(transport, request):
+        seen.append((request.url.host, transport is net_guard._insecure_transport))
+        return httpx.Response(200, request=request)
+
+    net_guard._original = record
+    try:
+        net_guard.set_public_verify(False)
+        transport = httpx.HTTPTransport()
+        net_guard._guarded(transport, httpx.Request("GET", "https://www.cisa.gov/feed"))
+        net_guard._guarded(transport, httpx.Request("GET", "https://api.crowdstrike.com/x"))
+        assert seen == [("www.cisa.gov", True), ("api.crowdstrike.com", False)]
+    finally:
+        net_guard.set_public_verify(True)
+        net_guard._original = original
+        net_guard._state.clear()

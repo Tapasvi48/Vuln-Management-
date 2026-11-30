@@ -211,8 +211,25 @@ def _backfill_scan_history() -> None:
 
 
 @asynccontextmanager
+def _load_public_ssl_setting() -> None:
+    db = SessionLocal()
+    try:
+        from app import net_guard
+        from app.models.app_setting import AppSetting
+
+        row = db.get(AppSetting, net_guard.PUBLIC_SSL_VERIFY_KEY)
+        env = os.environ.get("PUBLIC_SSL_VERIFY", "").lower()
+        verify = row.value if row is not None and row.value is not None else env not in ("0", "false", "no")
+        net_guard.set_public_verify(bool(verify))
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not load the public SSL setting")
+    finally:
+        db.close()
+
+
 async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
+    _load_public_ssl_setting()
     _backfill_scan_history()
     _clear_ai_state()
     background = os.environ.get("DISABLE_BACKGROUND_JOBS", "").lower() not in ("1", "true", "yes")

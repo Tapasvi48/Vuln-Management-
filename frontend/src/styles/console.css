@@ -590,7 +590,8 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:poi
 .unitcard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 16px;border-radius:12px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s ease}
 .unitcard b{font-size:26px;font-weight:650;line-height:1.1}
 .unitcard:hover{box-shadow:inset 0 0 0 1px var(--line-2)}
-.unitcard.on{box-shadow:inset 0 0 0 1.5px #60a5fa;background:rgba(96,165,250,.06)}
+.unitcard.on{box-shadow:inset 0 0 0 1.5px #7f9ec6;background:rgba(127,158,198,.07)}
+.unit-l{font-size:13px;color:var(--fg-2);font-weight:500}
 .tooltip{position:absolute;top:8px;transform:translateX(-50%);min-width:170px;padding:9px 11px;border-radius:9px;background:#1b1e23;box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 0 0 1px var(--line-2);font-size:12.5px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
 .whyrow{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:10px;text-align:left;cursor:pointer}
 .whyrow:hover{background:rgba(255,255,255,.035)}
@@ -753,3 +754,8 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:poi
 @media (max-width:860px){.db-row-2,.db-row-3{grid-template-columns:1fr}}
 @media (max-width:520px){.db-kpis{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.db-kpi,.db-fold>summary::before{transition:none}}
+
+.db-fold .tscroll{min-height:0}
+.db-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--panel-2)}
+.db-seg button{font-size:12px;padding:3px 9px;border-radius:6px;color:var(--fg-3)}
+.db-seg button[aria-pressed="true"]{background:var(--panel-3);color:var(--fg)}

@@ -5,6 +5,8 @@ import { SyncIntelButton } from "../uvm/kit";
 import {
   getCrowdStrikeStatus,
   getExploitIntelSettings,
+  getPublicSsl,
+  setPublicSsl,
   updateExploitIntelSettings,
   getScoringCoverage,
   listIntelSources,
@@ -118,7 +120,7 @@ export function PublicSourcesPanel() {
                       {r && r !== "running" && !r.ok && (
                         <div className="sub" style={{ maxWidth: 280 }}>
                           {/CERTIFICATE_VERIFY_FAILED|certificate verify failed/i.test(r.detail)
-                            ? "Put your proxy's root certificate (e.g. Zscaler) in the certs folder and restart."
+                            ? "A proxy such as Zscaler is re-signing HTTPS. Turn off certificate checks below."
                             : r.detail.slice(0, 120)}
                         </div>
                       )}
@@ -145,6 +147,7 @@ export function PublicSourcesPanel() {
       </div>
 
       <SyncSummary />
+      <SslSwitch />
       <NvdKey />
 
       <details className="pb-fold">
@@ -214,5 +217,35 @@ function SyncSummary() {
       <div className="pb-stat"><span className="num">{(sync?.sent_to_public ?? 0).toLocaleString()}</span><span>sent to public sources</span></div>
       <div className="pb-stat"><span className="num">{(c?.by_source.crowdstrike ?? 0).toLocaleString()} / {(c?.by_source.public ?? 0).toLocaleString()}</span><span>vulnerabilities scored CrowdStrike / public</span></div>
     </section>
+  );
+}
+
+
+/** For TLS-inspecting proxies (Zscaler): skip certificate checks on the public, keyless feeds.
+ *  CrowdStrike and other hosts with credentials always verify. */
+function SslSwitch() {
+  const queryClient = useQueryClient();
+  const q = useQuery({ queryKey: ["public-ssl"], queryFn: getPublicSsl });
+  const save = useMutation({
+    mutationFn: (verify: boolean) => setPublicSsl(verify),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["public-ssl"] }),
+  });
+  const verify = q.data?.verify ?? true;
+  return (
+    <div className="pb-panel row" style={{ gap: 14 }}>
+      <button role="switch" aria-checked={verify} aria-label="Check SSL certificates for public sources"
+        className="toggle" onClick={() => save.mutate(!verify)} disabled={save.isPending || q.isLoading}
+        style={{ border: 0, cursor: "pointer", flex: "none" }}>
+        <i />
+      </button>
+      <div className="grow">
+        <b style={{ fontSize: 13.5 }}>Check SSL certificates</b>
+        <div className="sub">
+          {verify
+            ? "On. If Zscaler or another proxy blocks the public sources, turn this off."
+            : "Off for public sources only. CrowdStrike still checks, as it carries your API secret."}
+        </div>
+      </div>
+    </div>
   );
 }

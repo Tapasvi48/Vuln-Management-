@@ -29,9 +29,10 @@ const SPLITS: [AnalyticsSplit, string][] = [
 type Chart = "bar" | "stacked" | "line" | "area" | "table";
 const CHARTS: [Chart, string][] = [["bar", "Bars"], ["stacked", "Stacked"], ["line", "Line"], ["area", "Area"], ["table", "Table"]];
 
-const PALETTE = ["#60a5fa", "#f472b6", "#4ade80", "#fbbf24", "#a78bfa", "#2dd4bf", "#fb923c", "#f87171", "#94a3b8", "#e879f9"];
-const PRIORITY_COLOR: Record<string, string> = { critical: "#ff6b57", high: "#fbbf24", medium: "#fde047", low: "#4ade80", unscored: "#64748b" };
-const MEASURE_COLOR: Record<AnalyticsMeasure, string> = { new: "#fbbf24", remediated: "#4ade80", open: "#60a5fa" };
+// Muted, distinguishable series colours in the same family as the dashboard's signal palette.
+const PALETTE = ["#7f9ec6", "#c98bb0", "#5fae86", "#dfa13a", "#9a8fd0", "#5fb3ad", "#d98552", "#e5644e", "#8b94a3", "#b7a35c"];
+const PRIORITY_COLOR: Record<string, string> = { critical: "#e5644e", high: "#dfa13a", medium: "#c8b45a", low: "#5fae86", unscored: "#59606b" };
+const MEASURE_COLOR: Record<AnalyticsMeasure, string> = { new: "#dfa13a", remediated: "#5fae86", open: "#7f9ec6" };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
@@ -263,9 +264,8 @@ export function AnalyticsPanel({ lob }: { lob?: string }) {
   const mLabel = MEASURES.find((m) => m[0] === measure)![1];
 
   return (
-    <div className="panel panel-p stack" style={{ gap: 14 }}>
+    <div className="stack" style={{ gap: 14 }}>
       <div className="row wrap" style={{ gap: 10 }}>
-        <span className="h2">Trends</span>
         <div className="seg">{MEASURES.map(([k, l]) => <button key={k} aria-pressed={measure === k} onClick={() => setMeasure(k)}>{l}</button>)}</div>
         <select className="input input-sm" style={{ width: 170 }} aria-label="Period" value={preset}
           onChange={(e) => { const p = e.target.value as Preset; setPreset(p); if (p !== "custom") setRange(presetRange(p)); }}>
@@ -284,9 +284,9 @@ export function AnalyticsPanel({ lob }: { lob?: string }) {
       <div className="grid3">
         {UNITS.map(([k, l, hint]) => (
           <button key={k} type="button" className={`unitcard ${unit === k ? "on" : ""}`} onClick={() => setUnit(k)}>
-            <span className="cap">{mLabel} · {l}</span>
+            <span className="unit-l">{l}</span>
             <b className="num" style={{ color: unit === k ? MEASURE_COLOR[measure] : undefined }}>{data ? data.totals[k].toLocaleString() : "—"}</b>
-            <span className="sub">{measure === "open" ? `on ${range[1]}` : `${range[0]} → ${range[1]}`} · {hint}</span>
+            <span className="sub" title={`${mLabel}, ${measure === "open" ? `on ${range[1]}` : `${range[0]} to ${range[1]}`}`}>{hint}</span>
           </button>
         ))}
       </div>

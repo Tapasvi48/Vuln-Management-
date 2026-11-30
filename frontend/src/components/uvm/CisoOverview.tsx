@@ -31,7 +31,7 @@ const PRIORITIES: [string, string, string][] = [
 
 const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
-function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
+export function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="db-card">
       {title && (
@@ -120,7 +120,7 @@ function TrendChart({ trend }: { trend: Overview["trend"] }) {
   );
 }
 
-function Donut({ counts }: { counts: Record<string, number> }) {
+export function Donut({ counts }: { counts: Record<string, number> }) {
   const total = PRIORITIES.reduce((n, [k]) => n + (counts[k] ?? 0), 0);
   const R = 54, C = 2 * Math.PI * R;
   let offset = 0;
@@ -157,7 +157,7 @@ function Donut({ counts }: { counts: Record<string, number> }) {
   );
 }
 
-function Ring({ pct }: { pct: number | null }) {
+export function Ring({ pct }: { pct: number | null }) {
   const R = 34, C = 2 * Math.PI * R;
   const v = pct ?? 0;
   const color = pct == null ? SIGNAL.muted : v >= 90 ? SIGNAL.low : v >= 70 ? SIGNAL.high : SIGNAL.critical;
@@ -171,7 +171,7 @@ function Ring({ pct }: { pct: number | null }) {
   );
 }
 
-function TopRisks({ lob }: { lob?: string }) {
+export function TopRisks({ lob }: { lob?: string }) {
   const q = useQuery({
     queryKey: ["vulnerabilities", "top5", lob ?? ""],
     queryFn: () => listUniqueVulnerabilities({ lob, tab: "unresolved" }, 5, 0),
@@ -201,7 +201,7 @@ function TopRisks({ lob }: { lob?: string }) {
 }
 
 function LobBars({ rows }: { rows: Overview["breakdown"] }) {
-  const top = rows.slice(0, 6);
+  const top = rows.filter((r) => r.open > 0).slice(0, 6);
   const max = Math.max(1, ...top.map((r) => r.open));
   if (top.length === 0) return <div className="db-empty">No data yet.</div>;
   return (
@@ -271,10 +271,8 @@ function Breakdown({ d, by, setBy }: { d: Overview; by: string; setBy: (v: strin
 export function CisoOverview({ lob }: { lob?: string }) {
   const [by, setBy] = useState("lob");
   const query = useQuery({ queryKey: ["ciso", by, lob ?? ""], queryFn: () => getCisoOverview(by, lob) });
-  const lobQuery = useQuery({ queryKey: ["ciso", "lob", lob ?? ""], queryFn: () => getCisoOverview("lob", lob), enabled: by !== "lob" });
   const d = query.data;
   if (!d) return <div className="db-card sub">{query.isError ? "Could not load the dashboard." : "Loading…"}</div>;
-  const lobRows = (by === "lob" ? d : lobQuery.data)?.breakdown ?? [];
 
   const p = d.open_by_priority;
   const critHigh = (p.critical ?? 0) + (p.high ?? 0);
@@ -311,8 +309,17 @@ export function CisoOverview({ lob }: { lob?: string }) {
         <Card title="Top risks" action={<Link className="db-more" to="/vulnerabilities">View all</Link>}>
           <TopRisks lob={lob} />
         </Card>
-        <Card title="Lines of business" action={<span className="db-key"><i style={{ background: SIGNAL.critical }} />Critical <i style={{ background: SIGNAL.high }} />High</span>}>
-          <LobBars rows={lobRows} />
+        <Card title="Where it sits" action={
+          <span className="db-seg">
+            {([["lob", "LOB"], ["node_type", "Node type"], ["oem_vendor", "OEM"]] as [string, string][]).map(([k, l]) => (
+              <button key={k} aria-pressed={by === k} onClick={() => setBy(k)}>{l}</button>
+            ))}
+          </span>
+        }>
+          <LobBars rows={d.breakdown} />
+          <div className="db-key" style={{ marginTop: 12 }}>
+            <i style={{ background: SIGNAL.critical, marginLeft: 0 }} />Critical <i style={{ background: SIGNAL.high }} />High <i style={{ background: SIGNAL.info }} />Other
+          </div>
         </Card>
         <Card title="Remediation" action={<Link className="db-more" to="/remediation">Deadlines</Link>}>
           <div className="db-sla">
@@ -328,7 +335,7 @@ export function CisoOverview({ lob }: { lob?: string }) {
       </div>
 
       <details className="db-card db-fold">
-        <summary>Breakdown by line of business, node type or OEM</summary>
+        <summary>Full breakdown table</summary>
         <Breakdown d={d} by={by} setBy={setBy} />
       </details>
       <details className="db-card db-fold">
