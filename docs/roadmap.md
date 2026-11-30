@@ -12,6 +12,7 @@ provide (Tenable One, Qualys VMDR, Vulcan, Brinqa, Kenna, Wiz).
 | Prioritisation | Threat rating (CrowdStrike ExPRT placed within its level by CVSS, or a public rating), node criticality (telecom catalog, rules, labels) and blast radius, weighted 40/40/20. Floors for exploited-in-the-wild. Compensating controls and SOP rules. |
 | Threat intel | CrowdStrike Spotlight and Intelligence. Public sources: CISA KEV, EPSS, ExploitDB, Metasploit, Nuclei, PoC-in-GitHub, NVD. Health and Test per source. One "Sync intel" action. |
 | Remediation | SLA deadlines per priority, solution status, vendor follow-up, auto-close and reopen on rescan, exceptions (SOD) with ServiceNow sync. **Assignee**, **bulk status and assignment**, **CSV export** of any view. **Tickets**: raise from one or many vulnerabilities, Open → In progress → Waiting on vendor → Resolved, comments and timeline; **Verified** automatically when a rescan closes every vulnerability on the ticket, and reopened if a rescan finds one again. |
+| Access | Sign-in with first-run admin setup; roles: admin, analyst, viewer, OEM, MSP. OEM / MSP partners use a portal showing only the tickets assigned to their organization, where they set progress, comment and set solution status. Active Directory sign-in (LDAP) with a test. Forced password change at first sign-in. |
 | Reporting | Dashboard (KPIs, opened vs fixed, priority mix, top risks, by LOB / node type / OEM, remediation SLA), trend analytics, PDF report per LOB. |
 | Scale | Set-based ingestion; tables paged and filtered on the server; background scoring with progress. |
 
@@ -19,12 +20,11 @@ provide (Tenable One, Qualys VMDR, Vulcan, Brinqa, Kenna, Wiz).
 
 In rough order of value.
 
-1. **Users, roles and audit.**
-   - Today: no login. Anyone who can reach the UI can change anything, and changes are
-     recorded as "user".
-   - Needed: SSO (SAML/OIDC), roles (admin, analyst, LOB owner, read-only), and the real
-     name on every event.
-   - Without this, "assignee" is free text.
+1. **Finer access control.**
+   - Done: sign-in, roles (admin, analyst, viewer, OEM, MSP), Active Directory (LDAP)
+     sign-in, the OEM / MSP portal, and real names on every ticket and vulnerability event.
+   - Still to add: limiting analysts to their own LOBs (the field exists but is not
+     enforced yet), SSO through SAML/OIDC, and a full audit log of settings changes.
 2. **External ticketing.**
    - Internal tickets exist, with an external reference field.
    - Not done yet: creating and syncing the ticket in Jira or ServiceNow itself (the Jira

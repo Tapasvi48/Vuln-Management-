@@ -4,6 +4,96 @@ export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:8000",
 });
 
+// --- session ------------------------------------------------------------------------------
+const TOKEN_KEY = "vm_token";
+export function getToken(): string | null {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+export function setToken(token: string | null) {
+  try { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ }
+}
+apiClient.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) config.headers.set("Authorization", `Bearer ${token}`);
+  return config;
+});
+apiClient.interceptors.response.use(undefined, (error) => {
+  // A lapsed or revoked session: drop it and let the sign-in screen take over.
+  if (error?.response?.status === 401 && !String(error.config?.url ?? "").includes("/api/auth/")) {
+    setToken(null);
+    window.dispatchEvent(new Event("vm-signed-out"));
+  }
+  return Promise.reject(error);
+});
+
+export interface AuthUser {
+  id: string; email: string; name: string; role: "admin" | "analyst" | "viewer" | "oem" | "msp"; role_label: string;
+  organization: string | null; lob_scope: string[]; auth_source: "local" | "ldap"; is_active: boolean;
+  must_change_password: boolean; external: boolean; last_login_at: string | null;
+}
+export interface AuthStatus { setup_required: boolean; auth_enabled: boolean; ldap_enabled: boolean; user: AuthUser | null }
+
+export async function getAuthStatus(): Promise<AuthStatus> {
+  const { data } = await apiClient.get<AuthStatus>("/api/auth/status");
+  return data;
+}
+export async function setupAdmin(p: { name: string; email: string; password: string }): Promise<{ token: string; user: AuthUser }> {
+  const { data } = await apiClient.post("/api/auth/setup", p);
+  return data;
+}
+export async function login(p: { email: string; password: string; method: "local" | "ldap" }): Promise<{ token: string; user: AuthUser }> {
+  const { data } = await apiClient.post("/api/auth/login", p);
+  return data;
+}
+export async function changePassword(p: { current_password?: string; new_password: string }) {
+  const { data } = await apiClient.post("/api/auth/change-password", p);
+  return data;
+}
+export async function listUsers(): Promise<AuthUser[]> {
+  const { data } = await apiClient.get<AuthUser[]>("/api/users");
+  return data;
+}
+export async function createUser(p: { email: string; name: string; role: string; organization?: string; password?: string }): Promise<AuthUser> {
+  const { data } = await apiClient.post<AuthUser>("/api/users", p);
+  return data;
+}
+export async function updateUser(id: string, p: Partial<{ name: string; role: string; organization: string; is_active: boolean; password: string }>): Promise<AuthUser> {
+  const { data } = await apiClient.patch<AuthUser>(`/api/users/${id}`, p);
+  return data;
+}
+export interface LdapSettings { enabled: boolean; server_url: string; bind_template: string; default_role: string; allowed_domain: string; verify_tls: boolean }
+export async function getLdapSettings(): Promise<LdapSettings> {
+  const { data } = await apiClient.get<LdapSettings>("/api/auth/ldap");
+  return data;
+}
+export async function saveLdapSettings(p: Partial<LdapSettings>): Promise<LdapSettings> {
+  const { data } = await apiClient.put<LdapSettings>("/api/auth/ldap", p);
+  return data;
+}
+export async function testLdap(p: { username: string; password: string }): Promise<{ ok: boolean; detail: string }> {
+  const { data } = await apiClient.post("/api/auth/ldap/test", p);
+  return data;
+}
+export async function portalTickets(status = ""): Promise<{ organization: string; counts: Record<string, number>; items: TicketSummary[] }> {
+  const { data } = await apiClient.get("/api/portal/tickets", { params: { status: status || undefined } });
+  return data;
+}
+export type PortalTicketDetail = Omit<TicketDetail, "vulnerability_items"> & {
+  vulnerability_items: (TicketDetail["vulnerability_items"][number] & { hosts: string[]; cves: string[] })[];
+};
+export async function portalTicket(id: string): Promise<PortalTicketDetail> {
+  const { data } = await apiClient.get(`/api/portal/tickets/${id}`);
+  return data;
+}
+export async function portalUpdateTicket(id: string, p: { status?: string; comment?: string }) {
+  const { data } = await apiClient.patch(`/api/portal/tickets/${id}`, p);
+  return data;
+}
+export async function portalUpdateVulnerability(id: string, solution_status: string) {
+  const { data } = await apiClient.patch(`/api/portal/vulnerabilities/${id}`, { solution_status });
+  return data;
+}
+
 export interface ScanImport {
   id: string;
   lob_id: string | null;
@@ -318,6 +408,8 @@ export async function bulkUpdateVulnerabilities(ids: string[], patch: { solution
 export function vulnerabilitiesCsvUrl(params: Record<string, string | undefined>): string {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => { if (v) q.set(k, v); });
+  const token = getToken();
+  if (token) q.set("token", token);
   return `${apiClient.defaults.baseURL ?? ""}/api/vulnerabilities/export.csv?${q.toString()}`;
 }
 

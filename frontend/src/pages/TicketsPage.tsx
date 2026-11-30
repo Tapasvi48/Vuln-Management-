@@ -128,7 +128,7 @@ function TicketPanel({ id, onClose }: { id: string; onClose: () => void }) {
               {t.events.map((e, i) => (
                 <li key={i} className={`k-${e.kind}`}>
                   <span className="tk-t-d">{e.detail}</span>
-                  <span className="tk-t-m">{e.actor === "system" ? "Automatic" : "User"} · {when(e.at)}</span>
+                  <span className="tk-t-m">{e.actor === "system" ? "Automatic" : e.actor} · {when(e.at)}</span>
                 </li>
               ))}
             </ol>
