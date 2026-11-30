@@ -1,5 +1,9 @@
-import { Crit } from "../components/uvm/kit";
-import { useMemo, useState, type ReactNode } from "react";
+import { Crit, Pager } from "../components/uvm/kit";
+import { ColumnFilterButton, ColumnFilterChips, type ColumnFilterState } from "../components/uvm/ColumnFilter";
+
+const HOST_FILTERABLE = new Set(["host", "host_ip", "host_fqdn", "netbios_name", "lob", "node_type", "owner", "criticality",
+  "operating_system", "scanner_uuid", "last_credentialed", "last_scanned_at", "scan_count"]);
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
 import { ColumnPicker, type PickerColumn } from "../components/uvm/ColumnPicker";
@@ -10,6 +14,7 @@ import { severityColor } from "../theme/theme";
 import {
   ASSET_CRITICALITY_LEVELS,
   getNodeCriticalityValues,
+  getHostFacets,
   listHosts,
   listLobs,
   type AssetSummary,
@@ -86,29 +91,28 @@ function hostSecondary(h: AssetSummary): string {
   return parts.join(" · ");
 }
 
-function queryText(filters: AssetFilters): string {
-  const parts: string[] = [];
-  if (filters.lob) parts.push(`lob="${filters.lob}"`);
-  if (filters.node_type) parts.push(`node_type="${filters.node_type}"`);
-  if (filters.owner) parts.push(`owner="${filters.owner}"`);
-  if (filters.criticality) parts.push(`criticality="${filters.criticality}"`);
-  if (filters.search) parts.push(`contains "${filters.search}"`);
-  return parts.length ? `FIND Host WHERE ${parts.join(" AND ")}` : "FIND *";
-}
 
 export function AssetsPage() {
   const [filters, setFilters] = useState<AssetFilters>({});
   const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
 
+  // Server-side: the server filters (incl. column filters), ranks and pages; one page here.
+  const [colFilters, setColFilters] = useState<ColumnFilterState>({});
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  const cf = Object.keys(colFilters).length ? JSON.stringify(colFilters) : undefined;
+  useEffect(() => setPage(0), [filters, cf]);
   const hostsQuery = useQuery({
-    queryKey: ["assets", filters],
-    queryFn: () => listHosts(filters, 500, 0),
+    queryKey: ["assets", filters, cf, page, pageSize],
+    queryFn: () => listHosts({ ...filters, cf }, pageSize, page * pageSize),
+    placeholderData: (prev) => prev,
   });
   const lobsQuery = useQuery({ queryKey: ["lobs"], queryFn: () => listLobs() });
   const lobs: LineOfBusiness[] = lobsQuery.data ?? [];
 
   const hosts: AssetSummary[] = hostsQuery.data?.items ?? [];
   const total = hostsQuery.data?.total ?? 0;
+  const pager = { page, pageSize, total, onPage: setPage, onPageSize: setPageSize };
 
   /**
    * Filter vocabularies, and the inventory fields available as extra columns.
@@ -355,7 +359,7 @@ export function AssetsPage() {
           ))}
         </div>
         <p className="hint" style={{ marginTop: 12 }}>
-          Assets arrive through inventory imports and carry the LOB that classified them.
+          Assets come from inventories and scans. Inventory rows no scan has reported yet are listed as never scanned.
         </p>
       </aside>
 
@@ -414,6 +418,16 @@ export function AssetsPage() {
                 </option>
               ))}
             </select>
+            <select
+              className="sel"
+              value={filters.scanned ?? ""}
+              onChange={(e) => setFilter("scanned", e.target.value)}
+              aria-label="Filter by scan status"
+            >
+              <option value="">Scanned or not</option>
+              <option value="yes">Scanned</option>
+              <option value="no">Never scanned (inventory only)</option>
+            </select>
             <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
               {activeChips.length > 0 && (
                 <button className="link" onClick={() => setFilters({})}>
@@ -433,22 +447,20 @@ export function AssetsPage() {
             </span>
           </div>
 
-          <div className="qbar" style={{ padding: "10px 16px" }}>
-            <span className="qcode">
-              <span className="k">{queryText(filters).split(" ")[0]}</span>{" "}
-              <span className="lit">{queryText(filters).slice(5)}</span>
-            </span>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-              {hostsQuery.isFetching ? "loading…" : `${total.toLocaleString()} host${total === 1 ? "" : "s"}`}
-            </span>
-          </div>
-
+          <ColumnFilterChips filters={colFilters} labels={Object.fromEntries(columns.map((c) => [c.key, c.header]))} onChange={setColFilters} />
           <div className="tscroll">
             <table>
               <thead>
                 <tr>
                   {visibleColumns.map((c) => (
-                    <th key={c.key}>{c.header}</th>
+                    <th key={c.key} style={{ whiteSpace: "nowrap" }}>
+                      {c.header}
+                      {(HOST_FILTERABLE.has(c.key) || c.key.startsWith("cf.")) && (
+                        <ColumnFilterButton columnKey={c.key} label={c.header}
+                          loadOptions={() => getHostFacets(c.key, { ...filters, cf })}
+                          filters={colFilters} onChange={setColFilters} />
+                      )}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -464,7 +476,9 @@ export function AssetsPage() {
                     <td colSpan={visibleColumns.length} className="empty">
                       {hostsQuery.isLoading
                         ? "Loading\u2026"
-                        : "No hosts yet. Upload a scan and map an inventory to classify hosts into LOBs."}
+                        : activeChips.length
+                          ? "No assets match these filters."
+                          : "No assets yet. Upload an inventory or a scan for a LOB."}
                     </td>
                   </tr>
                 ) : (
@@ -480,12 +494,7 @@ export function AssetsPage() {
             </table>
           </div>
           <div className="tfoot">
-            <span>
-              Showing {hosts.length.toLocaleString()} of {total.toLocaleString()} hosts
-            </span>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-              Click a host to see its vulnerabilities and attack surface
-            </span>
+            <Pager {...pager} label={cf ? "assets (filtered)" : "assets"} />
           </div>
         </section>
       </div>

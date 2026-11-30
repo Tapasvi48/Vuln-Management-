@@ -176,6 +176,19 @@ const SCAN_GROUP_SPEC: Record<string, (g: UniqueVulnerability) => ReactNode> = {
     ),
 };
 
+/** Where the threat rating behind the score came from: CrowdStrike (ExPRT) or Public (KEV,
+ *  exploits, EPSS, CVSS - for CVEs CrowdStrike does not rate). Nothing else. */
+export function ratedBy(g: UniqueVulnerability): "CrowdStrike" | "Public" | "Not scored" {
+  if (g.risk_score == null) return "Not scored";
+  const p = (g.score_breakdown as { cve_profile?: { rating_source?: string } } | undefined)?.cve_profile;
+  return p?.rating_source === "crowdstrike" ? "CrowdStrike" : "Public";
+}
+
+export function RatedBy({ g }: { g: UniqueVulnerability }) {
+  const v = ratedBy(g);
+  return <span className={`tone ${v === "CrowdStrike" ? "info" : "off"}`} style={{ whiteSpace: "nowrap" }}>{v}</span>;
+}
+
 export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] {
   const columns: GroupColumn[] = [
     {
@@ -280,6 +293,12 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
         g.priority_bucket ? <SeverityPill value={titleCase(g.priority_bucket)} /> : dash(),
     },
     {
+      key: "rated_by",
+      header: "Rated by",
+      group: GROUP_DERIVED,
+      render: (g) => <RatedBy g={g} />,
+    },
+    {
       key: "priority_source",
       header: "Priority source",
       group: GROUP_DERIVED,
@@ -345,21 +364,15 @@ export function buildGroupColumns(fields: VulnFieldDefinition[]): GroupColumn[] 
 /** What a reader sees before touching the picker: identity, where it came from, who owns
  *  it, and what to do about it. Everything else is one click away. */
 export const DEFAULT_VISIBLE_COLUMNS = [
+  // Name first and widest; one CVE column is noise for a plugin that lists twenty CVEs -
+  // the CVEs are in the detail view and the CVEs tab, and "CVE" stays in the column picker.
   "vulnerability_name",
-  // "sources" is deliberately not here. It is real data, but every row in a single-scanner
-  // deployment reads "Tenable.sc" - a column with one value on every row spends table width
-  // to say nothing. It stays in the picker, and earns its place back the day a second
-  // scanner is ingested.
-  "cve",
-  "node_type",
-  "hardware_make_oem",
-  "lob",
-  "owner",
-  "host_count",
-  "cvss_v3_base_score",
   "severity",
-  "finding_count",
-  "remediation",
   "priority_bucket",
+  "rated_by",
+  "node_type",
+  "host_count",
+  "lob",
+  "cvss_v3_base_score",
   "solution_status",
 ];

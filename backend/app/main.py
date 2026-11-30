@@ -83,6 +83,13 @@ def _fail_interrupted_jobs() -> None:
                              "error": "Interrupted by a backend restart."}
                 db.commit()
 
+        from app.prioritization.pipeline import SCORING_PROGRESS_KEY
+
+        scoring = db.get(AppSetting, SCORING_PROGRESS_KEY)
+        if scoring is not None and (scoring.value or {}).get("status") == "running":
+            scoring.value = {**scoring.value, "status": "interrupted", "phase": "Interrupted by a restart"}
+            db.commit()
+
         cs_sync = get_crowdstrike_sync_state(db)
         if cs_sync is not None and cs_sync.get("status") == "running":
             cs_sync.update(
@@ -101,6 +108,56 @@ def _fail_interrupted_jobs() -> None:
     except Exception:
         # Never block startup on cleanup - worst case the stale status stays visible.
         logger.exception("Startup cleanup of interrupted jobs failed")
+    finally:
+        db.close()
+
+
+_GROUPING_RULE_KEY = "grouping_rule_version"
+_GROUPING_RULE = 2  # 2 = a blank node type / OEM no longer splits a vulnerability per host
+
+
+def _regroup_once() -> None:
+    """Existing data was grouped with blank fields split per host, so nothing without an OEM
+    was ever deduplicated. Regroups every LOB once with the current rule (in place: status,
+    deadlines and history are kept) and rescores what changed. Background thread - a large
+    estate must not hold up startup."""
+    db = SessionLocal()
+    try:
+        from app.models.app_setting import AppSetting
+
+        row = db.get(AppSetting, _GROUPING_RULE_KEY)
+        if row is not None and row.value == _GROUPING_RULE:
+            return
+        from app.grouping.pipeline import regroup_lob
+        from app.models.line_of_business import LineOfBusiness
+        from app.prioritization.pipeline import prioritize_dedup_keys
+
+        touched: set[str] = set()
+        for lob_id in [r[0] for r in db.query(LineOfBusiness.id).all()] + [None]:
+            touched |= regroup_lob(db, lob_id)
+        if touched:
+            prioritize_dedup_keys(db, touched, session_factory=SessionLocal)
+        set_setting(db, _GROUPING_RULE_KEY, _GROUPING_RULE)
+        logger.info("Regrouped vulnerabilities with grouping rule %s (%d keys)", _GROUPING_RULE, len(touched))
+    except Exception:  # noqa: BLE001 - retried on the next start
+        logger.exception("One-time regroup failed")
+        db.rollback()
+    finally:
+        db.close()
+
+
+def _startup_scoring() -> None:
+    """Background, after start: the one-time regroup, then score anything left unscored so
+    every vulnerability carries a rank."""
+    _regroup_once()
+    db = SessionLocal()
+    try:
+        from app.prioritization.pipeline import score_unscored
+
+        score_unscored(db, session_factory=SessionLocal)
+    except Exception:  # noqa: BLE001
+        logger.exception("Scoring unscored vulnerabilities at startup failed")
+        db.rollback()
     finally:
         db.close()
 
@@ -158,12 +215,20 @@ async def lifespan(_: FastAPI):
     _fail_interrupted_jobs()
     _backfill_scan_history()
     _clear_ai_state()
-    start_scheduler()
+    background = os.environ.get("DISABLE_BACKGROUND_JOBS", "").lower() not in ("1", "true", "yes")
+    if background:  # tests turn these off: they would run against the real DB and network
+        threading.Thread(target=_startup_scoring, name="startup-scoring", daemon=True).start()
+        start_scheduler()
     try:
         yield
     finally:
-        stop_scheduler()
+        if background:
+            stop_scheduler()
 
+
+from app import net_guard  # noqa: E402
+
+net_guard.install()
 
 app = FastAPI(title="Vulnerability Management Platform", version="0.1.0", lifespan=lifespan)
 

@@ -52,6 +52,22 @@ _HEADER_ALIASES = {
     "port": "port",
     "name": "plugin_name",
     "pluginname": "plugin_name",
+    "vulnerabilityname": "plugin_name",
+    "vulnerability": "plugin_name",
+    "title": "plugin_name",
+    "plugintext": "plugin_output",
+    "output": "plugin_output",
+    "seealso": "see_also",
+    "references": "see_also",
+    "firstdiscovered": "first_discovered",
+    "firstseen": "first_discovered",
+    "lastobserved": "last_observed",
+    "lastseen": "last_observed",
+    "vulnpublicationdate": "vuln_publication_date",
+    "vulnerabilitypublicationdate": "vuln_publication_date",
+    "patchpublicationdate": "patch_publication_date",
+    "remarks": "remarks",
+    "remark": "remarks",
     "family": "plugin_family",
     "synopsis": "synopsis",
     "description": "description",
@@ -151,15 +167,51 @@ def _severity_from_risk(
     return 0
 
 
+def _xlsx_rows(file_path: str) -> tuple[list[str], Iterator[dict]]:
+    """Header row + data rows of the first sheet. Header = the first row with at least three
+    non-empty cells, so a title line above the table is skipped."""
+    from openpyxl import load_workbook
+
+    wb = load_workbook(file_path, read_only=True, data_only=True)
+    sheet = wb.worksheets[0]
+    rows = sheet.iter_rows(values_only=True)
+    headers: list[str] = []
+    for row in rows:
+        cells = ["" if c is None else str(c).strip() for c in row]
+        if sum(1 for c in cells if c) >= 3:
+            headers = cells
+            break
+
+    def data() -> Iterator[dict]:
+        for row in rows:
+            values = ["" if c is None else (c.isoformat() if hasattr(c, "isoformat") else str(c)) for c in row]
+            if not any(v.strip() for v in values):
+                continue
+            yield {h: (values[i] if i < len(values) else "") for i, h in enumerate(headers) if h}
+
+    return [h for h in headers if h], data()
+
+
+def parse_nessus_xlsx_file(file_path: str) -> Iterator[ParsedHostFinding]:
+    """An Excel export of the same columns as the CSV (Tenable SC / Nessus report sheets)."""
+    headers, rows = _xlsx_rows(file_path)
+    yield from _parse_rows(headers, rows)
+
+
 def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
     """Parse a Nessus/Tenable.sc CSV scan export, yielding one record per row."""
     with open(file_path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
             return
+        yield from _parse_rows(list(reader.fieldnames), reader)
 
+
+def _parse_rows(fieldnames: list[str], reader) -> Iterator[ParsedHostFinding]:
+    """Rows (dicts keyed by the file's own headers) -> findings. Shared by CSV and Excel."""
+    if True:  # keeps the original indentation of the body below
         field_for: dict[str, str] = {}
-        for header in reader.fieldnames:
+        for header in fieldnames:
             canonical = _HEADER_ALIASES.get(_normalize_header(header))
             if canonical and canonical not in field_for:
                 field_for[canonical] = header
@@ -173,6 +225,10 @@ def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
             plugin_name = get(row, "plugin_name") or ""
             if not plugin_id and not plugin_name:
                 continue
+            if plugin_id.endswith(".0") and plugin_id[:-2].isdigit():  # Excel stores 19506 as 19506.0
+                plugin_id = plugin_id[:-2]
+            # Never blank: a blank name made every unnamed plugin dedupe into one "unknown".
+            plugin_name = plugin_name or f"Plugin {plugin_id}"
 
             cvss_v2_score = _to_float(get(row, "cvss_v2_score"))
             cvss_v3_score = _to_float(get(row, "cvss_v3_score"))
@@ -187,7 +243,7 @@ def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
             )
 
             source_columns = {
-                header: _clean(row.get(header)) for header in reader.fieldnames
+                header: _clean(row.get(header)) for header in fieldnames
             }
 
             yield ParsedHostFinding(
@@ -222,6 +278,13 @@ def parse_nessus_csv_file(file_path: str) -> Iterator[ParsedHostFinding]:
                     "cvss_v2_vector": get(row, "cvss_v2_vector"),
                     "cvss_v3_vector": get(row, "cvss_v3_vector"),
                     "exploit_ease": get(row, "exploit_ease"),
+                    "synopsis": get(row, "synopsis"),
+                    "see_also": get(row, "see_also"),
+                    "first_discovered": get(row, "first_discovered"),
+                    "last_observed": get(row, "last_observed"),
+                    "vuln_publication_date": get(row, "vuln_publication_date"),
+                    "patch_publication_date": get(row, "patch_publication_date"),
+                    "remarks": get(row, "remarks"),
                     "source_columns": source_columns,
                 },
             )

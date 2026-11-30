@@ -234,9 +234,53 @@ export interface NotificationLog {
   sent_at: string;
 }
 
+export interface VulnerabilityDetails {
+  plugin_ids: string[];
+  synopsis: string | null;
+  description: string | null;
+  solution: string | null;
+  see_also: string[];
+  plugin_family: string | null;
+  exploit_ease: string | null;
+  ports: string[];
+  first_discovered: string | null;
+  last_observed: string | null;
+  vuln_publication_date: string | null;
+  patch_publication_date: string | null;
+  remarks: string[];
+  crowdstrike?: {
+    cve_id: string;
+    exprt_rating: string | null;
+    exploit_status: string | null;
+    is_cisa_kev: boolean;
+    actors: string[];
+    remediation: { title: string | null; action: string | null; link: string | null }[];
+    vendor_advisory: string[];
+    base_score: number | null;
+    synced_at: string | null;
+  }[];
+}
+
+export interface VulnerabilityOccurrence {
+  host_id: string;
+  host: string;
+  host_ip: string | null;
+  host_fqdn: string | null;
+  node_type: string | null;
+  port: string | null;
+  protocol: string | null;
+  plugin_id: string | null;
+  plugin_output: string | null;
+  state: "open" | "fixed" | null;
+  last_observed: string | null;
+  scan_date: string | null;
+}
+
 export interface UniqueVulnerabilityDetail extends UniqueVulnerability {
   hosts: HostSummary[];
   last_notification: NotificationLog | null;
+  details?: VulnerabilityDetails;
+  occurrences?: VulnerabilityOccurrence[];
 }
 
 export interface UniqueVulnerabilityListResponse {
@@ -253,6 +297,10 @@ export interface UniqueVulnerabilityFilters {
   solution_status?: string;
   tag?: string[];
   search?: string;
+  /** ranked (default) | prioritized | kev | unresolved - the server picks the rows. */
+  tab?: string;
+  /** Column filters as JSON: {"column": {"text": "...", "values": [...]}}. */
+  cf?: string;
 }
 
 export interface UniqueVulnerabilityUpdate {
@@ -443,12 +491,59 @@ export async function deleteScan(scanId: string): Promise<void> {
 export async function listFindings(
   limit = 100,
   offset = 0,
-  lob?: string
+  lob?: string,
+  extra: { search?: string; severity?: string; cf?: string } = {}
 ): Promise<FindingListResponse> {
   const { data } = await apiClient.get<FindingListResponse>("/api/findings", {
-    params: { limit, offset, ...(lob ? { lob } : {}) },
+    params: { limit, offset, ...(lob ? { lob } : {}), ...extra },
   });
   return data;
+}
+
+export type Facet = { value: string; count: number };
+
+export async function getVulnerabilityFacets(column: string, params: Record<string, unknown>): Promise<Facet[]> {
+  const { data } = await apiClient.get<Facet[]>("/api/vulnerabilities/facets", { params: { ...params, column } });
+  return data;
+}
+
+export async function getFindingFacets(column: string, params: Record<string, unknown>): Promise<Facet[]> {
+  const { data } = await apiClient.get<Facet[]>("/api/findings/facets", { params: { ...params, column } });
+  return data;
+}
+
+export interface VulnerabilityCounts {
+  ranked: number;
+  prioritized: number;
+  kev: number;
+  unresolved: number;
+  unscored: number;
+  top_score: number | null;
+  prioritize_threshold: number;
+}
+
+export async function getVulnerabilityCounts(params: Record<string, unknown>): Promise<VulnerabilityCounts> {
+  const { data } = await apiClient.get<VulnerabilityCounts>("/api/vulnerabilities/counts", { params });
+  return data;
+}
+
+/** Loads every page of a list endpoint (500 per request, the API maximum) up to `cap`
+ *  rows, so a client-side table is not silently cut at the first 500. */
+export async function fetchAllPages<T>(
+  fetchPage: (limit: number, offset: number) => Promise<{ total: number; items: T[] }>,
+  cap = 50000
+): Promise<{ total: number; items: T[] }> {
+  const first = await fetchPage(500, 0);
+  const items = [...first.items];
+  const want = Math.min(first.total, cap);
+  const offsets: number[] = [];
+  for (let off = 500; off < want; off += 500) offsets.push(off);
+  // A few requests at a time: fast, without flooding the backend.
+  for (let i = 0; i < offsets.length; i += 4) {
+    const pages = await Promise.all(offsets.slice(i, i + 4).map((off) => fetchPage(500, off)));
+    pages.forEach((p) => items.push(...p.items));
+  }
+  return { total: first.total, items: items.slice(0, want) };
 }
 
 export async function listUniqueVulnerabilities(
@@ -868,6 +963,15 @@ export interface AssetFilters {
   owner?: string;
   criticality?: string;
   search?: string;
+  /** "yes" = scanned at least once, "no" = only known from an inventory. */
+  scanned?: string;
+  /** Column filters as JSON. */
+  cf?: string;
+}
+
+export async function getHostFacets(column: string, params: Record<string, unknown>): Promise<{ value: string; count: number }[]> {
+  const { data } = await apiClient.get("/api/hosts/facets", { params: { ...params, column } });
+  return data;
 }
 
 export async function listHosts(
@@ -2093,6 +2197,8 @@ export interface DeadlineList {
   status_counts: Record<string, number>;
   total: number;
   items: DeadlineRow[];
+  lobs?: string[];
+  node_types?: string[];
 }
 
 export interface CisoBreakdownRow {
@@ -2170,7 +2276,10 @@ export async function listDeadlines(params: {
   lob?: string;
   status?: string;
   search?: string;
+  priority?: string;
+  node_type?: string;
   limit?: number;
+  offset?: number;
 }): Promise<DeadlineList> {
   const { data } = await apiClient.get<DeadlineList>("/api/remediation/deadlines", { params });
   return data;
@@ -2535,7 +2644,9 @@ export interface CveRow {
   items: CveVuln[];
 }
 
-export async function listCves(params: { lob?: string; search?: string; open_only?: boolean }): Promise<{ total: number; open: number; items: CveRow[] }> {
+export async function listCves(params: {
+  lob?: string; search?: string; open_only?: boolean; priority?: string; rating?: string; kev_only?: boolean; limit?: number; offset?: number;
+}): Promise<{ total: number; open: number; items: CveRow[] }> {
   const { data } = await apiClient.get("/api/cves", { params });
   return data;
 }
@@ -2546,5 +2657,18 @@ export async function importNodeCriticality(file: File): Promise<{
   const form = new FormData();
   form.append("file", file);
   const { data } = await apiClient.post("/api/settings/telecom-criticality/import", form);
+  return data;
+}
+
+export interface ScoringCoverage {
+  total: number;
+  scored: number;
+  unscored: number;
+  by_source: { crowdstrike: number; public: number };
+  public_sources: { host: string; reachable: boolean; last_ok: string | null; last_error: string | null; last_error_at: string | null }[];
+}
+
+export async function getScoringCoverage(): Promise<ScoringCoverage> {
+  const { data } = await apiClient.get<ScoringCoverage>("/api/system/scoring-coverage");
   return data;
 }

@@ -33,13 +33,37 @@ _HOST_FIELD_ATTR = {
 _HOST_COLUMN_FIELDS = {"node_type", "owner"}
 
 
-def _build_host_index(db: Session, host_attr: str) -> dict[str, list[HostAsset]]:
+def _build_host_index(db: Session, host_attr: str, lob_name: str | None = None) -> dict[str, list[HostAsset]]:
+    """Hosts by identifier. With a LOB, only that LOB's hosts (and unassigned ones): the same
+    private IP in another LOB is a different machine."""
+    from sqlalchemy import or_
+
     index: dict[str, list[HostAsset]] = {}
-    for host in db.query(HostAsset).all():
+    query = db.query(HostAsset)
+    if lob_name:
+        query = query.filter(or_(HostAsset.lob == lob_name, HostAsset.lob.is_(None)))
+    for host in query.all():
         value = getattr(host, host_attr)
         if value:
             index.setdefault(value.strip().lower(), []).append(host)
     return index
+
+
+def _new_inventory_host(db: Session, host_attr: str, identifier: str, lob_name: str) -> HostAsset:
+    """An asset for an inventory row no scan has reported yet. It shows in Assets as never
+    scanned, and a later scan of the same IP / FQDN / NetBIOS name in this LOB attaches to it
+    (app/ingestion/asset_identity.AssetResolver), so the node type is already there when the
+    findings arrive - the inventory can be uploaded before or after the scan."""
+    base = f"{lob_name.lower()}|{identifier.strip().lower()}"
+    key, n = base, 1
+    while db.query(HostAsset.id).filter(HostAsset.host_key == key).first() is not None:
+        n += 1
+        key = f"{base}#{n}"
+    host = HostAsset(host_key=key, lob=lob_name, identifiers={}, scan_count=0)
+    setattr(host, host_attr, identifier.strip())
+    db.add(host)
+    db.flush()
+    return host
 
 
 def _apply_fields(host: HostAsset, mapped: dict[str, str], lob_name: str) -> None:
@@ -85,7 +109,7 @@ def run_inventory_match(
             contents = fh.read()
         _columns, rows = parse_inventory(contents, inv.file_format)
 
-        host_index = _build_host_index(db, host_attr)
+        host_index = _build_host_index(db, host_attr, lob_name)
 
         matched = 0
         unmatched = 0
@@ -97,27 +121,38 @@ def run_inventory_match(
                 if column
             }
             hosts = host_index.get(identifier.lower(), []) if identifier else []
+            # "Matched" = a scanned host has this identifier. The rest are not in any scan
+            # yet: they still become assets, so the inventory is complete in Assets.
+            scanned = [h for h in hosts if (h.scan_count or 0) > 0 or h.last_scanned_at]
+            if scanned:
+                matched += 1
+            else:
+                unmatched += 1
+            if not hosts and identifier:
+                host = _new_inventory_host(db, host_attr, identifier, lob_name)
+                host_index.setdefault(identifier.lower(), []).append(host)
+                hosts = [host]
 
-            record = InventoryRecord(
+            db.add(InventoryRecord(
                 inventory_import_id=inv.id,
                 host_identifier=identifier or None,
                 matched_host_asset_id=hosts[0].id if hosts else None,
                 row=row,
                 mapped_fields=mapped,
-            )
-            db.add(record)
-
-            if hosts:
-                matched += 1
-                for host in hosts:
-                    _apply_fields(host, mapped, lob_name)
-            else:
-                unmatched += 1
+            ))
+            for host in hosts:
+                _apply_fields(host, mapped, lob_name)
 
         inv.row_count = len(rows)
         inv.matched_count = matched
         inv.unmatched_count = unmatched
         db.commit()
+
+        # Re-applying with a different mapping can leave assets an earlier run created and
+        # nothing names any more.
+        from app.ingestion.host_cleanup import prune_orphan_hosts
+
+        prune_orphan_hosts(db, lob_name)
 
         # node_type/custom fields just changed on the hosts -> rebuild this LOB's groups so
         # the dedup_key reflects the classification, then rescore them: node criticality

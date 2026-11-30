@@ -10,11 +10,36 @@ import { getScoringConfig, updateScoringConfig, type ScoringConfig, type Scoring
  */
 
 const RATING: { key: string; label: string; color: string; weight: string }[] = [
-  { key: "CRITICAL", label: "Critical", color: "#f2826f", weight: "100" },
-  { key: "HIGH", label: "High", color: "#e8b45f", weight: "75" },
-  { key: "MEDIUM", label: "Medium", color: "#d8c66a", weight: "40" },
-  { key: "LOW", label: "Low", color: "#74c995", weight: "10" },
+  { key: "CRITICAL", label: "Critical", color: "#f2826f", weight: "85–100" },
+  { key: "HIGH", label: "High", color: "#e8b45f", weight: "62–84" },
+  { key: "MEDIUM", label: "Medium", color: "#d8c66a", weight: "32–60" },
+  { key: "LOW", label: "Low", color: "#74c995", weight: "5–30" },
 ];
+
+type Metric = "threat" | "node_criticality" | "blast_radius";
+const METRICS: { key: Metric; label: string; hint: string; color: string }[] = [
+  { key: "threat", label: "Threat rating", hint: "ExPRT, placed within its level by CVSS · public if unrated", color: "#9aa4b2" },
+  { key: "node_criticality", label: "Node criticality", hint: "1–10 per node type", color: "#6b7f99" },
+  { key: "blast_radius", label: "Blast radius", hint: "Open hosts, log-scaled", color: "#4f5d70" },
+];
+const DEFAULTS: Record<Metric, number> = { threat: 40, node_criticality: 40, blast_radius: 20 };
+
+/** Sets one weight and spreads the difference over the other two in proportion, so the
+ *  three always sum to 100. */
+function rebalance(w: Record<Metric, number>, key: Metric, value: number): Record<Metric, number> {
+  const others = METRICS.map((m) => m.key).filter((k) => k !== key);
+  const rest = 100 - value;
+  const otherTotal = others.reduce((a, k) => a + w[k], 0);
+  const next = { ...w, [key]: value } as Record<Metric, number>;
+  if (otherTotal === 0) {
+    next[others[0]] = Math.round(rest / 2);
+    next[others[1]] = rest - next[others[0]];
+  } else {
+    next[others[0]] = Math.round((w[others[0]] / otherTotal) * rest);
+    next[others[1]] = rest - next[others[0]];
+  }
+  return next;
+}
 
 const BUCKETS: { key: string; label: string }[] = [
   { key: "critical", label: "Critical" },
@@ -42,35 +67,37 @@ export function RiskScoringPanel() {
   const configQuery = useQuery({ queryKey: ["scoring-config"], queryFn: getScoringConfig });
   const config = (configQuery.data ?? null) as ScoringConfig | null;
 
-  // % of the score from the threat rating (the rest is node criticality).
-  const [threatPct, setThreatPct] = useState(50);
+  // Share of the score per metric; always sums to 100.
+  const [w, setW] = useState<Record<Metric, number>>(DEFAULTS);
   const [thresholds, setThresholds] = useState<Record<string, number>>({});
   const [options, setOptions] = useState<ScoringOptions | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const baselinePct = (c: ScoringConfig) => {
-    const t = c.weights.threat ?? 50;
-    const n = c.weights.node_criticality ?? 50;
-    return t + n > 0 ? Math.round((t / (t + n)) * 100) : 50;
+  const baseline = (c: ScoringConfig): Record<Metric, number> => {
+    const raw = METRICS.map((m) => Math.max(0, c.weights[m.key] ?? DEFAULTS[m.key]));
+    const total = raw.reduce((a, b) => a + b, 0) || 1;
+    const out = Object.fromEntries(METRICS.map((m, i) => [m.key, Math.round((raw[i] / total) * 100)])) as Record<Metric, number>;
+    out.blast_radius = 100 - out.threat - out.node_criticality;
+    return out;
   };
 
   useEffect(() => {
     if (!config) return;
-    setThreatPct(baselinePct(config));
+    setW(baseline(config));
     setThresholds(config.thresholds);
     setOptions(config.options);
   }, [config]);
 
   const dirty =
     !!config && !!options &&
-    (threatPct !== baselinePct(config) ||
+    (JSON.stringify(w) !== JSON.stringify(baseline(config)) ||
       JSON.stringify(thresholds) !== JSON.stringify(config.thresholds) ||
       JSON.stringify(options) !== JSON.stringify(config.options));
 
   const save = useMutation({
     mutationFn: () =>
       updateScoringConfig({
-        weights: { threat: threatPct, node_criticality: 100 - threatPct },
+        weights: w,
         thresholds,
         options: options ?? undefined,
       }),
@@ -93,31 +120,39 @@ export function RiskScoringPanel() {
     <>
       <div className="panel panel-p stack" style={{ gap: 14 }}>
         <div className="row">
-          <span className="h2 grow">Balance</span>
-          {threatPct !== 50 && (
-            <button className="btn btn-ghost btn-sm" onClick={() => { setThreatPct(50); setSaved(false); }}>Reset 50/50</button>
+          <span className="h2 grow">Weights</span>
+          {JSON.stringify(w) !== JSON.stringify(DEFAULTS) && (
+            <button className="btn btn-ghost btn-sm" onClick={() => { setW(DEFAULTS); setSaved(false); }}>Reset 40 / 40 / 20</button>
           )}
         </div>
-        <div className="mix">
-          <div className="side">
-            <span className="pct">{threatPct}%</span>
-            <span className="lbl">Threat rating</span>
-            <span className="hint">ExPRT · public if unrated</span>
-          </div>
-          <input type="range" min={0} max={100} step={5} value={threatPct} aria-label="Balance between threat rating and node criticality"
-            onChange={(e) => { setThreatPct(Number(e.target.value)); setSaved(false); }} />
-          <div className="side r">
-            <span className="pct">{100 - threatPct}%</span>
-            <span className="lbl">Node criticality</span>
-            <span className="hint">1–10 per node type</span>
-          </div>
+        <div className="meter" style={{ height: 8 }}>
+          {METRICS.map((m) => <i key={m.key} style={{ width: `${w[m.key]}%`, background: m.color }} />)}
+        </div>
+        <div className="grid3" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+          {METRICS.map((m) => (
+            <div key={m.key} className="stack" style={{ gap: 4 }}>
+              <div className="row">
+                <span className="dot" style={{ background: m.color }} />
+                <span className="lbl grow" style={{ fontSize: 13, fontWeight: 550, color: "var(--fg-2)" }}>{m.label}</span>
+                <span className="num" style={{ fontSize: 20, fontWeight: 600 }}>{w[m.key]}%</span>
+              </div>
+              <input type="range" min={0} max={100} step={5} value={w[m.key]} aria-label={`${m.label} weight`}
+                onChange={(e) => { setW(rebalance(w, m.key, Number(e.target.value))); setSaved(false); }}
+                style={{ width: "100%", accentColor: "#8d97a6" }} />
+              <span className="sub" style={{ fontSize: 12 }}>{m.hint}</span>
+            </div>
+          ))}
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <NumberField id="opt-host-cap" label="Blast radius is full at" min={2} max={100000} suffix="open hosts"
+            value={options.host_count_cap} onChange={(v) => edit("host_count_cap", v)} />
         </div>
       </div>
 
       <div className="panel panel-p stack" style={{ gap: 10 }}>
         <span className="h2">Threat rating</span>
         <div className="rtable">
-          <div className="hd">Rating</div><div className="hd">Weight</div><div className="hd">Public rating when CrowdStrike has none</div>
+          <div className="hd">Rating</div><div className="hd" title="Within its level, the CVE's CVSS sets the value: 9.8 scores above 9.7">Value (by CVSS)</div><div className="hd">Public rating when CrowdStrike has none</div>
           {RATING.map((r) => (
             <Fragment key={r.key}>
               <div><span className="dot" style={{ background: r.color }} />{r.label}</div>

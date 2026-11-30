@@ -1,15 +1,8 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Icon } from "../components/uvm/Icon";
 import { VulnerabilityExplorer } from "../components/uvm/VulnerabilityExplorer";
-import { riskScoreOf } from "../components/lob/LobDetailDrawer";
-import {
-  DashboardSummary,
-  UniqueVulnerability,
-  getDashboardSummary,
-  listUniqueVulnerabilities,
-} from "../api/client";
+import { getDashboardSummary, getVulnerabilityCounts } from "../api/client";
+import { SIGNAL } from "../components/uvm/CisoOverview";
 
 /**
  * Unique vulnerabilities — designs/uvm/vulnerabilities.html, wired to the platform's data.
@@ -19,98 +12,30 @@ import {
  * `lobName` set, so the estate-wide and per-LOB views cannot drift apart.
  */
 
-function Kpi({
-  value,
-  label,
-  sub,
-  icon,
-  badge,
-}: {
-  value: string;
-  label: string;
-  sub?: string;
-  icon: "scale" | "bell" | "binoc" | "shield";
-  badge: string;
-}) {
-  return (
-    <article className="kpi">
-      <div className="num">{value}</div>
-      <div className="lab">{label}</div>
-      {sub && <div className="sub">{sub}</div>}
-      <span className={`badge ${badge}`}>
-        <Icon name={icon} size={17} strokeWidth={1.7} />
-      </span>
-    </article>
-  );
-}
-
 export function UniqueVulnerabilitiesPage() {
   const [searchParams] = useSearchParams();
-
-  const summaryQuery = useQuery({
-    queryKey: ["dashboard-summary", "portfolio"],
-    queryFn: () => getDashboardSummary(),
-  });
-  // The KPI strip counts across the whole estate, so it reads the unfiltered list rather
-  // than whatever the explorer below is currently narrowed to.
-  const allGroupsQuery = useQuery({
-    queryKey: ["vulnerabilities", {}],
-    queryFn: () => listUniqueVulnerabilities({}, 500, 0),
-  });
-
-  const summary = summaryQuery.data as DashboardSummary | undefined;
-  const allGroups = useMemo<UniqueVulnerability[]>(
-    () => allGroupsQuery.data?.items ?? [],
-    [allGroupsQuery.data]
-  );
-
-  const risk = riskScoreOf(summary);
-  const criticalCount = summary?.by_severity?.find((b) => b.key === "critical")?.count ?? 0;
-  const unresolvedCount =
-    summary?.by_solution_status
-      ?.filter((b) => b.key !== "resolved")
-      .reduce((a, b) => a + b.count, 0) ?? 0;
-  const scoredCount = summary?.by_priority_bucket?.reduce((a, b) => a + b.count, 0) ?? 0;
-  const totalGroups = summary?.total_groups ?? allGroups.length;
-  const exploitedCount = allGroups.filter((g) => g.is_kev || g.exploit_sources.length > 0).length;
+  // Estate-wide counts from the server - one SQL pass, no rows downloaded.
+  const countsQuery = useQuery({ queryKey: ["vulnerabilities", "counts", "estate"], queryFn: () => getVulnerabilityCounts({}) });
+  const summaryQuery = useQuery({ queryKey: ["dashboard-summary", "portfolio"], queryFn: () => getDashboardSummary() });
+  const c = countsQuery.data;
+  const critical = summaryQuery.data?.by_priority_bucket?.find((b) => b.key === "critical")?.count;
+  const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <section className="kpis" aria-label="Summary">
-        <Kpi
-          value={risk == null ? "—" : risk.toFixed(1)}
-          label="Overall risk score"
-          sub="Severity-weighted across every group"
-          icon="scale"
-          badge="b-green"
-        />
-        <Kpi
-          value={unresolvedCount.toLocaleString()}
-          label="Unresolved vulnerabilities"
-          sub={`of ${totalGroups.toLocaleString()} deduplicated`}
-          icon="bell"
-          badge="b-red"
-        />
-        <Kpi
-          value={criticalCount.toLocaleString()}
-          label="Critical findings"
-          sub={`${scoredCount.toLocaleString()} scored · ${Math.max(
-            totalGroups - scoredCount,
-            0
-          ).toLocaleString()} unscored`}
-          icon="binoc"
-          badge="b-pink"
-        />
-        <Kpi
-          value={exploitedCount.toLocaleString()}
-          label="With known exploitation"
-          sub="CISA KEV or a public exploit feed"
-          icon="shield"
-          badge="b-emerald"
-        />
+      <section className="pb-progress" aria-label="Summary">
+        <div className="pb-stat"><span className="num">{fmt(c?.unresolved)}</span><span>open</span></div>
+        <div className="pb-stat"><span className="num" style={{ color: SIGNAL.critical }}>{fmt(critical)}</span><span>critical</span></div>
+        <div className="pb-stat"><span className="num" style={{ color: SIGNAL.critical }}>{fmt(c?.kev)}</span><span>known exploited</span></div>
+        <div className="pb-stat"><span className="num">{fmt(c?.prioritized)}</span><span>prioritised</span></div>
+        <div className="pb-stat"><span className="num">{c?.top_score == null ? "—" : Math.round(c.top_score)}</span><span>top score</span></div>
+        <div className="pb-stat"><span className="num" style={{ color: c?.unscored ? SIGNAL.high : undefined }}>{fmt(c?.unscored)}</span><span>not scored yet</span></div>
       </section>
 
-      <VulnerabilityExplorer initialSearch={searchParams.get("search") ?? undefined} />
+      <VulnerabilityExplorer
+        initialSearch={searchParams.get("search") ?? undefined}
+        initialPriority={searchParams.get("priority") ?? undefined}
+      />
     </div>
   );
 }

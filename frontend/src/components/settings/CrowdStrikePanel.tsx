@@ -181,7 +181,7 @@ export function CrowdStrikePanel() {
           Connection
         </div>
         <p className="sub" style={{ margin: "4px 0 14px" }}>
-          Falcon API client with <b>Vulnerabilities: Read</b> (optional <b>Intel: Read</b>).
+          API client scopes: <b>Vulnerabilities</b> Read, and optionally <b>Vulnerabilities (Falcon Intelligence)</b> Read.
         </p>
         <div className="rowfields">
           <div className="field">
@@ -250,7 +250,7 @@ export function CrowdStrikePanel() {
           </button>
           <div className="tx">
             <b>Also query Falcon Intelligence</b>
-            <p>For scan CVEs Spotlight does not know. Needs Intel: Read.</p>
+            <p>Rates scan CVEs that are not on Falcon hosts. Needs the Falcon Intelligence licence.</p>
           </div>
         </div>
 

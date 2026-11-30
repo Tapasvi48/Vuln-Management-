@@ -400,3 +400,60 @@ def test_check_connection_through_the_real_client(db, monkeypatch):
     assert ok, detail
     assert "42" in detail
     assert seen == ["/oauth2/token", cs._SPOTLIGHT_PATH]
+
+
+def test_intelligence_403_is_a_note_and_spotlight_results_are_kept(db, monkeypatch):
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228", "CVE-2023-0003"])
+    fake = _FakeClient({"cve.id:['CVE-2021-44228','CVE-2023-0003']": [SPOTLIGHT_ROW]})
+    monkeypatch.setattr(cs, "_open_client", lambda _db: fake)
+
+    def forbidden(*_a):
+        req = httpx.Request("GET", "https://x/intel/queries/vulnerabilities/v1")
+        raise httpx.HTTPStatusError("403", request=req, response=httpx.Response(403, request=req))
+
+    monkeypatch.setattr(cs, "_collect_intel", forbidden)
+    state = cs.sync(db)
+    assert state["status"] == "complete"
+    assert state["cves_written"] == 1
+    assert "HTTP 403" in state["notes"][0] and "public rating" in state["notes"][0]
+
+
+def test_sync_rescores_the_vulnerabilities_it_looked_up(db, monkeypatch):
+    monkeypatch.setattr(cs, "scan_cves", lambda _db: ["CVE-2021-44228"])
+    monkeypatch.setattr(cs, "_open_client", lambda _db: _FakeClient({"cve.id:['CVE-2021-44228']": [SPOTLIGHT_ROW]}))
+    monkeypatch.setattr(cs, "_collect_intel", lambda *a: 0)
+    asked = []
+    monkeypatch.setattr("app.prioritization.pipeline.rescore_for_cves",
+                        lambda _db, cves, **k: asked.append(set(cves)) or 1)
+    state = cs.sync(db)
+    assert state["status"] == "complete" and state["rescored"] == 1
+    assert asked == [{"CVE-2021-44228"}]
+
+
+def test_unreachable_public_host_is_skipped_after_a_few_failures():
+    from app import net_guard
+
+    net_guard._state.clear()
+    calls = []
+
+    def refuse(self, request):
+        calls.append(request.url.host)
+        raise httpx.ConnectError("blocked", request=request)
+
+    original = net_guard._original
+    net_guard._original = refuse
+    try:
+        transport = httpx.HTTPTransport()
+        for _ in range(6):
+            with pytest.raises(httpx.ConnectError):
+                net_guard._guarded(transport, httpx.Request("GET", "https://api.first.org/data/v1/epss"))
+        assert len(calls) == net_guard.FAILURES_TO_TRIP  # the rest failed at once
+        assert not [s for s in net_guard.status() if s["host"] == "api.first.org"][0]["reachable"]
+        # A configured host (CrowdStrike) is never short-circuited.
+        for _ in range(5):
+            with pytest.raises(httpx.ConnectError):
+                net_guard._guarded(transport, httpx.Request("GET", "https://api.crowdstrike.com/x"))
+        assert calls.count("api.crowdstrike.com") == 5
+    finally:
+        net_guard._original = original
+        net_guard._state.clear()

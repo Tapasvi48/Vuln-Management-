@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.grouping.pipeline import group_scan_findings
 from app.ingestion.asset_identity import AssetResolver, HostScanRecorder
-from app.ingestion.nessus_csv_parser import parse_nessus_csv_file
+from app.ingestion.nessus_csv_parser import parse_nessus_csv_file, parse_nessus_xlsx_file
 from app.ingestion.nessus_xml_parser import ParsedHostFinding, parse_nessus_file
 from app.ingestion.normalizer import extract_software_identity, normalized_severity_from_raw
 from app.models.finding import NormalizedFinding, RawFinding
@@ -26,6 +26,7 @@ BATCH_SIZE = 500
 _PARSERS: dict[str, Callable[[str], Iterator[ParsedHostFinding]]] = {
     "nessus_xml": parse_nessus_file,
     "tenable_csv": parse_nessus_csv_file,
+    "tenable_xlsx": parse_nessus_xlsx_file,
 }
 
 
@@ -154,12 +155,38 @@ def run_ingestion(
         # Replay this LOB's scan history: per-host open/fixed, auto-close, reopen, and
         # first-seen dates - see app/remediation/lifecycle.py.
         try:
+            from sqlalchemy import func as _f
+
+            from app.models.host_scan import VulnHostState
+            from app.models.vulnerability_group import VulnerabilityGroup
             from app.remediation.lifecycle import refresh_after_scan
 
+            def _open_counts() -> dict:
+                return dict(db.query(VulnHostState.group_key, _f.count(VulnHostState.id))
+                            .filter(VulnHostState.status == "open").group_by(VulnHostState.group_key).all())
+
+            before = _open_counts()
             refresh_after_scan(db, scan_import_id)
+            after = _open_counts()
+            # Blast radius = open hosts: a rescan that closed (or reopened) hosts of OTHER
+            # vulnerabilities changes their score too, so they are rescored with this scan's.
+            changed = {k for k in set(before) | set(after) if before.get(k, 0) != after.get(k, 0)}
+            if changed:
+                touched_dedup_keys |= {
+                    row[0] for row in db.query(VulnerabilityGroup.dedup_key)
+                    .filter(VulnerabilityGroup.group_key.in_(changed)).all()
+                }
         except Exception:
             logger.exception("Post-scan reconcile failed for scan_import=%s", scan_import_id)
             db.rollback()
+
+        # The findings and unique vulnerabilities are complete and visible now; scoring
+        # follows. It used to run first, so on a network where the public intel sites are slow
+        # or blocked the upload sat in "deduping" until scoring finished.
+        scan_import.finding_count = finding_count
+        scan_import.groups_total = len(touched_dedup_keys)
+        scan_import.status = "complete"
+        db.commit()
 
         # Score at upload. This was disabled while scoring made one model call per
         # vulnerability; the score is now arithmetic over cached intel, so a new scan is
@@ -170,7 +197,8 @@ def run_ingestion(
             from app.prioritization.pipeline import prioritize_dedup_keys
 
             if touched_dedup_keys and prioritize_dedup_keys(
-                db, touched_dedup_keys, session_factory=SessionLocal
+                db, touched_dedup_keys, session_factory=SessionLocal,
+                label=f"Scoring {scan_import.filename}",
             ):
                 prioritized = len(touched_dedup_keys)
         except Exception:

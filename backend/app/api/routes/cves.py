@@ -10,6 +10,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -65,59 +66,76 @@ class CveList(BaseModel):
 
 
 @router.get("", response_model=CveList)
-def list_cves(lob: str = "", search: str = "", open_only: bool = False, db: Session = Depends(get_db)) -> CveList:
-    query = db.query(VulnerabilityGroup)
-    if lob:
-        query = query.filter(VulnerabilityGroup.lob == lob)
-    groups = [g for g in query.all() if g.cve_list]
-    open_hosts: dict[str, int] = {}
-    for key, status in db.query(VulnHostState.group_key, VulnHostState.status).all():
-        if status == "open":
-            open_hosts[key] = open_hosts.get(key, 0) + 1
+def list_cves(lob: str = "", search: str = "", open_only: bool = False, priority: str = "", rating: str = "",
+              kev_only: bool = False, limit: int = 100, offset: int = 0, db: Session = Depends(get_db)) -> CveList:
+    """One row per CVE across the vulnerabilities carrying it. Reads columns only (no score
+    breakdown JSON, no per-host rows - open hosts come from open_host_count), filters and
+    pages on the server so lakhs of vulnerabilities stay cheap."""
+    from types import SimpleNamespace
 
-    by_cve: dict[str, list[VulnerabilityGroup]] = {}
+    VG = VulnerabilityGroup
+    query = db.query(
+        VG.id, VG.vulnerability_name, VG.node_type, VG.lob, VG.priority_bucket, VG.risk_score, VG.solution_status,
+        VG.cve_list, VG.max_cvss_v3, VG.epss_score, VG.is_kev, VG.first_seen_at, VG.open_host_count, VG.host_count,
+        VG.rating_source, VG.score_breakdown["cve_profile"]["rating"].astext.label("public_rating"),
+    ).filter(func.cardinality(VG.cve_list) > 0)
+    if lob:
+        query = query.filter(VG.lob == lob)
+    groups = [SimpleNamespace(**row._mapping) for row in query.all()]
+
+    by_cve: dict[str, list] = {}
     for g in groups:
         for cve in {c.upper() for c in g.cve_list}:
             by_cve.setdefault(cve, []).append(g)
-    cs = {r.cve_id: r for r in db.query(CrowdStrikeCve).filter(CrowdStrikeCve.cve_id.in_(list(by_cve))).all()} if by_cve else {}
-    ti = {r.cve_id: r for r in db.query(TelecomIntelEntry).filter(
-        TelecomIntelEntry.cve_id.in_(list(by_cve)), TelecomIntelEntry.is_active.is_(True)).all()} if by_cve else {}
+    cve_ids = list(by_cve)
+    cs, ti = {}, {}
+    for start in range(0, len(cve_ids), 5000):
+        chunk = cve_ids[start:start + 5000]
+        cs.update({r.cve_id: r for r in db.query(CrowdStrikeCve).filter(CrowdStrikeCve.cve_id.in_(chunk)).all()})
+        ti.update({r.cve_id: r for r in db.query(TelecomIntelEntry).filter(
+            TelecomIntelEntry.cve_id.in_(chunk), TelecomIntelEntry.is_active.is_(True)).all()})
     from app.prioritization.crowdstrike_client import EXPLOIT_STATUS_LABELS
 
+    order = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
     rows: list[CveRow] = []
     needle = search.strip().lower()
     for cve, gs in by_cve.items():
         open_gs = [g for g in gs if g.solution_status != RESOLVED]
         if open_only and not open_gs:
             continue
-        names = " ".join(g.vulnerability_name for g in gs).lower()
-        if needle and needle not in cve.lower() and needle not in names:
+        if needle and needle not in cve.lower() and not any(needle in g.vulnerability_name.lower() for g in gs):
+            continue
+        cs_row = cs.get(cve)
+        if kev_only and not (any(g.is_kev for g in gs) or (cs_row and cs_row.is_cisa_kev)):
+            continue
+        exprt = cs_row.exprt_rating if cs_row else None
+        public = [g.public_rating for g in gs if g.rating_source == "public" and g.public_rating]
+        cve_rating = exprt or (min(public, key=lambda r: order.index(r) if r in order else 9) if public else None)
+        if rating and cve_rating != rating:
             continue
         ranked = sorted(gs, key=lambda g: (_RANK.get(g.priority_bucket or "", 9), -(g.risk_score or 0)))
-        profile = [((g.score_breakdown or {}).get("cve_profile") or {}) for g in gs]
+        bucket = next((g.priority_bucket for g in ranked if g.solution_status != RESOLVED), None) or ranked[0].priority_bucket
+        is_open = bool(open_gs)
+        shown_bucket = (bucket or "unscored") if is_open else "resolved"
+        if priority and shown_bucket != priority:
+            continue
         cvss = [g.max_cvss_v3 for g in gs if g.max_cvss_v3 is not None]
         epss = [g.epss_score for g in gs if g.epss_score is not None]
-        cs_row = cs.get(cve)
         firsts = [g.first_seen_at for g in gs if g.first_seen_at]
-        hosts = sum(open_hosts.get(g.group_key, g.host_count or 0) for g in open_gs)
-        exprt = cs_row.exprt_rating if cs_row else None
-        public = [p.get("rating") for p in profile if p.get("rating_source") == "public" and p.get("rating")]
-        order = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
-        rating = exprt or (min(public, key=lambda r: order.index(r) if r in order else 9) if public else None)
         rows.append(CveRow(
-            rating=rating,
-            rating_source="crowdstrike" if exprt else ("public" if rating else None),
+            rating=cve_rating,
+            rating_source="crowdstrike" if exprt else ("public" if cve_rating else None),
             cve_id=cve,
-            priority_bucket=next((g.priority_bucket for g in ranked if g.solution_status != RESOLVED), None) or ranked[0].priority_bucket,
+            priority_bucket=bucket,
             max_risk_score=max((g.risk_score for g in gs if g.risk_score is not None), default=None),
-            open=bool(open_gs),
+            open=is_open,
             vulnerabilities=len(gs),
             vulnerabilities_open=len(open_gs),
-            hosts_open=hosts,
+            hosts_open=sum((g.open_host_count or 0) for g in open_gs),
             cvss_v3=max(cvss) if cvss else (cs_row.base_score if cs_row else None),
             epss_score=max(epss) if epss else None,
             is_kev=any(g.is_kev for g in gs) or bool(cs_row and cs_row.is_cisa_kev),
-            exprt_rating=cs_row.exprt_rating if cs_row else next((p.get("exprt_rating") for p in profile if p.get("exprt_rating")), None),
+            exprt_rating=exprt,
             exploit_status=EXPLOIT_STATUS_LABELS.get(cs_row.exploit_status) if cs_row and cs_row.exploit_status is not None else None,
             telecom_campaign=ti[cve].campaign if cve in ti else None,
             lobs=sorted({g.lob for g in gs}),
@@ -126,8 +144,9 @@ def list_cves(lob: str = "", search: str = "", open_only: bool = False, db: Sess
             items=[CveVuln(id=g.id, vulnerability_name=g.vulnerability_name, node_type=g.node_type, lob=g.lob,
                            priority_bucket=g.priority_bucket, risk_score=g.risk_score,
                            solution_status=g.solution_status,
-                           hosts_open=open_hosts.get(g.group_key, 0) if g.solution_status != RESOLVED else 0)
-                   for g in ranked],
+                           hosts_open=(g.open_host_count or 0) if g.solution_status != RESOLVED else 0)
+                   for g in ranked[:50]],
         ))
     rows.sort(key=lambda r: (not r.open, _RANK.get(r.priority_bucket or "", 9), -(r.max_risk_score or 0), -r.hosts_open, r.cve_id))
-    return CveList(total=len(rows), open=sum(1 for r in rows if r.open), items=rows)
+    limit = max(1, min(1000, limit))
+    return CveList(total=len(rows), open=sum(1 for r in rows if r.open), items=rows[offset:offset + limit])

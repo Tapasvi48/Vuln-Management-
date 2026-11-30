@@ -36,7 +36,12 @@ def _periodic(db) -> None:
     from app.remediation.exceptions import snow_sync_if_due
 
     # Tenable first so CVEs from a scan pulled this hour are looked up in CrowdStrike now.
-    for step in (sweep_deadlines, tsc_sync_if_due, cs_sync_if_due, snow_sync_if_due):
+    from app.prioritization.pipeline import score_unscored
+
+    def score_missing(db) -> None:
+        score_unscored(db, session_factory=SessionLocal)
+
+    for step in (sweep_deadlines, tsc_sync_if_due, cs_sync_if_due, score_missing, snow_sync_if_due):
         try:
             step(db)
         except Exception:  # noqa: BLE001 - one failing step must not stop the others

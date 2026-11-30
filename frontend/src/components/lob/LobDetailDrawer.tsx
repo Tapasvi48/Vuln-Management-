@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExposureStrip, SIGNAL } from "../uvm/CisoOverview";
 import { useNavigate } from "react-router-dom";
 import { CvssPill, Icon, SeverityPill } from "../uvm/Icon";
 import { ConsoleDrawer } from "../uvm/ConsoleDrawer";
@@ -37,6 +38,7 @@ import {
   listScans,
   uploadInventory,
   uploadScan,
+  getCisoOverview,
 } from "../../api/client";
 
 /**
@@ -56,10 +58,6 @@ function initials(name: string): string {
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return (words[0][0] + words[1][0]).toUpperCase();
-}
-
-function statusCount(summary: DashboardSummary | undefined, key: string): number {
-  return summary?.by_solution_status?.find((b) => b.key === key)?.count ?? 0;
 }
 
 function severityCount(summary: DashboardSummary | undefined, sev: string): number {
@@ -96,33 +94,7 @@ export function contactOwners(summary: DashboardSummary | undefined): CountBucke
   );
 }
 
-const SOLUTION_META: { key: string; label: string; color: string }[] = [
-  { key: "solution_available", label: "solution available", color: "#22c55e" },
-  { key: "solution_not_available", label: "not available", color: "#e0402a" },
-  { key: "resolved", label: "resolved", color: "#3f4650" },
-];
 
-function StatusMeter({ summary }: { summary?: DashboardSummary }) {
-  const counts = SOLUTION_META.map((m) => ({ ...m, count: statusCount(summary, m.key) }));
-  const total = counts.reduce((s, c) => s + c.count, 0);
-  return (
-    <>
-      <div className="meter">
-        {counts.map((c) => (
-          <i key={c.key} style={{ width: total ? `${(c.count / total) * 100}%` : 0, background: c.color }} />
-        ))}
-      </div>
-      <div className="legend">
-        {counts.map((c) => (
-          <span key={c.key}>
-            <i className="dot" style={{ background: c.color }} />
-            {c.count.toLocaleString()} {c.label}
-          </span>
-        ))}
-      </div>
-    </>
-  );
-}
 
 function titleCase(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s;
@@ -345,6 +317,12 @@ export function LobDetailDrawer({
   const lobId = lob?.id;
   const tone = ACCENT.pink;
 
+  const cisoQuery = useQuery({
+    queryKey: ["ciso", "lob", lob?.name ?? ""],
+    queryFn: () => getCisoOverview("node_type", lob!.name),
+    enabled: Boolean(lob),
+  });
+  const ciso = cisoQuery.data;
   const summaryQuery = useQuery({
     queryKey: ["dashboard-summary", lobName],
     queryFn: () => getDashboardSummary(lobName!),
@@ -498,28 +476,25 @@ export function LobDetailDrawer({
         {/* ---------------- Overview ---------------- */}
         {tab === "Overview" && (
           <>
-            <div className="bigstats">
-              <div className="bigstat">
-                <div className="v">{risk == null ? "—" : risk.toFixed(1)}</div>
-                <div className="k2">Risk score</div>
-              </div>
-              <div className="bigstat">
-                <div className="v">
-                  {summary ? severityCount(summary, "critical").toLocaleString() : "—"}
-                </div>
-                <div className="k2">Critical findings</div>
-              </div>
-              <div className="bigstat">
-                <div className="v">{hostItems.length.toLocaleString()}</div>
-                <div className="k2">Assets in inventory</div>
-              </div>
-            </div>
+            <section className="pb-progress" aria-label="Summary">
+              <div className="pb-stat"><span className="num">{risk == null ? "—" : risk.toFixed(1)}</span><span>risk score</span></div>
+              <div className="pb-stat"><span className="num">{(ciso?.open_total ?? 0).toLocaleString()}</span><span>open</span></div>
+              <div className="pb-stat"><span className="num" style={{ color: ciso?.overdue ? SIGNAL.critical : undefined }}>{(ciso?.overdue ?? 0).toLocaleString()}</span><span>overdue</span></div>
+              <div className="pb-stat"><span className="num">{hostItems.length.toLocaleString()}</span><span>assets</span></div>
+            </section>
 
-            <div className="panel panel-p">
-              <span className="cap" style={{ display: "block", marginBottom: 14 }}>
-                Solution status
-              </span>
-              <StatusMeter summary={summary} />
+            {ciso && (
+              <ExposureStrip counts={ciso.open_by_priority}
+                onPick={(p) => `/lobs/${lob?.id}?priority=${p}`} />
+            )}
+
+            <div className="row wrap" style={{ gap: 8 }}>
+              {([["solution_available", "Rollout pending", SIGNAL.low], ["solution_not_available", "No solution", SIGNAL.high],
+                 ["no_remark", "No remark", SIGNAL.muted]] as [string, string, string][]).map(([k, label, color]) => (
+                <span key={k} className="tone" style={{ color }}>
+                  {label} <b className="num" style={{ color: "var(--fg)" }}>{(ciso?.status_counts?.[k] ?? 0).toLocaleString()}</b>
+                </span>
+              ))}
             </div>
 
             {contacts === 0 && (

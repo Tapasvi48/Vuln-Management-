@@ -88,6 +88,8 @@ class DeadlineList(BaseModel):
     status_counts: dict[str, int]
     total: int
     items: list[DeadlineRow]
+    lobs: list[str] = []
+    node_types: list[str] = []
 
 
 class BreakdownRow(BaseModel):

@@ -85,23 +85,23 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/hosts.py": {
-    "mtime": 1795956817.0089657,
-    "ast_hash": "aa55cdcae0a95f31ea005782117a8cc0",
+    "mtime": 1795975765.9563878,
+    "ast_hash": "6bfe353445ec1933a93c2c8f4796d403",
     "semantic_hash": ""
   },
   "backend/app/api/routes/inventory.py": {
-    "mtime": 1792558894.6726687,
-    "ast_hash": "aaaf0baf1d92c25c5a72e2e9c59ef057",
+    "mtime": 1795976111.4321134,
+    "ast_hash": "3e17a23ea00b8aea8d7b7a185ab3c018",
     "semantic_hash": ""
   },
   "backend/app/api/routes/lobs.py": {
-    "mtime": 1792558894.673294,
-    "ast_hash": "8d19711811002c575a4040e6bf13e7a3",
+    "mtime": 1795976111.43233,
+    "ast_hash": "f8a2561592d896a62b03cb69ba2a44c2",
     "semantic_hash": ""
   },
   "backend/app/api/routes/scans.py": {
-    "mtime": 1792558894.6744368,
-    "ast_hash": "30d65ba6bca222cc10a2a473b9bd98eb",
+    "mtime": 1795976111.4317505,
+    "ast_hash": "1576a699036ee262e4d64c8d5eae8765",
     "semantic_hash": ""
   },
   "backend/app/api/routes/sop_rules.py": {
@@ -145,8 +145,8 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/app/grouping/pipeline.py": {
-    "mtime": 1795854739.597557,
-    "ast_hash": "1f8fdbb6259a76a209c6c546b5ab052e",
+    "mtime": 1795975618.7801518,
+    "ast_hash": "f78bd70ce2e78a18fa15c09341e131fe",
     "semantic_hash": ""
   },
   "backend/app/ingestion/__init__.py": {
@@ -155,8 +155,8 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/app/ingestion/inventory_matcher.py": {
-    "mtime": 1795840335.0380034,
-    "ast_hash": "ed7b28249be8b16116e94c7c45c11f8b",
+    "mtime": 1795976125.2076197,
+    "ast_hash": "8ff317aacad9736db3a1135954b74d8f",
     "semantic_hash": ""
   },
   "backend/app/ingestion/inventory_parser.py": {
@@ -165,8 +165,8 @@
     "semantic_hash": ""
   },
   "backend/app/ingestion/nessus_csv_parser.py": {
-    "mtime": 1792558894.6770551,
-    "ast_hash": "4efc79932491d3e3d1cf60a4eebebc42",
+    "mtime": 1795975039.0195494,
+    "ast_hash": "f5ced2292f7c9c83b4e004902b440db5",
     "semantic_hash": ""
   },
   "backend/app/ingestion/nessus_xml_parser.py": {
@@ -185,8 +185,8 @@
     "semantic_hash": ""
   },
   "backend/app/main.py": {
-    "mtime": 1795960222.981802,
-    "ast_hash": "95d9f338502a78562ff30281386ccc70",
+    "mtime": 1795975810.7650454,
+    "ast_hash": "7aaf52baf3546f43a77c5260c134cd3c",
     "semantic_hash": ""
   },
   "backend/app/models/__init__.py": {
@@ -385,8 +385,8 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1795971042.9516184,
-    "ast_hash": "08aa2d1629a1fc460e4c007581744870",
+    "mtime": 1795975708.729068,
+    "ast_hash": "99be7b6c3b6f8c019a35cc869d1db7d7",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -420,8 +420,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/AssetsPage.tsx": {
-    "mtime": 1795956835.154602,
-    "ast_hash": "b42f0f75d7c606e516e8994ea2fbdeae",
+    "mtime": 1795975765.9575772,
+    "ast_hash": "6385e989a0bb08d864e2e396692ca4f1",
     "semantic_hash": ""
   },
   "frontend/src/pages/DashboardPage.tsx": {
@@ -440,8 +440,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/LobWorkspacePage.tsx": {
-    "mtime": 1795956860.9507926,
-    "ast_hash": "1f237c742ee66ce8957179ba936cf270",
+    "mtime": 1795976241.9613853,
+    "ast_hash": "e8e20740373df2dcfe65212df1eac621",
     "semantic_hash": ""
   },
   "frontend/src/pages/SopRulesPage.tsx": {
@@ -8275,8 +8275,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/VulnerabilityExplorer.tsx": {
-    "mtime": 1795960403.256925,
-    "ast_hash": "8c801b7f19fa377566a1b17b664e8d69",
+    "mtime": 1795975728.239009,
+    "ast_hash": "fd88a7b52ae39b4eaa64fab8565d1075",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/findingColumns.tsx": {
@@ -8920,8 +8920,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/routes/tracking.py": {
-    "mtime": 1795960448.1500542,
-    "ast_hash": "a7649b44a5350a9e2c1dd1a6e8013d9b",
+    "mtime": 1795976178.566472,
+    "ast_hash": "258dd9da1522c8bbe61d502b8f59f777",
     "semantic_hash": ""
   },
   "backend/app/ingestion/asset_identity.py": {
@@ -9000,8 +9000,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_scan_lifecycle.py": {
-    "mtime": 1795956636.6402116,
-    "ast_hash": "ac1b7af8c3a2551e4b8e634f88049311",
+    "mtime": 1795976125.221901,
+    "ast_hash": "efab2804f320a0841ddef7ef341e00c9",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/ControlsPanel.tsx": {
@@ -9035,18 +9035,18 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/kit.tsx": {
-    "mtime": 1794517257.333594,
-    "ast_hash": "7c84ded15c3144e5a012909c4df60fce",
+    "mtime": 1795976159.2204494,
+    "ast_hash": "e903b7e7a0282885a3ce06691f5a7c1c",
     "semantic_hash": ""
   },
   "frontend/src/pages/DeadlinesPage.tsx": {
-    "mtime": 1795957068.2756922,
-    "ast_hash": "d1b86ed49863225b06091e90852fd27c",
+    "mtime": 1795976178.5683546,
+    "ast_hash": "f06b8f2e6658db07548ce6dad4f9fe9d",
     "semantic_hash": ""
   },
   "frontend/src/pages/ExceptionsPage.tsx": {
-    "mtime": 1795799194.3168542,
-    "ast_hash": "2676415da41694c2e122399ce0887080",
+    "mtime": 1795976203.7750742,
+    "ast_hash": "ce3dca968f277a84d42ad4f3ed4954a1",
     "semantic_hash": ""
   },
   "backend/alembic/versions/0034_scan_policy_name.py": {
@@ -9080,8 +9080,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/CveTable.tsx": {
-    "mtime": 1795962626.9421637,
-    "ast_hash": "9c9246905df13dd0ac68adab9cec8139",
+    "mtime": 1795976189.2503128,
+    "ast_hash": "22130cf6945cc229316223a0b92a5c20",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/WhyPriority.tsx": {
@@ -9092,6 +9092,16 @@
   "backend/alembic/versions/0036_crowdstrike_lookup.py": {
     "mtime": 1795970978.865081,
     "ast_hash": "695641c411351002f3449ee572ea5d58",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_csv_severity_text.py": {
+    "mtime": 1795975046.466422,
+    "ast_hash": "badc45eef73d224916617569a646022d",
+    "semantic_hash": ""
+  },
+  "backend/app/ingestion/host_cleanup.py": {
+    "mtime": 1795976111.431187,
+    "ast_hash": "57f2667716478a941b92b4bf7f1b1f46",
     "semantic_hash": ""
   }
 }

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BucketPill, Tone } from "../components/uvm/kit";
+import { BucketPill, Tone, Pager } from "../components/uvm/kit";
 import { Icon } from "../components/uvm/Icon";
 import { ConsoleDrawer } from "../components/uvm/ConsoleDrawer";
 import { STATE_LABEL, STATE_TONE, TrackingPanel, dueText } from "../components/uvm/DrawerPanels";
@@ -30,15 +30,23 @@ export function DeadlinesPage() {
   const [filter, setFilter] = useState<Filter>("");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<DeadlineRow | null>(null);
+  const [priority, setPriority] = useState("");
+  const [lob, setLob] = useState("");
+  const [nodeType, setNodeType] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(100);
+  useEffect(() => setPage(0), [filter, search, priority, lob, nodeType]);
+  // Filtered and paged on the server.
   const query = useQuery({
-    queryKey: ["deadlines", filter, search],
+    queryKey: ["deadlines", filter, search, priority, lob, nodeType, page, pageSize],
     queryFn: () =>
       listDeadlines({
         state: filter.startsWith("status:") ? "" : filter,
         status: filter.startsWith("status:") ? filter.slice(7) : "",
-        search,
-        limit: 500,
+        search, priority: priority || undefined, lob: lob || undefined, node_type: nodeType || undefined,
+        limit: pageSize, offset: page * pageSize,
       }),
+    placeholderData: (prev) => prev,
   });
   const data = query.data;
   const counts = data?.counts;
@@ -48,7 +56,10 @@ export function DeadlinesPage() {
     if (key === "") return counts.overdue + counts.due_soon + counts.on_track + counts.exception + counts.unscored;
     return counts[key as DeadlineState];
   };
-  const rows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
+  const lobs = data?.lobs ?? [];
+  const nodeTypes = data?.node_types ?? [];
+  const pageRows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
+  const pager = { page, pageSize, total: data?.total ?? 0, onPage: setPage, onPageSize: setPageSize };
 
   return (
     <div className="stack">
@@ -62,7 +73,19 @@ export function DeadlinesPage() {
               </button>
             ))}
           </div>
-          <input className="input input-sm right" style={{ maxWidth: 260 }} placeholder="Search name, node type or CVE" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select className="sel right" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filter by priority">
+            <option value="">All priorities</option>
+            {["critical", "high", "medium", "low", "unscored"].map((b) => <option key={b} value={b}>{b[0].toUpperCase() + b.slice(1)}</option>)}
+          </select>
+          <select className="sel" value={lob} onChange={(e) => setLob(e.target.value)} aria-label="Filter by LOB">
+            <option value="">All LOBs</option>
+            {lobs.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <select className="sel" value={nodeType} onChange={(e) => setNodeType(e.target.value)} aria-label="Filter by node type">
+            <option value="">All node types</option>
+            {nodeTypes.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <input className="input input-sm" style={{ maxWidth: 240 }} placeholder="Search name, node type or CVE" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="tscroll" style={{ maxHeight: "calc(100vh - 210px)" }}>
           <table>
@@ -79,7 +102,7 @@ export function DeadlinesPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {pageRows.map((r) => (
                 <tr key={r.group_id} onClick={() => setOpen(r)} style={{ cursor: "pointer" }}>
                   <td className="wrapcell" style={{ padding: "9px 14px", fontWeight: 500, maxWidth: 380 }}>
                     {r.vulnerability_name}
@@ -102,7 +125,7 @@ export function DeadlinesPage() {
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && (
+              {pageRows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="empty">{query.isLoading ? "Loading…" : "Nothing here."}</td>
                 </tr>
@@ -110,6 +133,7 @@ export function DeadlinesPage() {
             </tbody>
           </table>
         </div>
+        <div className="tfoot"><Pager {...pager} label="vulnerabilities" /></div>
       </div>
 
       <ConsoleDrawer open={open !== null} onClose={() => setOpen(null)} icon={<Icon name="clock" size={18} />} title={open?.vulnerability_name ?? ""}>

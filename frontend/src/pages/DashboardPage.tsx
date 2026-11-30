@@ -13,13 +13,12 @@ export function DashboardPage() {
   const [lob, setLob] = useState("");
 
   return (
-    <div className="stack" style={{ paddingTop: 8, gap: 16 }}>
-      <div className="row wrap">
-        <div className="grow">
-          <div className="sect-title" style={{ fontSize: 18 }}>Vulnerability posture</div>
-          <div className="sub" style={{ marginTop: 4 }}>{lob ? `Line of business: ${lob}` : "All lines of business"}</div>
-        </div>
-        <select className="input" style={{ width: 240 }} aria-label="Line of business" value={lob} onChange={(e) => setLob(e.target.value)}>
+    <div className="stack" style={{ paddingTop: 4, gap: 14 }}>
+      <div className="row wrap" style={{ gap: 10 }}>
+        <h1 style={{ fontSize: 20, fontWeight: 650, letterSpacing: "-0.015em", margin: 0 }} className="grow">
+          {lob || "All lines of business"}
+        </h1>
+        <select className="sel" style={{ width: 220 }} aria-label="Line of business" value={lob} onChange={(e) => setLob(e.target.value)}>
           <option value="">All lines of business</option>
           {(lobsQuery.data ?? []).map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}
         </select>

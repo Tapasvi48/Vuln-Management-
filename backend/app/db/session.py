@@ -14,7 +14,7 @@ engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
     pool_size=max(10, settings.ai_scoring_workers + 5),
-    max_overflow=10,
+    max_overflow=20,  # background enricher + scoring workers + API requests at once
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 

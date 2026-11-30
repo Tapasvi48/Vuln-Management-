@@ -127,8 +127,13 @@ def delete_lob(lob_id: uuid.UUID, db: Session = Depends(get_db)) -> None:
         ).delete(synchronize_session=False)
         db.commit()
 
+    # Assets of this LOB: nothing backs them now. Their per-host state goes with them.
+    from app.ingestion.host_cleanup import prune_orphan_hosts
+
+    lob_name = lob.name
     db.delete(lob)
     db.commit()
+    prune_orphan_hosts(db, lob_name)
 
 
 @router.get("/{lob_id}/report.pdf")

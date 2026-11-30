@@ -8,6 +8,11 @@ Each test runs inside a transaction that is rolled back, so tests never see each
 """
 
 import os
+
+os.environ.setdefault("DISABLE_BACKGROUND_JOBS", "1")  # no startup/scheduler threads in tests
+
+
+import os
 from collections.abc import Generator
 
 import psycopg
@@ -77,3 +82,10 @@ def client(db: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_rescore_threads(monkeypatch):
+    """A CrowdStrike sync rescores what it touched on worker threads with the app's own
+    session factory - outside the test transaction. Tests that need it call it directly."""
+    monkeypatch.setattr("app.prioritization.pipeline.rescore_for_cves", lambda *a, **k: 0)

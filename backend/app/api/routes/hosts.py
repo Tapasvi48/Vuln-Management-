@@ -14,6 +14,77 @@ from app.vulnerability_groups.queries import get_severity_counts_by_host
 router = APIRouter(prefix="/api/hosts", tags=["hosts"])
 
 
+def _host_columns():
+    from sqlalchemy import Text, case, func, literal
+
+    return {
+        "host": func.coalesce(HostAsset.host_fqdn, HostAsset.host_ip, HostAsset.netbios_name),
+        "host_ip": HostAsset.host_ip,
+        "host_fqdn": HostAsset.host_fqdn,
+        "netbios_name": HostAsset.netbios_name,
+        "lob": HostAsset.lob,
+        "node_type": HostAsset.node_type,
+        "owner": HostAsset.owner,
+        "criticality": HostAsset.criticality,
+        "operating_system": HostAsset.operating_system,
+        "scanner_uuid": HostAsset.scanner_uuid,
+        "last_credentialed": case((HostAsset.last_credentialed.is_(None), literal("Unknown")),
+                                  (HostAsset.last_credentialed.is_(True), literal("Yes")), else_=literal("No")),
+        "last_scanned_at": case((HostAsset.last_scanned_at.is_(None), literal("Never")),
+                                else_=func.to_char(HostAsset.last_scanned_at, "DD/MM/YYYY")),
+        "scan_count": func.cast(HostAsset.scan_count, Text),
+    }
+
+
+def _host_expr(key: str):
+    if key.startswith("cf."):
+        return HostAsset.custom_fields[key[3:]].astext
+    return _host_columns().get(key)
+
+
+def _host_filters(query, cf: str | None, except_key: str | None = None):
+    import json
+
+    try:
+        filters = json.loads(cf) if cf else {}
+    except ValueError:
+        filters = {}
+    for key, f in (filters or {}).items():
+        if key == except_key or not isinstance(f, dict):
+            continue
+        expr = _host_expr(key)
+        if expr is None:
+            continue
+        values = [str(v) for v in (f.get("values") or [])][:500]
+        text = (f.get("text") or "").strip()
+        if values:
+            query = query.filter(expr.in_(values))
+        if text:
+            query = query.filter(expr.ilike(f"%{text}%"))
+    return query
+
+
+@router.get("/facets")
+def host_facets(column: str, db: Session = Depends(get_db), lob: str | None = None,
+                scanned: str | None = None, cf: str | None = None) -> list[dict]:
+    from sqlalchemy import func
+
+    expr = _host_expr(column)
+    if expr is None:
+        raise HTTPException(status_code=400, detail=f"Column {column!r} cannot be filtered")
+    query = _host_filters(db.query(HostAsset), cf, except_key=column)
+    if lob is not None:
+        query = query.filter(HostAsset.lob == lob)
+    if scanned == "yes":
+        query = query.filter((HostAsset.scan_count > 0) | HostAsset.last_scanned_at.isnot(None))
+    elif scanned == "no":
+        query = query.filter(((HostAsset.scan_count == 0) | HostAsset.scan_count.is_(None)) & HostAsset.last_scanned_at.is_(None))
+    label = expr.label("v")
+    rows = (query.with_entities(label, func.count(HostAsset.id)).group_by(label)
+            .order_by(func.count(HostAsset.id).desc()).limit(300).all())
+    return [{"value": v, "count": n} for v, n in rows if v not in (None, "")]
+
+
 @router.get("", response_model=HostListResponse)
 def list_hosts(
     db: Session = Depends(get_db),
@@ -22,10 +93,14 @@ def list_hosts(
     owner: str | None = None,
     criticality: str | None = None,
     search: str | None = None,
-    limit: int = Query(default=100, le=500),
+    scanned: str | None = None,  # "yes" | "no" - "no" = only known from an inventory
+    cf: str | None = None,
+    # Up to 50k in one response for the LOB workspace, which filters its hosts in the
+    # browser: one request means criticality is worked out once, not once per 500-row page.
+    limit: int = Query(default=100, le=50000),
     offset: int = Query(default=0, ge=0),
 ) -> HostListResponse:
-    query = db.query(HostAsset)
+    query = _host_filters(db.query(HostAsset), cf)
     if lob is not None:
         query = query.filter(HostAsset.lob == lob)
     if node_type is not None:
@@ -34,6 +109,13 @@ def list_hosts(
         query = query.filter(HostAsset.owner == owner)
     if criticality is not None:
         query = query.filter(HostAsset.criticality == criticality)
+    if scanned == "yes":
+        query = query.filter((HostAsset.scan_count > 0) | HostAsset.last_scanned_at.isnot(None))
+    elif scanned == "no":
+        query = query.filter(
+            ((HostAsset.scan_count == 0) | HostAsset.scan_count.is_(None))
+            & HostAsset.last_scanned_at.is_(None)
+        )
     if search:
         like = f"%{search}%"
         query = query.filter(

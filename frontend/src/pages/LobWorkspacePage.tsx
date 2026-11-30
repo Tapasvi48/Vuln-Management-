@@ -1,4 +1,4 @@
-import { Crit, RescoreButton } from "../components/uvm/kit";
+import { Crit, RescoreButton, Pager, usePaged } from "../components/uvm/kit";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -311,7 +311,7 @@ function ScanTab({ lobId }: { lobId: string }) {
       <input
         ref={inputRef}
         type="file"
-        accept=".nessus,.csv"
+        accept=".nessus,.csv,.xlsx"
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -591,6 +591,7 @@ function InventoryHostsTable({
   const filterDefs = useMemo<SelectFilterDef<AssetSummary>[]>(
     () => [
       { key: "node_type", label: "Node type", get: (h) => h.node_type },
+      { key: "scanned", label: "Scan status", get: (h) => ((h.scan_count ?? 0) > 0 || h.last_scanned_at ? "Scanned" : "Never scanned") },
       { key: "criticality", label: "Criticality", get: (h) => h.criticality },
       {
         key: "hardware_make_oem",
@@ -626,6 +627,7 @@ function InventoryHostsTable({
   );
 
   const filters = useTableFilters(hosts, filterDefs, searchText);
+  const { pageRows, pager } = usePaged(filters.rows, filters.rows.length);
 
   const [columnMenu, setColumnMenu] = useState<HTMLElement | null>(null);
   const [hiddenCols, setHiddenCols] = useState<Record<string, boolean>>({});
@@ -752,7 +754,7 @@ function InventoryHostsTable({
                 </td>
               </tr>
             ) : (
-              filters.rows.map((h) => (
+              pageRows.map((h) => (
                 <tr
                   key={h.id}
                   className="clickable"
@@ -806,10 +808,7 @@ function InventoryHostsTable({
         </table>
       </div>
       <div className="tfoot">
-        <span>
-          {filters.rows.length} of {hosts.length} hosts
-        </span>
-        <span className="r">{1 + visibleCols.length} columns</span>
+        <Pager {...pager} label={filters.rows.length !== hosts.length ? `hosts (filtered from ${hosts.length})` : "hosts"} />
       </div>
     </section>
   );
@@ -832,8 +831,8 @@ function UnmatchedInventoryRows({ inventoryId, filename }: { inventoryId: string
         <span className="cap">Unmatched inventory rows — {filename}</span>
       </div>
       <Alert severity="info" sx={{ m: 2, mb: 0 }}>
-        These inventory rows named a host that no scan in this LOB has reported, so no
-        classification was applied.
+        No scan in this LOB has reported these hosts yet. They are listed in Assets as never
+        scanned, and their node type applies as soon as a scan reports them.
       </Alert>
       <div className="tscroll" style={{ maxHeight: 360 }}>
         <table>
@@ -941,7 +940,7 @@ function InventoryTab({ lobId, lobName }: { lobId: string; lobName: string }) {
   });
   const hostsQuery = useQuery({
     queryKey: ["hosts", { lob: lobName }],
-    queryFn: () => listHosts({ lob: lobName }, 500, 0),
+    queryFn: () => listHosts({ lob: lobName }, 50000, 0),
     enabled: Boolean(lobName),
   });
 

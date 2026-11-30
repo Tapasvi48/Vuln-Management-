@@ -410,6 +410,8 @@ class CsIntel:
     # CVEs CrowdStrike had a row for - empty means "no CrowdStrike data", not "low risk".
     covered: list[str] = field(default_factory=list)
     exprt_rating: str | None = None  # the most severe rating across the CVEs
+    # CVSS of the CVE that set that rating (highest among ties) - places the score in the band.
+    rating_cvss: float | None = None
     exploit_status: int | None = None  # the highest status across the CVEs
     is_cisa_kev: bool = False
     base_score: float | None = None
@@ -438,10 +440,14 @@ def get_cs_intel(db: Session, cve_ids: list[str]) -> CsIntel:
         return result
     for row in db.query(CrowdStrikeCve).filter(CrowdStrikeCve.cve_id.in_(unique)).all():
         result.covered.append(row.cve_id)
-        if _EXPRT_RANK.get(row.exprt_rating or "", 0) > _EXPRT_RANK.get(
-            result.exprt_rating or "", 0
-        ):
+        rank, best = _EXPRT_RANK.get(row.exprt_rating or "", 0), _EXPRT_RANK.get(result.exprt_rating or "", 0)
+        if rank > best:
             result.exprt_rating = row.exprt_rating
+            result.rating_cvss = row.base_score
+        elif rank and rank == best and row.base_score is not None and (
+            result.rating_cvss is None or row.base_score > result.rating_cvss
+        ):
+            result.rating_cvss = row.base_score
         if row.exploit_status is not None and (
             result.exploit_status is None or row.exploit_status > result.exploit_status
         ):
@@ -792,7 +798,16 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
                         stats["intel_cves"] += _collect_intel(client, unrated, merged)
                     except Exception as exc:  # noqa: BLE001 - Intelligence is optional
                         intel_on = False  # no licence/scope: don't ask again for every batch
-                        notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
+                        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 403:
+                            notes.append(
+                                "Falcon Intelligence not available to this API client (HTTP 403): "
+                                "Spotlight results were still saved. CVEs Spotlight does not rate get "
+                                "the public rating. To use Intelligence, add the Falcon Intelligence "
+                                "vulnerabilities Read scope (needs the Intelligence licence), or turn "
+                                "Intelligence off here to hide this note."
+                            )
+                        else:
+                            notes.append(f"Falcon Intelligence lookup skipped: {_safe_error(exc)}")
 
                 stats["cves_written"] += upsert_rows(db, merged)
                 _record_lookups(db, batch, set(merged))
@@ -802,6 +817,17 @@ def sync(db: Session, *, full: bool = False, include_estate: bool | None = None)
         state = {**base, "status": "complete", "finished_at": datetime.now(timezone.utc).isoformat(),
                  "scan_cves_covered": _covered(db, scan_cves(db)), "to_look_up": len(todo),
                  "notes": notes, **stats}
+        # The new ratings only reach the priorities when the vulnerabilities are rescored.
+        _set_state(db, status="running", phase="rescoring", to_look_up=len(todo), notes=notes, **base, **stats)
+        try:
+            from app.db.session import SessionLocal
+            from app.prioritization.pipeline import rescore_for_cves
+
+            state["rescored"] = rescore_for_cves(db, set(todo), session_factory=SessionLocal)
+        except Exception:  # noqa: BLE001 - the sync itself succeeded
+            logger.exception("Rescore after CrowdStrike sync failed")
+            db.rollback()
+            notes.append("Rescore after the sync failed - use Rescore all.")
     except Exception as exc:  # noqa: BLE001 - see docstring
         db.rollback()
         logger.warning("CrowdStrike sync failed: %s", _safe_error(exc))

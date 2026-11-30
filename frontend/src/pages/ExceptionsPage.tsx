@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "../components/uvm/Icon";
-import { Toggle, Tone } from "../components/uvm/kit";
+import { Toggle, Tone, Pager, usePaged } from "../components/uvm/kit";
 import {
   EXCEPTION_TEMPLATE_URL,
   deleteExceptionRecord,
@@ -61,11 +61,13 @@ const EMPTY: RiskExceptionInput & { cvesText: string; hostsText: string; nodesTe
   name_contains: "", cvesText: "", hostsText: "", nodesText: "", lobsText: "",
 };
 
-function Register() {
+function Register({ onImport }: { onImport: () => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["exceptions"], queryFn: listExceptions });
   const [filter, setFilter] = useState<Filter>("in_force");
   const [search, setSearch] = useState("");
+  const [approval, setApproval] = useState("");
+  const [source, setSource] = useState("");
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,11 +98,14 @@ function Register() {
   };
   const needle = search.trim().toLowerCase();
   const rows = all.filter((e) => {
+    if (approval && e.status !== approval) return false;
+    if (source && e.source !== source) return false;
     if (filter === "in_force" && !e.in_force) return false;
     if (filter === "expiring" && !(e.in_force && e.expiring_soon)) return false;
     if (filter === "inactive" && e.in_force) return false;
     return !needle || [e.reference, e.title, e.reason, e.approver, scopeText(e)].some((v) => v?.toLowerCase().includes(needle));
   });
+  const { pageRows, pager } = usePaged(rows, [filter, search, approval, source]);
 
   const edit = (e?: RiskExceptionRecord) => {
     setError(null);
@@ -158,7 +163,17 @@ function Register() {
               </button>
             ))}
           </div>
-          <input className="input input-sm right" style={{ maxWidth: 240 }} placeholder="Search" aria-label="Search exceptions" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select className="sel right" value={approval} onChange={(e) => setApproval(e.target.value)} aria-label="Filter by approval status">
+            <option value="">Any approval</option>
+            {["approved", "pending", "rejected", "withdrawn"].map((v) => <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}</option>)}
+          </select>
+          <select className="sel" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Filter by source">
+            <option value="">Any source</option>
+            <option value="manual">Manual</option>
+            <option value="upload">Upload</option>
+            <option value="servicenow">ServiceNow</option>
+          </select>
+          <input className="input input-sm" style={{ maxWidth: 220 }} placeholder="Search" aria-label="Search exceptions" value={search} onChange={(e) => setSearch(e.target.value)} />
           <button className="btn btn-primary btn-sm" onClick={() => edit()}><Icon name="plus" size={14} /> New</button>
         </div>
         <div className="tscroll" style={{ maxHeight: "calc(100vh - 290px)" }}>
@@ -176,7 +191,7 @@ function Register() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((e) => {
+              {pageRows.map((e) => {
                 const [tone, label] = statusTone(e);
                 return (
                   <tr key={e.id}>
@@ -197,10 +212,19 @@ function Register() {
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={8} className="empty">{query.isLoading ? "Loading…" : all.length ? "None in this view." : "No exceptions yet. Import your SOD register or add one."}</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8} className="empty">{query.isLoading ? "Loading…" : all.length ? "None in this view." : (
+                <div className="stack" style={{ alignItems: "center", gap: 10, padding: "20px 0" }}>
+                  <span>No exceptions yet.</span>
+                  <span className="row" style={{ gap: 8 }}>
+                    <button className="btn btn-primary btn-sm" onClick={onImport}>Import SOD register</button>
+                    <button className="btn btn-sm" onClick={() => edit()}>Add one</button>
+                  </span>
+                </div>
+              )}</td></tr>}
             </tbody>
           </table>
         </div>
+        <div className="tfoot"><Pager {...pager} label="exceptions" /></div>
       </div>
     </>
   );
@@ -370,8 +394,7 @@ export function ExceptionsPage() {
     <div className="stack">
       <div className="row wrap">
         <div className="grow">
-          <div className="sect-title">Exceptions (SOD)</div>
-          <div className="sub" style={{ marginTop: 4 }}>{covered} open vulnerabilities covered by an exception in force — not counted as overdue.</div>
+          <div className="sub">{covered.toLocaleString()} open vulnerabilities covered — not counted as overdue.</div>
         </div>
         <div className="seg">
           {([["register", "Register"], ["import", "Import"], ["servicenow", "ServiceNow"]] as [Tab, string][]).map(([k, label]) => (
@@ -379,7 +402,7 @@ export function ExceptionsPage() {
           ))}
         </div>
       </div>
-      {tab === "register" && <Register />}
+      {tab === "register" && <Register onImport={() => setTab("import")} />}
       {tab === "import" && <ImportPanel />}
       {tab === "servicenow" && <ServiceNowPanel />}
     </div>

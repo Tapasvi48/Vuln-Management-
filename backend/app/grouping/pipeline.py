@@ -51,11 +51,12 @@ def compute_dedup_key(
     fixed (sorted) order regardless of how they're stored in settings, so the key is
     deterministic.
 
-    When an enabled field resolves to blank (no inventory match yet, or this particular host
-    never got a value for that custom field), the host's own id is folded into that segment
-    instead of a blank placeholder - otherwise every host sharing that blank value would
-    collapse into one group, merging unrelated hosts. Once the field is populated, regroup_lob
-    rebuilds the group with the real value.
+    When an enabled field is blank (no inventory match yet, or no OEM could be read from the
+    scan - the usual case for CSV exports), the segment is a shared "-": the same plugin on
+    several unclassified hosts is ONE vulnerability, which is what deduplication is for.
+    (It used to fold in the host id, so a blank OEM meant one row per host and nothing was
+    ever deduplicated.) Once the field is populated, regroup_lob splits the group by the
+    real value.
     """
     builtin_values = {
         "node_type": node_type,
@@ -71,10 +72,7 @@ def compute_dedup_key(
         )
         normalized = _norm(raw_value, "")
         is_blank = not normalized or (field == "node_type" and normalized == "unclassified")
-        if is_blank:
-            segments.append(f"unclassified:{field}:{host_id}")
-        else:
-            segments.append(normalized)
+        segments.append("-" if is_blank else normalized)
     return "|".join(segments)
 
 
@@ -168,14 +166,17 @@ def regroup_lob(db: Session, lob_id: uuid.UUID | None) -> set[str]:
         touched |= group_scan_findings(db, scan_id)
 
     if old_ids:
-        new_of: dict = {}
-        for finding_id, group_id in (
+        # Where each finding landed now - one join, not an IN list of every finding id.
+        new_of: dict = dict(
             db.query(VulnerabilityGroupInstance.normalized_finding_id,
                      VulnerabilityGroupInstance.vulnerability_group_id)
-            .filter(VulnerabilityGroupInstance.normalized_finding_id.in_(list(finding_to_old)))
+            .join(VulnerabilityGroup, VulnerabilityGroup.id == VulnerabilityGroupInstance.vulnerability_group_id)
+            .filter(VulnerabilityGroup.lob == lob_name)
             .all()
-        ):
-            new_of[finding_id] = group_id
+        )
+        findings_of_old: dict = {}
+        for finding_id, group_id in finding_to_old.items():
+            findings_of_old.setdefault(group_id, []).append(finding_id)
         still_used = {
             row[0]
             for row in db.query(VulnerabilityGroupInstance.vulnerability_group_id)
@@ -186,7 +187,7 @@ def regroup_lob(db: Session, lob_id: uuid.UUID | None) -> set[str]:
         for old in old_groups:
             if old.id in still_used:
                 continue
-            successors = {new_of[f] for f, g in finding_to_old.items() if g == old.id and f in new_of}
+            successors = {new_of[f] for f in findings_of_old.get(old.id, ()) if f in new_of}
             if len(successors) == 1:
                 new = db.get(VulnerabilityGroup, successors.pop())
                 if new is not None and new.id != old.id:
@@ -252,116 +253,135 @@ def _merge_aggregates(group: VulnerabilityGroup, normalized: NormalizedFinding, 
 def group_scan_findings(db: Session, scan_import_id: uuid.UUID) -> set[str]:
     """Group every NormalizedFinding produced by one scan import into VulnerabilityGroups.
 
+    Set-based, for scans of lakhs of findings: one read of the scan's findings (columns, not
+    ORM objects), one read of the existing groups, groups built in memory, instances
+    bulk-inserted, host counts in one aggregate. It used to issue a query per finding (and
+    an autoflush with it), which on a 200,000-row scan ran for many minutes.
+
     Idempotent: findings that already have a VulnerabilityGroupInstance (e.g. a retried run)
     are skipped for creation but still contribute their dedup_key to the returned set, so
     callers can decide whether to recompute prioritization.
     """
+    from types import SimpleNamespace
+
+    from sqlalchemy import func, insert
+
     scan_lob = _resolve_scan_lob(db, scan_import_id)
     dedup_fields = get_dedup_fields(db)
 
     rows = (
-        db.query(NormalizedFinding, RawFinding, HostAsset)
+        db.query(
+            NormalizedFinding.id, NormalizedFinding.vulnerability_name, NormalizedFinding.normalized_severity,
+            NormalizedFinding.oem_vendor, NormalizedFinding.software_product, NormalizedFinding.software_version,
+            RawFinding.cvss_v3_score, RawFinding.cvss_v2_score, RawFinding.cve_list,
+            HostAsset.id, HostAsset.node_type, HostAsset.lob, HostAsset.owner, HostAsset.custom_fields,
+        )
         .join(RawFinding, NormalizedFinding.raw_finding_id == RawFinding.id)
         .join(HostAsset, RawFinding.host_asset_id == HostAsset.id)
         .filter(RawFinding.scan_import_id == scan_import_id)
         .all()
     )
+    linked = {
+        r[0] for r in db.query(VulnerabilityGroupInstance.normalized_finding_id)
+        .join(NormalizedFinding, NormalizedFinding.id == VulnerabilityGroupInstance.normalized_finding_id)
+        .join(RawFinding, RawFinding.id == NormalizedFinding.raw_finding_id)
+        .filter(RawFinding.scan_import_id == scan_import_id).all()
+    }
 
-    touched_dedup_keys: set[str] = set()
-    touched_group_ids: set[uuid.UUID] = set()
-    group_cache: dict[str, VulnerabilityGroup] = {}
-
-    for normalized, raw, host in rows:
+    # Pass 1: identities.
+    keyed = []
+    for row in rows:
+        severity, host_id, node_type, host_lob, custom = row[2], row[9], row[10], row[11], row[13]
         # Informational results (severity 0: scan information, service detection, OS
         # identification) are facts about the host, not vulnerabilities. They stay on the
         # raw findings and still prove the host was scanned (host_scan), but never become a
         # vulnerability to fix, count or chase.
-        if (normalized.normalized_severity or "").lower() == "info":
+        if (severity or "").lower() == "info":
             continue
         # The scan's LOB is the source of truth; host.lob (set by inventory) is a fallback
         # for pre-LOB scans that never carried a lob_id.
-        lob = scan_lob or host.lob
+        lob = scan_lob or host_lob
         dedup_key = compute_dedup_key(
-            vulnerability_name=normalized.vulnerability_name,
-            node_type=host.node_type,
-            oem_vendor=normalized.oem_vendor,
-            software_product=normalized.software_product,
-            host_id=host.id,
-            host_custom_fields=host.custom_fields,
-            dedup_fields=dedup_fields,
+            vulnerability_name=row[1], node_type=node_type, oem_vendor=row[3], software_product=row[4],
+            host_id=host_id, host_custom_fields=custom, dedup_fields=dedup_fields,
         )
-        group_key = compute_group_key(dedup_key, lob)
-        touched_dedup_keys.add(dedup_key)
+        keyed.append((dedup_key, compute_group_key(dedup_key, lob), lob, row))
 
-        already_linked = (
-            db.query(VulnerabilityGroupInstance.id)
-            .filter(VulnerabilityGroupInstance.normalized_finding_id == normalized.id)
-            .one_or_none()
-        )
-        if already_linked is not None:
+    touched_dedup_keys = {k[0] for k in keyed}
+    wanted_keys = sorted({k[1] for k in keyed})
+    groups: dict[str, VulnerabilityGroup] = {}
+    for start in range(0, len(wanted_keys), 1000):
+        for g in db.query(VulnerabilityGroup).filter(VulnerabilityGroup.group_key.in_(wanted_keys[start:start + 1000])):
+            groups[g.group_key] = g
+
+    # Pass 2: build / merge groups in memory, collect instances.
+    instances = []
+    touched_group_ids: set[uuid.UUID] = set()
+    for dedup_key, group_key, lob, row in keyed:
+        (nf_id, name, severity, oem, product, version, cvss3, cvss2, cves,
+         host_id, node_type, _host_lob, owner, custom) = row
+        if nf_id in linked:
             continue
-
-        group = group_cache.get(group_key)
-        if group is None:
-            group = (
-                db.query(VulnerabilityGroup)
-                .filter(VulnerabilityGroup.group_key == group_key)
-                .one_or_none()
-            )
+        group = groups.get(group_key)
         if group is None:
             group = VulnerabilityGroup(
+                id=uuid.uuid4(),
                 dedup_key=dedup_key,
                 group_key=group_key,
-                node_type=host.node_type or "Unclassified",
-                vulnerability_name=normalized.vulnerability_name,
-                oem_vendor=normalized.oem_vendor,
-                software_product=normalized.software_product,
-                software_version=normalized.software_version,
+                node_type=node_type or "Unclassified",
+                vulnerability_name=name,
+                oem_vendor=oem,
+                software_product=product,
+                software_version=version,
                 lob=lob or "Unassigned",
-                owner=host.owner,
-                max_severity=normalized.normalized_severity,
-                max_cvss_v3=raw.cvss_v3_score,
-                max_cvss_v2=raw.cvss_v2_score,
-                cve_list=list(dict.fromkeys(raw.cve_list or [])),
-                custom_fields=dict(host.custom_fields or {}),
+                owner=owner,
+                max_severity=severity,
+                max_cvss_v3=cvss3,
+                max_cvss_v2=cvss2,
+                cve_list=list(dict.fromkeys(cves or [])),
+                custom_fields=dict(custom or {}),
             )
             db.add(group)
-            db.flush()
+            groups[group_key] = group
         else:
-            _merge_aggregates(group, normalized, raw)
+            _merge_aggregates(
+                group,
+                SimpleNamespace(normalized_severity=severity),
+                SimpleNamespace(cvss_v3_score=cvss3, cvss_v2_score=cvss2, cve_list=cves),
+            )
             # Later hosts can contribute template fields the first host lacked.
-            if host.custom_fields:
+            if custom:
                 merged = dict(group.custom_fields or {})
-                for key, value in host.custom_fields.items():
+                changed = False
+                for key, value in custom.items():
                     if value not in (None, "") and not merged.get(key):
                         merged[key] = value
-                group.custom_fields = merged
-            if group.owner is None and host.owner:
-                group.owner = host.owner
-
-        group_cache[group_key] = group
+                        changed = True
+                if changed:
+                    group.custom_fields = merged
+            if group.owner is None and owner:
+                group.owner = owner
         touched_group_ids.add(group.id)
+        instances.append({"id": uuid.uuid4(), "vulnerability_group_id": group.id,
+                          "normalized_finding_id": nf_id, "host_asset_id": host_id})
 
-        db.add(
-            VulnerabilityGroupInstance(
-                vulnerability_group_id=group.id,
-                normalized_finding_id=normalized.id,
-                host_asset_id=host.id,
-            )
-        )
+    db.flush()  # groups exist before their instances reference them
+    table = VulnerabilityGroupInstance.__table__
+    for start in range(0, len(instances), 5000):
+        db.execute(insert(table), instances[start:start + 5000])
 
-    db.flush()
-
-    for group_id in touched_group_ids:
-        host_count = (
-            db.query(VulnerabilityGroupInstance.host_asset_id)
-            .filter(VulnerabilityGroupInstance.vulnerability_group_id == group_id)
-            .distinct()
-            .count()
-        )
-        db.query(VulnerabilityGroup).filter(VulnerabilityGroup.id == group_id).update(
-            {"host_count": host_count}
-        )
+    # Host counts for every touched group, in one aggregate per 2,000 groups.
+    ids = list(touched_group_ids)
+    by_id = {g.id: g for g in groups.values()}
+    for start in range(0, len(ids), 2000):
+        chunk = ids[start:start + 2000]
+        for group_id, n in (
+            db.query(VulnerabilityGroupInstance.vulnerability_group_id,
+                     func.count(func.distinct(VulnerabilityGroupInstance.host_asset_id)))
+            .filter(VulnerabilityGroupInstance.vulnerability_group_id.in_(chunk))
+            .group_by(VulnerabilityGroupInstance.vulnerability_group_id).all()
+        ):
+            by_id[group_id].host_count = n
 
     db.commit()
     return touched_dedup_keys

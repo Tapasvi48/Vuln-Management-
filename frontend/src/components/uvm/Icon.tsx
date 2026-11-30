@@ -52,6 +52,7 @@ export const PATHS = {
   binoc:
     '<circle cx="6.5" cy="15" r="3.6"/><circle cx="17.5" cy="15" r="3.6"/><path d="M6.5 11.4V6.2A1.7 1.7 0 0 1 8.2 4.5h1M17.5 11.4V6.2a1.7 1.7 0 0 0-1.7-1.7h-1M10.1 15h3.8"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  filter: '<path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8L4 5z"/>',
   ext: '<path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v5.5A1.5 1.5 0 0 1 16.5 21h-11A1.5 1.5 0 0 1 4 19.5v-11A1.5 1.5 0 0 1 5.5 7H11"/>',
   upload:
     '<path d="M12 16V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15"/>',
@@ -151,7 +152,7 @@ export function SourceMark({ name, size = 16 }: { name: string; size?: number })
 
 /** CVSS pill class by value, matching the mock's thresholds. */
 export function cvssClass(v: number): string {
-  return v >= 9 ? "c-crit" : v >= 7.5 ? "c-high" : "c-med";
+  return v >= 9 ? "c-crit" : v >= 7 ? "c-high" : v >= 4 ? "c-med" : "c-low";
 }
 
 export function SeverityPill({ value }: { value: string }) {
