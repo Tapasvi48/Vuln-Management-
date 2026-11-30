@@ -42,10 +42,10 @@
   --yellow:#eab308;
   --red:#dc2626;
 
-  --crit:#e0402a;
+  --crit:#e5644e;
   --high:#f59e0b;
   --med:#eab308;
-  --low:#22c55e;
+  --low:#5fae86;
 
   --rail-w:56px;
   --r-sm:6px;
@@ -140,7 +140,7 @@ svg{display:block;flex:none}
 .qact button:hover{color:var(--fg);background:var(--panel-2)}
 /* J1QL-ish syntax colours */
 .k{color:#60a5fa;font-weight:600}
-.lit{color:#fbbf24}
+.lit{color:#dfa13a}
 .op{color:var(--fg-2)}
 .ent{color:var(--fg)}
 
@@ -164,9 +164,9 @@ svg{display:block;flex:none}
 .kpi .sub{margin-top:7px;color:var(--fg-3);font-size:12px}
 .kpi .badge{position:absolute;top:18px;right:18px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
 .b-green{background:rgba(52,211,153,.11);color:#34d399}
-.b-red{background:rgba(220,38,38,.13);color:#f87171}
+.b-red{background:rgba(220,38,38,.13);color:#e5644e}
 .b-pink{background:rgba(236,72,153,.13);color:#f472b6}
-.b-emerald{background:rgba(34,197,94,.12);color:#4ade80}
+.b-emerald{background:rgba(34,197,94,.12);color:#5fae86}
 .b-blue{background:rgba(96,165,250,.12);color:#93c5fd}
 
 /* ---------------- controls ---------------- */
@@ -251,11 +251,11 @@ tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2
 .c-host{background:rgba(129,140,248,.16);color:#a5b4fc}
 .c-finding{background:rgba(236,72,153,.16);color:#f9a8d4}
 .c-issue{background:rgba(244,114,182,.14);color:#f9a8d4}
-.c-record{background:rgba(234,179,8,.16);color:#fde047}
+.c-record{background:rgba(234,179,8,.16);color:#c8b45a}
 .c-resource{background:rgba(167,139,250,.16);color:#c4b5fd}
 .c-user{background:rgba(96,165,250,.16);color:#93c5fd}
 .c-image{background:rgba(167,139,250,.16);color:#c4b5fd}
-.c-backup{background:rgba(234,179,8,.16);color:#fde047}
+.c-backup{background:rgba(234,179,8,.16);color:#c8b45a}
 .c-role{background:rgba(167,139,250,.16);color:#c4b5fd}
 .c-net{background:rgba(52,211,153,.15);color:#6ee7b7}
 .c-alert{background:rgba(236,72,153,.16);color:#f9a8d4}
@@ -275,7 +275,7 @@ tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p) 32%,transparent);font-weight:550}
 .tagline{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500}
 .t-warn{color:#facc15;box-shadow:inset 0 0 0 1px #6b5307}
-.t-ok{color:#4ade80;box-shadow:inset 0 0 0 1px #206b3c}
+.t-ok{color:#5fae86;box-shadow:inset 0 0 0 1px #206b3c}
 .t-info{color:#93c5fd;box-shadow:inset 0 0 0 1px #1e4272}
 .t-off{color:var(--fg-3);box-shadow:inset 0 0 0 1px var(--line-2)}
 
@@ -445,7 +445,7 @@ tbody tr.clickable:hover .link{text-decoration:underline;text-underline-offset:2
 .rrow{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:12px;margin-bottom:12px}
 .rrow:last-child{margin-bottom:0}
 .bar{height:5px;border-radius:3px;background:var(--panel-3);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px;background:#e0402a}
+.bar i{display:block;height:100%;border-radius:3px;background:#e5644e}
 .desc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
 .desc p{color:#d5d8dd;font-size:13.5px;line-height:1.62;max-width:74ch}
 .linkish{color:var(--fg-2);font-size:12px;margin-top:8px;text-decoration:underline;text-underline-offset:2px}

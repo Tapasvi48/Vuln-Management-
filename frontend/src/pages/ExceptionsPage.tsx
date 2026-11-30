@@ -277,7 +277,7 @@ function ImportPanel() {
             {fields.map((f) => (
               <div key={f.key} className="field" title={f.help}>
                 <label htmlFor={`map-${f.key}`}>{f.label}{f.required ? " *" : ""}</label>
-                <select id={`map-${f.key}`} className="input input-sm" value={mapping[f.key] ?? ""} style={{ borderColor: mapping[f.key] ? "#4ade80" : f.required ? "#f87171" : undefined }}
+                <select id={`map-${f.key}`} className="input input-sm" value={mapping[f.key] ?? ""} style={{ borderColor: mapping[f.key] ? "#5fae86" : f.required ? "#e5644e" : undefined }}
                   onChange={(e) => setMapping({ ...mapping, [f.key]: e.target.value })}>
                   <option value="">— not in file —</option>
                   {preview.columns.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -374,7 +374,7 @@ function ServiceNowPanel() {
         </div>
       </div>
       <div className="panel panel-p row wrap">
-        <span className="sub grow" style={{ color: message ? (message.ok ? "#4ade80" : "#fca5a5") : undefined }}>
+        <span className="sub grow" style={{ color: message ? (message.ok ? "#5fae86" : "#fca5a5") : undefined }}>
           {message?.text ?? (last ? (last.status === "failed" ? `Last sync failed: ${last.error}` : `Last sync ${last.finished_at ? new Date(last.finished_at).toLocaleString() : ""}: ${last.records ?? 0} records, ${last.created} created, ${last.updated} updated, ${last.skipped} skipped`) : "Never synced")}
         </span>
         <button className="btn" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending ? "Testing…" : "Test"}</button>

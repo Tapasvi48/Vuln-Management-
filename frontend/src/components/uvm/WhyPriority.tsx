@@ -57,7 +57,7 @@ function NodeDetail({ b }: { b: ScoreBreakdown }) {
                 return (
                   <div key={k} className="row" style={{ gap: 10 }}>
                     <span className="sub" style={{ width: 150, flex: "none" }}>{label} <span className="num">({Math.round(((weights[k] ?? 0) / totalW) * 100)}%)</span></span>
-                    <div className="meter" style={{ flex: 1, maxWidth: 220 }}><i style={{ width: `${(r / 5) * 100}%`, background: r >= 5 ? "#ff6b57" : r >= 4 ? "#fbbf24" : "#60a5fa" }} /></div>
+                    <div className="meter" style={{ flex: 1, maxWidth: 220 }}><i style={{ width: `${(r / 5) * 100}%`, background: r >= 5 ? "#e5644e" : r >= 4 ? "#dfa13a" : "#60a5fa" }} /></div>
                     <b className="num" style={{ width: 30 }}>{r}/5</b>
                   </div>
                 );
@@ -134,7 +134,7 @@ function EvidenceDetail({ b }: { b: ScoreBreakdown }) {
             <div key={e.tier} className="row" style={{ gap: 10 }}>
               <span style={{ width: 18 }}>{e.used ? "★" : ""}</span>
               <span className="grow" style={{ fontSize: 13, fontWeight: e.used ? 600 : 400 }}>{e.label}</span>
-              <div className="meter" style={{ width: 120 }}><i style={{ width: `${e.strength * 100}%`, background: e.used ? "#ff6b57" : "#64748b" }} /></div>
+              <div className="meter" style={{ width: 120 }}><i style={{ width: `${e.strength * 100}%`, background: e.used ? "#e5644e" : "#64748b" }} /></div>
               <span className="num" style={{ width: 40, textAlign: "right" }}>{Math.round(e.strength * 100)}%</span>
             </div>
           ))}
@@ -188,7 +188,7 @@ export function WhyPriority({ breakdown, rationale, header }: { breakdown: Score
                   <span style={{ fontSize: 13, fontWeight: 500 }}>{c.label}</span>
                   <span className="sub" style={{ display: "block", fontSize: 11.5 }}>{c.detail.split(" - ")[0]}</span>
                 </span>
-                <span className="meter" style={{ flex: 1 }}><i style={{ width: `${Math.min(c.normalized * 100, 100)}%`, background: "#ff6b57" }} /></span>
+                <span className="meter" style={{ flex: 1 }}><i style={{ width: `${Math.min(c.normalized * 100, 100)}%`, background: "#e5644e" }} /></span>
                 <b className="num" style={{ width: 54, textAlign: "right" }}>{c.points.toFixed(0)}<span className="sub">/{c.weight.toFixed(0)}</span></b>
               </button>
               {isOpen && (

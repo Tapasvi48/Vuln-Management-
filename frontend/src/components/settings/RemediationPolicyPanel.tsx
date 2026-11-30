@@ -15,10 +15,10 @@ import {
  */
 
 const BUCKETS: { key: string; label: string; tone: string }[] = [
-  { key: "critical", label: "Critical", tone: "#ff6b57" },
-  { key: "high", label: "High", tone: "#fbbf24" },
-  { key: "medium", label: "Medium", tone: "#fde047" },
-  { key: "low", label: "Low", tone: "#4ade80" },
+  { key: "critical", label: "Critical", tone: "#e5644e" },
+  { key: "high", label: "High", tone: "#dfa13a" },
+  { key: "medium", label: "Medium", tone: "#c8b45a" },
+  { key: "low", label: "Low", tone: "#5fae86" },
 ];
 
 export function RemediationPolicyPanel() {

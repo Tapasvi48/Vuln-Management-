@@ -1147,7 +1147,7 @@ export function LobWorkspacePage() {
       value: inventoryImports.length,
       unit: "inventory imports",
       bg: "rgba(34,197,94,.12)",
-      fg: "#4ade80",
+      fg: "#5fae86",
     },
     {
       icon: <BugReportOutlinedIcon sx={{ fontSize: 13 }} />,
