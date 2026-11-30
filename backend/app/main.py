@@ -261,6 +261,53 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from fastapi import Request  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+
+@app.middleware("http")
+async def require_sign_in(request: Request, call_next):
+    """Once the first user exists every /api call needs a session token. OEM / MSP accounts
+    reach only their portal; viewers only read; user and AD management is admin-only."""
+    from app import auth
+
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/") or path.startswith("/api/auth/") and not path.startswith("/api/auth/ldap"):
+        return await call_next(request)
+    import inspect
+
+    from app.api.deps import get_db
+
+    # The same session provider the routes use (tests override it with their transaction).
+    provided = request.app.dependency_overrides.get(get_db, get_db)()
+    gen = provided if inspect.isgenerator(provided) else None
+    db = next(gen) if gen is not None else provided
+    try:
+        if not auth.auth_enabled(db):
+            return await call_next(request)
+        header = request.headers.get("authorization", "")
+        token = header[7:] if header.lower().startswith("bearer ") else request.query_params.get("token", "")
+        user = auth.user_from_token(db, token) if token else None
+        if user is not None and gen is not None:
+            db.expunge(user)
+    finally:
+        if gen is not None:
+            gen.close()
+    if user is None:
+        return JSONResponse({"detail": "Sign in required"}, status_code=401)
+    if auth.is_external(user) and not path.startswith("/api/portal/"):
+        return JSONResponse({"detail": "Not available to OEM / MSP accounts"}, status_code=403)
+    if (path.startswith("/api/users") or path.startswith("/api/auth/ldap")) and user.role != "admin":
+        return JSONResponse({"detail": "Admins only"}, status_code=403)
+    if user.role == "viewer" and request.method not in ("GET", "HEAD"):
+        return JSONResponse({"detail": "Read-only account"}, status_code=403)
+    reset = auth.current_user.set(user)
+    try:
+        return await call_next(request)
+    finally:
+        auth.current_user.reset(reset)
+
+
 app.include_router(scans.router)
 app.include_router(findings.router)
 app.include_router(templates.router)
@@ -284,6 +331,9 @@ app.include_router(ticket_status_options.router)
 app.include_router(crowdstrike.router)
 from app.api.routes import tickets as _tickets_routes  # noqa: E402
 app.include_router(_tickets_routes.router)
+from app.api.routes import auth_routes as _auth_routes, portal as _portal_routes  # noqa: E402
+app.include_router(_auth_routes.router)
+app.include_router(_portal_routes.router)
 app.include_router(risk_context.router)
 app.include_router(tracking.router)
 app.include_router(exceptions.router)

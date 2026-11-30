@@ -450,3 +450,9 @@ def set_scoring_config(db: Session, config: dict) -> None:
             "options": normalize_options(config.get("options")),
         },
     )
+
+
+def get_setting_json(db: Session, key: str):
+    """The raw stored value of an app_setting (dict/list/scalar), or None."""
+    row = db.get(AppSetting, key)
+    return row.value if row is not None else None

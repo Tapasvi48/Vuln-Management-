@@ -8,6 +8,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { SopRulesPage } from "./pages/SopRulesPage";
 import { DeadlinesPage } from "./pages/DeadlinesPage";
 import { TicketsPage } from "./pages/TicketsPage";
+import { UsersPage } from "./pages/UsersPage";
 import { ExceptionsPage } from "./pages/ExceptionsPage";
 import { UnifiedPage } from "./pages/UnifiedPage";
 import { TemplateSettingsPage } from "./pages/TemplateSettingsPage";
@@ -39,6 +40,7 @@ export function App() {
         <Route path="/sandbox/*" element={<Navigate to="/" replace />} />
         <Route path="/remediation" element={<DeadlinesPage />} />
         <Route path="/tickets" element={<TicketsPage />} />
+        <Route path="/users" element={<UsersPage />} />
         <Route path="/exceptions" element={<ExceptionsPage />} />
         <Route path="/sop-rules" element={<SopRulesPage />} />
         <Route path="/unified" element={<UnifiedPage />} />

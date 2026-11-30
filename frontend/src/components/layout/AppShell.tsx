@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import { useAuth } from "../../auth/AuthGate";
 import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
@@ -99,6 +100,8 @@ function RailLink({ item, active }: { item: RailItem; active: boolean }) {
 }
 
 export function AppShell() {
+  const { user, signOut } = useAuth();
+  const initials = user ? user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?";
   const location = useLocation();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -162,7 +165,7 @@ export function AppShell() {
         {/* Owns its own drawer and badge — see NotificationCenter. It replaced a bell that
             opened a menu hardcoded to "No notifications". */}
         <NotificationCenter />
-        <Tooltip title="Signed in locally" placement="right">
+        <Tooltip title={user ? `${user.name} · ${user.role_label}` : "Account"} placement="right">
           <Box
             component="button"
             onClick={(e: React.MouseEvent<HTMLElement>) =>
@@ -185,7 +188,7 @@ export function AppShell() {
               boxShadow: `inset 0 0 0 1px ${COLOR.outline}`,
             }}
           >
-            TA
+            {initials}
           </Box>
         </Tooltip>
       </Box>
@@ -241,9 +244,12 @@ export function AppShell() {
           >
             {menuAnchor?.kind === "account" && [
               <MenuItem key="who" disabled>
-                Signed in locally
+                {user ? `${user.name} · ${user.role_label}` : "Sign-in not set up"}
               </MenuItem>,
               <Divider key="d" />,
+              ...(user?.role === "admin" ? [
+                <MenuItem key="users" onClick={() => { setMenuAnchor(null); navigate("/users"); }}>Users and access</MenuItem>,
+              ] : []),
               <MenuItem
                 key="settings"
                 onClick={() => {
@@ -253,6 +259,7 @@ export function AppShell() {
               >
                 Settings
               </MenuItem>,
+              ...(user ? [<MenuItem key="out" onClick={() => { setMenuAnchor(null); signOut(); }}>Sign out</MenuItem>] : []),
             ]}
           </Menu>
         </Box>

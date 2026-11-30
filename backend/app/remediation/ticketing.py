@@ -14,7 +14,11 @@ _RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
 def event(db: Session, ticket: Ticket, kind: str, detail: str, actor: str = "user") -> None:
-    db.add(TicketEvent(ticket_id=ticket.id, kind=kind, detail=detail, actor=actor))
+    if actor == "user":
+        from app.auth import actor_name
+
+        actor = actor_name()
+    db.add(TicketEvent(ticket_id=ticket.id, kind=kind, detail=detail[:2000], actor=actor[:64]))
 
 
 def linked_groups(db: Session, ticket: Ticket) -> list[VulnerabilityGroup]:

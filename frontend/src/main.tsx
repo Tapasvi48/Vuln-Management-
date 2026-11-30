@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ThemeProvider, CssBaseline } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
+import { AuthGate } from "./auth/AuthGate";
 import { theme } from "./theme/theme";
 // Component styles copied verbatim from the approved mocks in designs/uvm/.
 // Imported after the theme so its class rules win over MUI's base styles.
@@ -19,7 +20,9 @@ createRoot(document.getElementById("root")!).render(
       <ThemeProvider theme={theme}>
         <CssBaseline enableColorScheme />
         <BrowserRouter>
-          <App />
+          <AuthGate>
+            <App />
+          </AuthGate>
         </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>

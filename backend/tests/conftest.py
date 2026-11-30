@@ -10,6 +10,7 @@ Each test runs inside a transaction that is rolled back, so tests never see each
 import os
 
 os.environ.setdefault("DISABLE_BACKGROUND_JOBS", "1")  # no startup/scheduler threads in tests
+os.environ.setdefault("AUTH_DISABLED", "1")  # auth has its own tests; the rest exercise the API directly
 
 
 import os

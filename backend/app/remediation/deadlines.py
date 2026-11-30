@@ -157,7 +157,11 @@ def tracking_for(
 def log_event(
     db: Session, group: VulnerabilityGroup, kind: str, detail: str, actor: str = "user"
 ) -> VulnEvent:
-    event = VulnEvent(vulnerability_group_id=group.id, kind=kind, detail=detail, actor=actor)
+    if actor == "user":
+        from app.auth import actor_name
+
+        actor = actor_name()
+    event = VulnEvent(vulnerability_group_id=group.id, kind=kind, detail=detail, actor=actor[:64])
     db.add(event)
     return event
 
