@@ -61,8 +61,22 @@ export function DeadlinesPage() {
   const pageRows = (data?.items ?? []).filter((r) => filter !== "" || r.state !== "resolved");
   const pager = { page, pageSize, total: data?.total ?? 0, onPage: setPage, onPageSize: setPageSize };
 
+  const c = counts;
+  const stat = (n: number | undefined, label: string, color?: string, key?: Filter) => (
+    <button type="button" className="pb-stat" onClick={() => key !== undefined && setFilter(key)}
+      style={{ background: "none", border: 0, borderRight: "1px solid var(--line)", textAlign: "left", cursor: key !== undefined ? "pointer" : "default" }}>
+      <span className="num" style={{ color: n ? color : undefined }}>{(n ?? 0).toLocaleString()}</span><span>{label}</span>
+    </button>
+  );
   return (
     <div className="stack">
+      <section className="pb-progress" aria-label="Deadline summary">
+        {stat(c?.overdue, "overdue", "#e5644e", "overdue" as Filter)}
+        {stat(c?.due_soon, "due soon", "#dfa13a", "due_soon" as Filter)}
+        {stat(c?.on_track, "on track", "#5fae86", "on_track" as Filter)}
+        {stat(c?.exception, "under an exception", "#7f9ec6", "exception" as Filter)}
+        {stat(c?.unscored, "not scored")}
+      </section>
       <div className="tablewrap">
         <div className="tbar" style={{ flexWrap: "wrap" }}>
           <div className="seg">
