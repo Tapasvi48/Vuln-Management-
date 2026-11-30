@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
@@ -50,6 +51,7 @@ const RAIL: RailItem[] = [
   { label: "Dashboard", path: "/", Icon: HomeOutlinedIcon },
   { label: "Lines of business", path: "/lobs", Icon: AccountTreeOutlinedIcon },
   { label: "Unique vulnerabilities", path: "/vulnerabilities", Icon: ErrorOutlineIcon },
+  { label: "Tickets", path: "/tickets", Icon: ConfirmationNumberOutlinedIcon },
   { label: "Remediation deadlines", path: "/remediation", Icon: EventAvailableOutlinedIcon },
   { label: "Exceptions (SOD)", path: "/exceptions", Icon: GppMaybeOutlinedIcon },
   { label: "Assets", path: "/assets", Icon: DnsOutlinedIcon },

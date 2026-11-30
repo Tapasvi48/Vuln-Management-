@@ -282,6 +282,8 @@ app.include_router(system.router)
 app.include_router(remediation.router)
 app.include_router(ticket_status_options.router)
 app.include_router(crowdstrike.router)
+from app.api.routes import tickets as _tickets_routes  # noqa: E402
+app.include_router(_tickets_routes.router)
 app.include_router(risk_context.router)
 app.include_router(tracking.router)
 app.include_router(exceptions.router)

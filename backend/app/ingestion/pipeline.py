@@ -193,6 +193,15 @@ def run_ingestion(
             logger.exception("Post-scan reconcile failed for scan_import=%s", scan_import_id)
             db.rollback()
 
+        # Tickets: a rescan that closed (or reopened) their vulnerabilities verifies (or reopens) them.
+        try:
+            from app.remediation.ticketing import refresh_verification
+
+            refresh_verification(db)
+        except Exception:
+            logger.exception("Ticket verification after scan failed")
+            db.rollback()
+
         # The findings and unique vulnerabilities are complete and visible now; scoring
         # follows. It used to run first, so on a network where the public intel sites are slow
         # or blocked the upload sat in "deduping" until scoring finished.

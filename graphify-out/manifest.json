@@ -180,18 +180,18 @@
     "semantic_hash": ""
   },
   "backend/app/ingestion/pipeline.py": {
-    "mtime": 1796032468.3991532,
-    "ast_hash": "4efccd3b2e42e789a10a56a3916ef8ef",
+    "mtime": 1796035073.6793184,
+    "ast_hash": "31651cd4f75f0c0e3bcb9e6e9120cc63",
     "semantic_hash": ""
   },
   "backend/app/main.py": {
-    "mtime": 1796032978.3001256,
-    "ast_hash": "7c06fe040fd1627e5254ff72cbbcd4cd",
+    "mtime": 1796035003.8152983,
+    "ast_hash": "624f34576f3b48f14acd03c4df2a87cf",
     "semantic_hash": ""
   },
   "backend/app/models/__init__.py": {
-    "mtime": 1795971016.3184505,
-    "ast_hash": "911c2a7f95637c34bf61a865c20a5e1f",
+    "mtime": 1796034933.6313648,
+    "ast_hash": "4870e7c256d677c2a585e37774fa9b01",
     "semantic_hash": ""
   },
   "backend/app/models/app_setting.py": {
@@ -380,13 +380,13 @@
     "semantic_hash": ""
   },
   "frontend/src/App.tsx": {
-    "mtime": 1795956894.8550985,
-    "ast_hash": "0d776691a650490540ae2dab4bea633e",
+    "mtime": 1796035215.0437517,
+    "ast_hash": "d12ecdec6537cf954581d8a936e7c3db",
     "semantic_hash": ""
   },
   "frontend/src/api/client.ts": {
-    "mtime": 1796034295.2093158,
-    "ast_hash": "d7dd04406eda574b235b0024347b4af8",
+    "mtime": 1796035116.521737,
+    "ast_hash": "5f0223f72483d3588d71fd8a1f538987",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/CategoryBreakdownChart.tsx": {
@@ -405,8 +405,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/AppShell.tsx": {
-    "mtime": 1795978189.8911867,
-    "ast_hash": "5c5a54b12ec23959fd6012c32367bd1b",
+    "mtime": 1796035116.5208864,
+    "ast_hash": "1f581d046da70f646e0bdbda0957c9e5",
     "semantic_hash": ""
   },
   "frontend/src/components/lob/LobBreakdown.tsx": {
@@ -8275,8 +8275,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/VulnerabilityExplorer.tsx": {
-    "mtime": 1796034346.4311714,
-    "ast_hash": "4811b9131c26e58db4a37ffe89f1d829",
+    "mtime": 1796035215.0460126,
+    "ast_hash": "35cace78a5cef744b0e3bd05594bf4a7",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/findingColumns.tsx": {
@@ -8570,7 +8570,7 @@
     "semantic_hash": ""
   },
   "backend/app/remediation/tickets.py": {
-    "mtime": 1792558894.6857605,
+    "mtime": 1796035073.6481142,
     "ast_hash": "0f2aed9578c94134b041d6b59954a934",
     "semantic_hash": ""
   },
@@ -9150,8 +9150,43 @@
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1796034428.3809323,
-    "ast_hash": "a6fe6e9d9cb1bc1b01a54752b25ed6c1",
+    "mtime": 1796035300.0568414,
+    "ast_hash": "c5d3ae4eae101fb1bd4593f29fdeb525",
+    "semantic_hash": ""
+  },
+  "backend/alembic/versions/0039_tickets.py": {
+    "mtime": 1796034932.1919804,
+    "ast_hash": "f2d6426ae1a1116e4e199138d96ba506",
+    "semantic_hash": ""
+  },
+  "backend/app/api/routes/tickets.py": {
+    "mtime": 1796035073.676013,
+    "ast_hash": "e32ff37e5a22ffd9e5f94522a71362ae",
+    "semantic_hash": ""
+  },
+  "backend/app/models/ticket.py": {
+    "mtime": 1796034932.188934,
+    "ast_hash": "df5f083a3fd6e7320d4f17169b8c6428",
+    "semantic_hash": ""
+  },
+  "backend/app/remediation/ticketing.py": {
+    "mtime": 1796035083.176347,
+    "ast_hash": "7f6c6fbf3fd7d38a3006b379e500c73f",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_tickets.py": {
+    "mtime": 1796035060.9423125,
+    "ast_hash": "770740cb7539e1e6dfd4f28213863662",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/tickets/RaiseTicketDialog.tsx": {
+    "mtime": 1796035145.9244807,
+    "ast_hash": "d825363a1749517af611ef9defa56fa4",
+    "semantic_hash": ""
+  },
+  "frontend/src/pages/TicketsPage.tsx": {
+    "mtime": 1796035189.365893,
+    "ast_hash": "3726f53bb953ea684b4f5d030fb8f8d1",
     "semantic_hash": ""
   }
 }
