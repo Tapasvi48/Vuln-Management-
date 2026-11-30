@@ -420,8 +420,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/AssetsPage.tsx": {
-    "mtime": 1795983305.5806277,
-    "ast_hash": "9c61e7800b81cfe8ffaafa91c61ab356",
+    "mtime": 1796035910.9737196,
+    "ast_hash": "790fba9efe10f9a0f77fa9bff74783fb",
     "semantic_hash": ""
   },
   "frontend/src/pages/DashboardPage.tsx": {
@@ -440,8 +440,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/LobWorkspacePage.tsx": {
-    "mtime": 1795982920.3092484,
-    "ast_hash": "64fab5c97dcec0f5fc148ee8c2481641",
+    "mtime": 1796035910.9631982,
+    "ast_hash": "2f00ebedfecd716914eccc73f592087f",
     "semantic_hash": ""
   },
   "frontend/src/pages/SopRulesPage.tsx": {
@@ -7860,8 +7860,8 @@
     "semantic_hash": ""
   },
   "frontend/src/theme/uvm.ts": {
-    "mtime": 1796034183.0877275,
-    "ast_hash": "4209c48ae42bf28eca2a79f956159199",
+    "mtime": 1796035910.9544256,
+    "ast_hash": "eff97f367d805f657300baf6c996ec95",
     "semantic_hash": ""
   },
   ".claude/skills/impeccable/SKILL.md": {
@@ -8455,8 +8455,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assets/AttackSurfaceGraph.tsx": {
-    "mtime": 1792558894.8035579,
-    "ast_hash": "4b6e316a126578bf1fa38235801d8d75",
+    "mtime": 1796035670.7844226,
+    "ast_hash": "8a0388ba97eab0ba166b923208c57fd0",
     "semantic_hash": ""
   },
   "backend/alembic/versions/0018_group_ai_rank.py": {
@@ -8470,8 +8470,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/assets/AssetDetailDrawer.tsx": {
-    "mtime": 1795799346.8282585,
-    "ast_hash": "2d2a9d43430c9a4f2affb13fbdfc56e3",
+    "mtime": 1796035910.948037,
+    "ast_hash": "c2947338cdffd2533f082f32bb635b47",
     "semantic_hash": ""
   },
   "frontend/src/components/charts/DonutChart.tsx": {
@@ -8490,8 +8490,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/NotificationCenter.tsx": {
-    "mtime": 1792558894.8075778,
-    "ast_hash": "5192990bba11db716fff92b069e4f2a0",
+    "mtime": 1796035910.942673,
+    "ast_hash": "01d4c0bfcbb216857eea72746f859e9a",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/RiskScoringPanel.tsx": {
@@ -8875,13 +8875,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/settings/CrowdStrikePanel.tsx": {
-    "mtime": 1795984110.855243,
-    "ast_hash": "0a94468b545d890d4706090f1a1f8cf1",
+    "mtime": 1796035910.91653,
+    "ast_hash": "28ede536456174206064a33410930400",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/TelecomCriticalityPanel.tsx": {
-    "mtime": 1795961454.0998359,
-    "ast_hash": "7d62ff1bebba8a271c6f43e6f9e3a330",
+    "mtime": 1796035910.9304626,
+    "ast_hash": "4162fa03eb39abccd2b93b82281bce10",
     "semantic_hash": ""
   },
   "docs/prioritization-crowdstrike-telecom.md": {
@@ -9005,13 +9005,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/settings/ControlsPanel.tsx": {
-    "mtime": 1795957141.6774485,
-    "ast_hash": "f54442b489c9b749c5792e1c058016f3",
+    "mtime": 1796035870.123807,
+    "ast_hash": "ea1ef543fc65ff093b61b319aed2d5e7",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/RemediationPolicyPanel.tsx": {
-    "mtime": 1795956945.1159852,
-    "ast_hash": "af661cb647214b8bdae3e0c8f4430c82",
+    "mtime": 1796035910.9102786,
+    "ast_hash": "b03e487812d2a5a9ce4423f10e239aea",
     "semantic_hash": ""
   },
   "frontend/src/components/settings/TelecomIntelPanel.tsx": {
@@ -9020,8 +9020,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/settings/TenableScPanel.tsx": {
-    "mtime": 1795854639.26765,
-    "ast_hash": "4e16aa00fa9b3e064ce58902d1b9cd70",
+    "mtime": 1796035910.9216292,
+    "ast_hash": "82cf3c9fd5e7720eae1630cd0954336e",
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/CisoOverview.tsx": {
@@ -9045,8 +9045,8 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ExceptionsPage.tsx": {
-    "mtime": 1795984135.805344,
-    "ast_hash": "761e5a88003db3acc6ddcdc3caf12497",
+    "mtime": 1796035910.9799337,
+    "ast_hash": "3a6a3b8ade483c04d75bdb9e583f4dc3",
     "semantic_hash": ""
   },
   "backend/alembic/versions/0034_scan_policy_name.py": {
@@ -9085,8 +9085,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/uvm/WhyPriority.tsx": {
-    "mtime": 1795962626.943006,
-    "ast_hash": "9a301a431bfacda9074c3a08b1158a15",
+    "mtime": 1796035910.9363658,
+    "ast_hash": "8be36925a15b47c7fbe5213f49f788b7",
     "semantic_hash": ""
   },
   "backend/alembic/versions/0036_crowdstrike_lookup.py": {
